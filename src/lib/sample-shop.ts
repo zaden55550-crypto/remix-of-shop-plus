@@ -5,10 +5,12 @@
 // untouched under one key, and put back exactly as it was when the sample is closed. The sample account is marked `demo`, has no
 // password and no online identity, and sync and cloud backup skip it, so nothing from it reaches the server. If the browser is closed
 // during the sample, the real business is put back automatically the next time the app opens.
-import { isDemo, loadDemoData } from "@/lib/demo";
+import { isDemo, loadDemoData, type DemoKind } from "@/lib/demo";
+import { GROUP_NAME, GROUP_TYPES } from "@/lib/demo-group";
 import { store, type Account } from "@/lib/shopbook";
 
 export const SAMPLE_NAME = "TechPoint Electronics (sample)";
+export const GROUP_SAMPLE_NAME = `${GROUP_NAME} (sample)`;
 const PARKED = "zakrio.parkedBusiness";
 /** Keys that belong to the business on this device (records, account, settings, sessions, online sign-in). */
 const ours = (k: string) => k.startsWith("shopbook") || k.startsWith("sb-");
@@ -45,17 +47,17 @@ function unparkBusiness() {
 }
 
 /** Opens the sample shop: sets the device's own business aside if there is one, then loads the sample and signs in for this tab. */
-export function startSampleShop() {
+export function startSampleShop(kind: DemoKind = "techpoint") {
   const why = sampleBlocked();
   if (why) throw new Error(why);
   if (!store.get()?.demo) {
     parkBusiness();
     const sample: Account = {
-      shopName: SAMPLE_NAME, email: "", phone: "0712345678", currency: "KES", country: "KEN", password: "",
-      plan: "trial", trialStart: Date.now(), industryFamilyId: "trade", businessTypes: ["Electronics Shop"], role: "owner", demo: true,
+      shopName: kind === "group" ? GROUP_SAMPLE_NAME : SAMPLE_NAME, email: "", phone: "0712345678", currency: "KES", country: "KEN", password: "",
+      plan: "trial", trialStart: Date.now(), industryFamilyId: "trade", businessTypes: kind === "group" ? [...GROUP_TYPES] : ["Electronics Shop"], role: "owner", demo: true,
     };
     store.register(sample);
-    if (!isDemo()) loadDemoData();
+    if (!isDemo()) loadDemoData(kind);
   }
   store.signIn(false);
 }

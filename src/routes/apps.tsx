@@ -1,9 +1,10 @@
 ﻿import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { Bell, Building2, ChevronDown, ChevronUp, ChevronRight, HelpCircle, LayoutGrid, Lock, LogOut, MapPin, Store, TrendingUp, UserRound, X } from "lucide-react";
+import { Building2, ChevronDown, ChevronUp, ChevronRight, HelpCircle, LayoutGrid, Lock, LogOut, MapPin, Store, TrendingUp, UserRound, X } from "lucide-react";
 import { useShopErp } from "@/components/shopbook/product-search";
 import { moneyFor } from "@/components/shopbook/selling";
-import { appBadges, appsGlance, noteAppOpened, recentApps } from "@/lib/apps-glance";
+import { APP_BADGE_LABEL, appBadges, appsGlance, noteAppOpened, recentApps } from "@/lib/apps-glance";
+import { NotificationBell } from "@/components/shopbook/global-application-header";
 import { ManageShops } from "@/components/shopbook/manage-shops";
 import { toast } from "sonner";
 import { ThemeToggle, useTheme } from "@/components/shopbook/ui";
@@ -24,9 +25,7 @@ import { type TKey } from "@/lib/i18n";
 import { signOutUnified } from "@/lib/auth-service";
 import { forOpenBusiness } from "@/components/shopbook/selling";
 import { subscribe } from "@/lib/erp";
-
-/** What each app's badge counts (Apps page). */
-const BADGE_LABEL: Record<string, string> = { inventory: "products low or out of stock", sales: "sales not fully paid", purchases: "orders to receive" };
+import "./apps-laptop.css";
 
 export const Route = createFileRoute("/apps")({
   head: () => ({
@@ -93,6 +92,7 @@ function Apps() {
   const shown = launcher?.apps ?? [];
   const [locked, setLocked] = useState<string | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [bellOpen, setBellOpen] = useState(false);
   const [panel, setPanel] = useState<null | "profile" | "manageApps" | "shops">(null);
   // Today at a glance, waiting-item badges and recently used apps (owner, 2026-11-24), from the shown shop's records.
   const shopState = useShopErp();
@@ -175,6 +175,7 @@ function Apps() {
 
   const renderApp = (app: (typeof APPS)[number]) => {
     const ok = canOpen(acct, app.tier);
+    const badgeLabel = APP_BADGE_LABEL[app.id as keyof typeof APP_BADGE_LABEL] ?? "waiting";
     return (
       <ShopButton
         variant="bare"
@@ -196,7 +197,7 @@ function Apps() {
               <Lock className="h-3 w-3" />
             </span>
           )}
-          {ok && (badges[app.id] ?? 0) > 0 && <span className="apps-badge" aria-label={`${badges[app.id]} ${tr(BADGE_LABEL[app.id] ?? "waiting")}`} title={`${badges[app.id]} ${tr(BADGE_LABEL[app.id] ?? "waiting")}`}>{badges[app.id]! > 99 ? "99+" : badges[app.id]}</span>}
+          {ok && (badges[app.id] ?? 0) > 0 && <span className="apps-badge" aria-label={`${badges[app.id]} ${tr(badgeLabel)}`} title={`${badges[app.id]} ${tr(badgeLabel)}`}>{badges[app.id]! > 99 ? "99+" : badges[app.id]}</span>}
           {recent.includes(app.id) && <span className="apps-recent-dot" title={tr("Recently used")} aria-label={tr("Recently used")} />}
         </span>
         <span className="apps-label w-full text-center font-black leading-tight tracking-wide text-foreground">
@@ -289,15 +290,7 @@ function Apps() {
         {/* TOP RIGHT: NOTIFICATION BELL | SUN/MOON THEME | SHOP LOGO / DEFAULT AVATAR PROFILE */}
         <div className="apps-header-side flex items-center shrink-0">
           {/* Notification Button */}
-          <ShopButton
-            variant="ghost"
-            size="icon"
-            aria-label="Notifications"
-            className="apps-gbtn apps-bell cursor-pointer relative"
-            onClick={() => toast.info(tr("No new unread system notifications."))}
-          >
-            <Bell className="h-4 w-4" />
-          </ShopButton>
+          <NotificationBell s={shopState} badges={badges} launcher open={bellOpen} setOpen={setBellOpen} />
 
           {/* Sun & Moon Theme Toggle */}
           <ThemeToggle />
@@ -337,6 +330,10 @@ function Apps() {
         <span className={glance.low ? "is-warn" : undefined}><small>{tr("Low stock")}</small><b>{glance.low}</b></span>
         <ChevronRight aria-hidden className="apps-glance-go" />
       </button>
+
+      <div className="apps-laptop-glance" aria-label={tr("Today at a glance")}>
+        {[[tr("Today's Sales"), moneyFor(acct.currency || "KSh")(glance.salesToday)], [tr("Sales count"), String(glance.salesCount)], [tr("Low Stock"), String(glance.low)]].map(([label, value]) => <button key={label} type="button" onClick={() => { noteAppOpened("dashboard"); nav({ to: "/dashboard" }); }}><span>{label}</span><strong>{value}</strong></button>)}
+      </div>
 
       {/* Launcher fills the remaining height; icons size from it so every app fits on one screen */}
       <div

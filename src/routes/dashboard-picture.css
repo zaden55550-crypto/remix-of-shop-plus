@@ -1,0 +1,241 @@
+/* DASHBOARD, OWNER'S PICTURE (2026-11-28): one design on phones, iPads and laptops.
+   Every size is in em of --d-fs, so the page is the same picture at any size; useFitFont (fit-font.ts) picks the largest --d-fs
+   at which the whole page fits one screen, and Recent Transactions scrolls inside its own box. Two ids in the selector outrank
+   every older Dashboard rule. Wide landscape screens put Working Balance beside Sales by Payment Method (same cards). */
+
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard { --d-fs: calc(clamp(11px, min(3.05vw, 1.72vh), 22px) - 1px); font-family: "Roboto Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif !important; font-size: var(--d-fs) !important;
+  height: calc(100dvh / var(--ui-zoom, 1)) !important; max-height: calc(100dvh / var(--ui-zoom, 1)) !important; min-height: 0 !important; overflow: hidden !important; padding: 0 !important; display: flex !important; flex-direction: column !important; color: #f3f8ff; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard *:not(svg):not(svg *) { font-family: inherit !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-main > .dash-tx { min-height: 0 !important; }
+
+/* ---------- Header: Apps · Wi-Fi · shop name ⌄ · This Month · bell · sun · profile ---------- */
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard > header { padding: 0.45em 0.5em 0 !important; flex: none !important; font-size: 1em !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-header.is-pills { background: none !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .is-pills .dash-header-row { display: flex !important; align-items: center !important; gap: 0.45em !important; padding: 0 !important; min-height: 0 !important; font-size: 1em !important; flex-wrap: nowrap !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .is-pills .dash-header-left { display: flex !important; gap: 0.45em !important; flex: none !important; order: 0 !important; min-height: 0 !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .is-pills .dash-header-left > * { order: 0 !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .is-pills .dash-apps { height: 2.3em !important; padding: 0 0.8em !important; gap: 0.35em !important; border-radius: 999px !important; font-size: 1.1em !important; font-weight: 700 !important; color: #fff !important; background: linear-gradient(#22c55e, #15803d) !important; border: 1.5px solid #86efac !important; box-shadow: 0 0 0.7em rgb(34 197 94 / 0.5) !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .is-pills .dash-apps svg { display: inline-block !important; width: 1em !important; height: 1em !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .is-pills .dash-apps .lucide-chevron-left { display: none !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .is-pills .dash-apps > span { display: inline !important; font-size: 1em !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .is-pills .dash-header-left [aria-label="Connection status"] { width: 3.6em !important; min-width: 0 !important; height: 2.1em !important; padding: 0 !important; justify-content: center !important; border-radius: 999px !important; border: 1.5px solid #22c55e !important; background: rgb(5 46 22 / 0.6) !important; color: #4ade80 !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .is-pills [aria-label="Connection status"] > span { display: none !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .is-pills [aria-label="Connection status"] svg { width: 1.3em !important; height: 1.3em !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .is-pills .dash-header-title { order: 1 !important; flex: 1 1 0 !important; min-width: 0 !important; display: flex !important; justify-content: center !important; padding: 0 !important; position: static !important; transform: none !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-shop-pick { justify-content: center !important; min-width: 0 !important; width: 100%; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-biz-pill { background: none !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; height: auto !important; gap: 0.3em !important; min-width: 0 !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-biz-pill h1 { font-size: 1.15em !important; font-weight: 700 !important; line-height: 1.05 !important; text-transform: uppercase !important; text-align: center !important; white-space: normal !important; overflow: visible !important; color: #fff !important; text-shadow: none !important; -webkit-text-stroke: 0 !important; display: block !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-biz-pill > svg:last-child { width: 1em !important; height: 1em !important; flex: none; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .is-pills .dash-header-right { display: contents !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .is-pills .dash-header-right > * { order: 3 !important; margin: 0 !important; flex: none !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .is-pills .dash-header-right > .dash-period-wrap { order: 2 !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .is-pills .dash-period-pill { height: 2em !important; padding: 0 0.6em !important; gap: 0.3em !important; border-radius: 999px !important; border: 1.5px solid #3b82f6 !important; background: rgb(15 30 70 / 0.8) !important; color: #fff !important; font-size: 0.85em !important; font-weight: 600 !important; width: auto !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .is-pills .dash-period-pill > * { display: inline-flex !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .is-pills .dash-period-pill svg { width: 1em !important; height: 1em !important; color: #93c5fd !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .is-pills .dash-period-pill span { font-size: 1em !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .is-pills .dash-hbtn.dash-round { width: 2.1em !important; min-width: 2.1em !important; height: 2.1em !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .is-pills .dash-hbtn.dash-round svg { width: 1.2em !important; height: 1.2em !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .is-pills .dash-bell { background: none !important; border: 0 !important; box-shadow: none !important; color: #fff !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .is-pills .dash-bell svg { color: #fff !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .is-pills [aria-label="Toggle Theme"] { background: none !important; border: 0 !important; box-shadow: none !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .is-pills [aria-label="Toggle Theme"] svg { color: #fcd34d !important; width: 1.45em !important; height: 1.45em !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .is-pills .dash-avatar { background: #4c5bd4 !important; color: #fff !important; font-size: 0.9em !important; font-weight: 700 !important; border: 0 !important; box-shadow: none !important; }
+
+/* ---------- Page ---------- */
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-main { flex: 1 1 0 !important; min-height: 0 !important; height: auto !important; max-height: none !important; display: flex !important; flex-direction: column !important; gap: 0.5em !important; padding: 0.5em 0.5em 0.6em !important; overflow: hidden !important; font-size: 1em !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-main > * { flex: none !important; margin: 0 !important; min-width: 0 !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-main > :is(.dash-strip, .dash-grid, .dash-needs-row, .dash-laptop-news, .dash-original-news, .setup-checklist) { display: none !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-main > .dash-tx { flex: 1 1 0 !important; min-height: 0 !important; }
+
+/* ---------- KPI cards: six, solid colour, icon tile on top ---------- */
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-kpis { display: grid !important; grid-template-columns: repeat(6, minmax(0, 1fr)) !important; gap: 0.4em !important; padding: 0 !important; font-size: 1em !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-kpis > * { display: contents; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-kpi, :root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-kpi-returns { display: flex !important; flex-direction: column !important; align-items: center !important; justify-content: center !important; text-align: center !important; gap: 0.1em !important; min-height: 0 !important; height: auto !important; padding: 0.4em 0.2em !important; border-radius: 0.7em !important; border: 1.5px solid color-mix(in srgb, var(--tone) 75%, #fff) !important; background: linear-gradient(180deg, color-mix(in srgb, var(--tone) 70%, #0b1440), color-mix(in srgb, var(--tone) 35%, #050b22)) !important; box-shadow: 0 0 0.8em color-mix(in srgb, var(--tone) 45%, transparent) !important; color: #fff !important; text-decoration: none; min-width: 0 !important; font-size: 1em !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-kpi-top { display: flex !important; flex-direction: column !important; align-items: center !important; gap: 0.15em !important; width: 100%; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-kpi-icon { display: none !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-kpi-icon svg { width: 1.2em !important; height: 1.2em !important; color: #fff !important; display: block !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-kpi-label { font-size: 0.95em !important; font-weight: 600 !important; color: #fff !important; white-space: nowrap !important; overflow: hidden; text-overflow: ellipsis; max-width: 100%; line-height: 1.15 !important; text-transform: none !important; letter-spacing: 0 !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-kpi-figures { display: flex !important; flex-direction: column !important; align-items: center !important; gap: 0 !important; flex-wrap: nowrap !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-kpi-value, :root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-kpi .dash-money { font-size: 1.05em !important; font-weight: 800 !important; white-space: nowrap !important; color: #fff !important; background: none !important; padding: 0 !important; line-height: 1.2 !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-kpi .dash-money small { display: inline !important; font-size: 1em !important; color: inherit !important; margin-right: 0.2em; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-kpi .dash-money-full { display: inline !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-kpi .dash-money-short { display: none !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-kpi-value.is-negative, :root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-kpi-value.is-negative * { color: #ff5c5c !important; -webkit-text-fill-color: #ff5c5c !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-kpi :is(.dash-margin, .dash-now, .dash-kpi-sub, .dash-trend) { font-size: 0.75em !important; font-weight: 700 !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-kpi :is(.dash-now, .dash-kpi-sub, .dash-trend), :root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-kpi-returns :is(.dash-kpi-sub) { display: none !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-margin { color: #ff8a8a !important; background: none !important; border: 0 !important; padding: 0 !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-margin-word { display: none !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-kpi > svg:last-child:not(.dash-kpi-icon svg) { display: none !important; }
+
+/* ---------- Layout of the cards ---------- */
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-layout { display: grid !important; grid-template-columns: minmax(0, 1fr); grid-template-areas: "bal" "pay" "act" "news"; gap: 0.5em !important; min-width: 0; font-size: 1em !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-balances { grid-area: bal; display: grid !important; grid-template-columns: minmax(0, 2.1fr) minmax(0, 1fr) !important; gap: 0.45em !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-totals { grid-area: tot; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-payment { grid-area: pay; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-actions { grid-area: act; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-news-health { grid-area: news; }
+@media (min-width: 1000px) and (orientation: landscape) {
+  :root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "bal pay" "act act" "news news"; }
+}
+
+/* Shared card look: deep navy glass with a cyan edge */
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard :is(.dash-phone-working, .dash-phone-payment, .dash-phone-news-health > *, .dash-tx, .dash-phone-owed > *) { border: 1.5px solid #0e7fa8 !important; border-radius: 0.8em !important; background: linear-gradient(160deg, rgb(8 45 75 / 0.92), rgb(3 14 34 / 0.95)) !important; box-shadow: inset 0 0 0.7em rgb(14 165 233 / 0.25), 0 0 0.5em rgb(14 165 233 / 0.25) !important; color: #f3f8ff !important; }
+
+/* Working Balance */
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-working { padding: 0.55em 0.7em !important; min-width: 0; display: flex; flex-direction: column; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-heading { display: flex !important; align-items: center; justify-content: space-between; gap: 0.4em; margin-bottom: 0.3em; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-heading h2 { display: flex; align-items: center; gap: 0.35em; margin: 0; font-size: 1.15em !important; font-weight: 700 !important; color: #fff; white-space: nowrap; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-heading svg { width: 1.2em !important; height: 1.2em !important; color: #22e36b !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-heading a { color: #22e36b !important; text-decoration: none; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-heading a .dash-money { font-size: 1.35em !important; font-weight: 800 !important; color: #22e36b !important; white-space: nowrap; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-heading a .dash-money * { color: inherit !important; -webkit-text-fill-color: currentColor !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-heading a .dash-money small { font-size: 0.9em !important; margin-right: 0.15em; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-money .dash-money-full { display: inline !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-money .dash-money-short { display: none !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-accounts { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; column-gap: 1em !important; max-height: 9em; overflow-y: auto; overscroll-behavior-y: contain; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-accounts > div { display: grid !important; grid-template-columns: 1.3em minmax(0, 1fr) auto !important; align-items: center; gap: 0.4em !important; min-height: 1.7em; padding: 0.18em 0; border-bottom: 1px solid rgb(148 163 184 / 0.2); font-size: 0.95em !important; line-height: 1.25 !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-accounts svg { width: 1.15em !important; height: 1.15em !important; color: #22e36b !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-accounts > div > span:not(.dash-money) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-accounts .dash-money { font-size: 1em !important; font-weight: 700 !important; white-space: nowrap; color: #fff !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-accounts .dash-money * { color: inherit !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-accounts .dash-money small { display: none !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-working > .dash-more { margin: 0.2em auto 0 !important; font-size: 0.85em !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-owed { display: grid !important; grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 0.35em !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-owed > * { display: flex !important; flex-direction: column !important; align-items: flex-end !important; justify-content: center !important; padding: 0.45em 0.6em !important; text-decoration: none; min-width: 0; line-height: 1.15; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-owed > * > span:first-child { font-size: 0.95em !important; font-weight: 500; color: #fff; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-owed .dash-money { font-size: 1.15em !important; font-weight: 800 !important; white-space: nowrap; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-owed .dash-money small { font-size: 1em !important; color: inherit !important; margin-right: 0.2em; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-owed > :nth-child(1) { border-color: #eab308 !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-owed > :nth-child(1) .dash-money, :root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-owed > :nth-child(1) .dash-money * { color: #fde047 !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-owed > :nth-child(2) { border-color: #a855f7 !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-owed > :nth-child(2) .dash-money, :root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-owed > :nth-child(2) .dash-money * { color: #f0abfc !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-owed > :nth-child(3) .dash-money, :root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-owed > :nth-child(3) .dash-money * { color: #22e36b !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-owed > :nth-child(3) .dash-money.is-negative, :root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-owed > :nth-child(3) .dash-money.is-negative * { color: #ff5c5c !important; }
+
+/* Sales · Returns · Net */
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-totals { display: none !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-actions { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 0.45em !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-totals > * { display: flex !important; align-items: center !important; justify-content: space-between !important; gap: 0.4em; padding: 0.45em 0.8em !important; border-radius: 999px !important; font-size: 1.1em !important; font-weight: 700 !important; color: #fff !important; text-decoration: none; min-width: 0; background: linear-gradient(#16a34a, #0b5a2b) !important; border: 1.5px solid #4ade80 !important; box-shadow: 0 0 0.7em rgb(34 197 94 / 0.4) !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-totals > :nth-child(2) { background: linear-gradient(#2563eb, #1e3a8a) !important; border-color: #60a5fa !important; box-shadow: 0 0 0.7em rgb(59 130 246 / 0.45) !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-totals > :nth-child(3) { background: linear-gradient(#a21caf, #581c87) !important; border-color: #e879f9 !important; box-shadow: 0 0 0.7em rgb(217 70 239 / 0.45) !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-totals .dash-money { font-size: 1em !important; font-weight: 800 !important; white-space: nowrap; color: #fff !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-totals .dash-money * { color: inherit !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-totals .dash-money small { font-size: 1em !important; margin-right: 0.2em; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-totals svg { display: none !important; }
+
+/* Sales by Payment Method: donut with Net Sales in the middle, the table beside it */
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-payment { padding: 0.55em 0.7em !important; min-width: 0; display: flex !important; flex-direction: column; gap: 0.3em; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-payment > .dash-panel-title { display: flex !important; align-items: center; gap: 0.4em !important; font-size: 1.15em !important; font-weight: 700 !important; color: #fff !important; text-decoration: none; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-payment > .dash-panel-title svg { width: 1.25em !important; height: 1.25em !important; color: #22d3ee !important; display: block !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-pay-content { display: grid !important; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr) !important; align-items: center; gap: 0.6em !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-pay-content .dash-pie { position: relative !important; width: 100% !important; max-width: 13em; aspect-ratio: 1 !important; height: auto !important; min-height: 0 !important; margin: 0 auto !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-pay-content .dash-pie svg { display: block !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-pie-label { font-size: 0.85em !important; font-weight: 900 !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-pie-center { position: absolute !important; inset: 30% !important; display: flex !important; flex-direction: column; align-items: center; justify-content: center; text-align: center; border-radius: 50%; background: #071226; pointer-events: none; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-pie-center .dash-money { font-size: 1.05em !important; font-weight: 800 !important; color: #fff !important; white-space: nowrap; display: flex; flex-direction: column; align-items: center; line-height: 1.05; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-pie-center .dash-money * { color: inherit !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-pie-center .dash-money small { font-size: 0.85em !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-pie-center > small { font-size: 0.7em !important; color: #e2e8f0; font-weight: 900; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-pay-list { min-width: 0; max-height: 13.9em; overflow: auto !important; overscroll-behavior: contain; scrollbar-gutter: stable; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-pay-list table { width: 100%; border-collapse: collapse; font-size: 0.92em !important; line-height: 1.3 !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-pay-list th { position: sticky; top: 0; z-index: 1; background: #253b5d; text-align: left; font-weight: 700; color: #fff; padding: 0.1em 0.3em; border-bottom: 1px solid rgb(148 163 184 / 0.3); }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-pay-list td { padding: 0.05em 0.3em; border-bottom: 1px solid rgb(148 163 184 / 0.15); font-weight: 500; white-space: nowrap; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-pay-list :is(th, td):not(:first-child) { text-align: right; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-pay-list td:first-child { overflow: hidden; text-overflow: ellipsis; max-width: 0; width: 45%; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-pay-list i { display: inline-block; width: 0.75em; height: 0.75em; border-radius: 50%; margin-right: 0.4em; vertical-align: -0.05em; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-pay-list .dash-more { display: block; margin: 0.2em auto 0 !important; font-size: 0.85em !important; }
+
+/* Reconciliations · Cash Closing · Account Transfers */
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-actions > * { display: flex !important; align-items: center !important; justify-content: center !important; gap: 0.5em !important; padding: 0.55em 0.4em !important; border-radius: 0.8em !important; border: 1.5px solid #0ea5e9 !important; background: linear-gradient(rgb(8 70 110 / 0.9), rgb(4 30 55 / 0.95)) !important; color: #fff !important; font-size: 1em !important; font-weight: 600 !important; text-decoration: none; white-space: nowrap; min-width: 0; cursor: pointer; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-actions img { width: 1.35em; height: 1.35em; object-fit: contain; flex: none; display: block; }
+
+/* Alerts | today's desk */
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-news-health { display: grid !important; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) !important; gap: 0.45em !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-news-health .dash-laptop-news { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; align-content: start; gap: 0.35em !important; padding: 0.55em 0.7em !important; font-size: 1em !important; height: auto !important; max-height: none !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-news-health .dash-glass-alert-title { grid-column: 1 / -1; display: flex; align-items: center; gap: 0.4em; margin: 0; font-size: 1.15em !important; font-weight: 700 !important; color: #fff; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-news-health .dash-glass-alert-title svg { width: 1.2em !important; height: 1.2em !important; color: #f87171 !important; display: block !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-news-health .dash-laptop-news > button { display: flex !important; align-items: center; justify-content: center; gap: 0.3em; min-height: 0 !important; height: auto !important; padding: 0.3em 0.4em !important; border-radius: 999px !important; border: 1.5px solid rgb(148 163 184 / 0.5) !important; background: rgb(15 30 60 / 0.7) !important; color: #fff !important; font-size: 0.85em !important; font-weight: 600 !important; white-space: nowrap; overflow: hidden; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-news-health .dash-laptop-news > button:first-of-type { background: linear-gradient(#16a34a, #0b5a2b) !important; border-color: #4ade80 !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-news-health .dash-laptop-news > button svg { width: 1em !important; height: 1em !important; flex: none; display: inline-block !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-news-health .dash-laptop-news > button .lucide-chevron-down { display: none !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-news-health .dash-glass-alert-list { grid-column: 1 / -1; font-size: 0.9em !important; max-height: 8.5em !important; overflow-y: auto !important; overscroll-behavior-y: contain; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-news-health .dash-glass-alert { display: grid !important; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.4em; padding: 0.18em 0 !important; color: #fff !important; text-decoration: none; border-bottom: 1px solid rgb(148 163 184 / 0.15); font-size: 1em !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-news-health .dash-glass-alert > span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-news-health .dash-desk { display: flex !important; flex-direction: column; justify-content: space-between; gap: 0.3em; min-width: 0; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-news-health .dash-desk > * { display: flex; flex-direction: column; align-items: flex-start; gap: 0.05em; min-width: 0; padding: 0.35em 0.45em; border: 1px solid #329ccc; border-radius: 0.7em; background: rgb(8 40 70 / 0.85); color: #fff; font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-news-health .dash-desk b,
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-news-health .dash-desk small { font-size: 0.85em; line-height: 1.15; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-news-health .dash-business-health > * { margin: 0 !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-news-health .dash-business-health-pulse { width: 2em !important; height: 2em !important; color: #22e36b !important; display: block !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-news-health .dash-business-health-heading { display: flex; flex-direction: column; align-items: center; gap: 0.4em; font-size: 1.15em !important; font-weight: 700; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-news-health .dash-business-health-badge { font-size: 0.8em !important; padding: 0.2em 0.8em; border-radius: 999px; border: 1.5px solid #60a5fa; background: rgb(15 30 70 / 0.8); }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-news-health .dash-business-health p { font-size: 0.95em !important; line-height: 1.25; }
+
+/* ---------- Recent Transactions: one column, # first, five rows in view ---------- */
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-tx { display: flex !important; flex-direction: column !important; padding: 0.55em 0.7em 0.4em !important; overflow: hidden !important; min-width: 0; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-tx-head { display: flex !important; align-items: center !important; flex-wrap: nowrap !important; gap: 0.5em !important; margin: 0 0 0.4em !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-tx-head .dash-panel-title { font-size: 1.15em !important; font-weight: 700 !important; white-space: nowrap; flex: none; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-tx-head .dash-panel-title svg { width: 1.2em !important; height: 1.2em !important; color: #38bdf8 !important; display: block !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-tx-tabs { flex: 1 1 auto !important; min-width: 0 !important; overflow-x: auto; gap: 0.3em !important; order: 0 !important; width: auto !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-tx-tab { padding: 0.2em 0.75em !important; font-size: 0.85em !important; border-radius: 999px !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-tx-tools { flex: none; gap: 0.3em !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-tx-icon { width: 1.9em !important; height: 1.9em !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-tx-tools :is(.dash-tx-divider, .dash-view-all) { display: none !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-tx .dash-tx-table { display: block !important; flex: 1 1 0 !important; min-height: 0 !important; overflow-y: auto !important; overflow-x: hidden !important; border: 0 !important; counter-reset: tx; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-tx-column { border: 0 !important; border-radius: 0 !important; display: block !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-tx-row, :root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-tx[data-columns] .dash-tx-row { display: grid !important; grid-template-columns: 1.9em 6em 6.4em minmax(0, 1fr) 5.4em 6.6em !important; align-items: center !important; column-gap: 0.6em !important; padding: 0.32em 0.4em !important; font-size: 1em !important; font-weight: 500 !important; border-bottom: 1px solid rgb(148 163 184 / 0.15) !important; background: none !important; min-width: 0 !important; white-space: nowrap; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-tx-row.is-head { position: sticky !important; top: 0; z-index: 1; background: rgb(12 30 60 / 0.98) !important; font-weight: 700 !important; padding-block: 0.28em !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-tx-row::before { content: counter(tx); counter-increment: tx; display: grid; place-items: center; width: 1.6em; height: 1.6em; border-radius: 50%; border: 1.5px solid #38bdf8; font-size: 0.85em; font-weight: 700; color: #fff; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-tx-row.is-head::before { content: "#"; counter-increment: none; border: 0; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-tx-row > .dash-tx-when { display: none !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-tx-row > span { overflow: hidden !important; text-overflow: ellipsis !important; min-width: 0 !important; display: block !important; text-align: left !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-tx-row .dash-tx-amount { text-align: right !important; font-weight: 700 !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-tx-row .dash-tx-ref { font-weight: 500 !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-tx-badge { padding: 0.1em 0.6em !important; font-size: 0.9em !important; border-radius: 999px !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-tx-foot { flex: none; margin-top: 0.25em; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-tx-foot .dash-more { font-size: 0.95em !important; color: #38bdf8 !important; }
+
+/* Phones: the table keeps every column but drops the round number to give Details room */
+@media (max-width: 599px) {
+  :root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-tx-row, :root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-tx[data-columns] .dash-tx-row { grid-template-columns: 1.7em 5.2em 5.6em minmax(0, 1fr) 4.4em 5.8em !important; column-gap: 0.35em !important; font-size: 0.92em !important; }
+  :root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-kpi-label { font-size: 0.82em !important; }
+  :root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-kpi-value, :root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-kpi .dash-money { font-size: 0.88em !important; }
+  :root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-kpi .dash-money small { display: none !important; }
+  :root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-totals > * { font-size: 0.95em !important; padding: 0.45em 0.6em !important; }
+  :root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-actions > * { font-size: 0.9em !important; }
+  :root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-tx-head { flex-wrap: wrap !important; }
+  :root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-tx-tabs { order: 3 !important; flex: 1 1 100% !important; }
+}
+
+/* Fixes after the first look */
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-layout *:not(svg):not(svg *), :root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-kpis *:not(svg):not(svg *) { font-size: inherit; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-kpi .dash-money > *, :root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-layout .dash-money > * { font-size: 1em !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-owed > * > span:first-child { font-size: 0.95em !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-pie-center .dash-money { font-size: 1em !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .is-pills .dash-header-left [aria-label="Connection status"] svg { display: block !important; }
+:root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-kpi .dash-margin { display: inline-block !important; }
+@media (max-width: 599px) {
+  :root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-main { gap: 0.35em !important; padding: 0.35em 0.35em 0.4em !important; }
+  :root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-layout { gap: 0.35em !important; }
+  :root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-kpis { gap: 0.25em !important; }
+  :root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-kpi { padding: 0.25em 0.1em !important; }
+  :root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-kpi-icon { width: 1.5em !important; height: 1.5em !important; }
+  :root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard :is(.dash-phone-working, .dash-phone-payment, .dash-tx) { padding: 0.4em 0.5em !important; }
+  :root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-news-health .dash-laptop-news { padding: 0.4em 0.5em !important; }
+  :root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-accounts > div { padding: 0.08em 0 !important; }
+  :root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-pay-list table { line-height: 1.15 !important; }
+  :root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-actions > * { padding: 0.4em 0.2em !important; }
+  :root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-main > .dash-tx { min-height: 0 !important; }
+}
+
+.dashboard-screen.is-compact-dashboard .dash-phone-pay-figures { min-width: 0; }
+.dashboard-screen.is-compact-dashboard .dash-phone-pay-figures > .dash-pay-list-total {
+  display: flex;
+  align-items: baseline;
+  gap: .35em;
+  padding-block: .15em;
+  border-top: 1px solid rgb(148 163 184 / .4);
+  font-weight: 800;
+  white-space: nowrap;
+}
+.dashboard-screen.is-compact-dashboard .dash-pay-list-total > .dash-money { margin-inline-start: auto; }

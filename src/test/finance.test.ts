@@ -4,6 +4,18 @@ import { addExpense, addSupplier, confirmPurchase, floatBalances, floatDeposit, 
 import { balanceSheet, balances, journal, profitAndLoss } from "../lib/accounting";
 
 describe("Connected purchases, expenses, float and accounting", () => {
+  it("records owner withdrawal as equity, not expense or transfer", () => {
+    localStorage.removeItem("shopbook.erp");
+    floatDeposit("cash", 500, "DEPOSIT", "Owner capital");
+    floatDeposit("cash", 120, "WITHDRAWAL", "Owner withdrawal • Reference fixture");
+    const s = load();
+    expect(s.payments[0]).toMatchObject({ method: "cash", amount: -120, kind: "WITHDRAWAL", source: "Owner withdrawal • Reference fixture" });
+    expect(s.payments.filter(p => p.kind === "TRANSFER")).toHaveLength(0);
+    expect(s.expenses).toHaveLength(0);
+    expect(floatBalances(s).cash).toBe(380);
+    expect(balanceSheet(s).balanced).toBe(true);
+    localStorage.removeItem("shopbook.erp");
+  });
   it("one set of records drives stock, money, contacts and books", () => {
     localStorage.removeItem("shopbook.erp");
     const p = addProduct({ name: "Soap", buy: 50, sell: 100, qty: 0 });

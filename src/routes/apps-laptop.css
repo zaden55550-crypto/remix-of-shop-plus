@@ -1,0 +1,34 @@
+/* Laptop launcher typography; touch layouts keep their existing presentation. */
+.apps-laptop-glance { display: none; }
+@media (min-width: 1100px) and (pointer: fine) and (hover: hover) {
+  :root:not(#dq-dash) .apps-glass .apps-tile .apps-label { font-size: 16px !important; font-weight: 900 !important; line-height: 1.15 !important; }
+  :root:not(#dq-dash) .apps-glass .apps-tile { gap: 0.35rem !important; }
+  :root:not(#dq-dash) .apps-glass .apps-grid { --app-icon: calc(var(--tile-h) * 0.5); }
+  :root:not(#dq-dash) .apps-glass .apps-glance { display: none !important; }
+  :root:not(#dq-dash) .apps-glass .apps-laptop-glance { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; margin-block: .35rem; }
+  :root:not(#dq-dash) .apps-glass .apps-laptop-glance button { display: flex; align-items: center; justify-content: space-between; gap: .5rem; min-width: 0; min-height: 2.6rem; padding: .45rem .9rem; border: 1px solid rgba(148,197,255,.6); border-radius: 1rem; color: #f8fafc; background: linear-gradient(160deg, rgba(131,170,239,.38), rgba(24,45,109,.8)); box-shadow: inset 0 1px 5px #ffffff55, 0 3px 9px #0004; font-size: 1rem; font-weight: 900; text-align: left; }
+  :root:not(#dq-dash) .apps-glass .apps-laptop-glance :is(span,strong) { font-weight: 900 !important; }
+  :root:not(#dq-dash) .apps-glass .apps-laptop-glance strong { white-space: nowrap; font-size: 1.1em; }
+  body:has(.apps-glass) > .first-hint, body:has(.dashboard-screen) > .first-hint:not(.is-dashboard-hint) { top: 4px; bottom: auto; }
+
+  /* Approved laptop launcher only. The original glance remains for touch screens. */
+  :root:not(#dq-dash) .apps-glass .apps-laptop-glance { display:none !important; }
+  :root:not(#dq-dash) .apps-glass { padding:4px 14px 6px !important; }
+  :root:not(#dq-dash) .apps-glass .apps-header { min-height:0 !important; gap:8px !important; }
+  :root:not(#dq-dash) .apps-glass .apps-header-side { gap:7px !important; }
+  :root:not(#dq-dash) .apps-glass .apps-glass-logo { width:36px !important; height:36px !important; }
+  :root:not(#dq-dash) .apps-glass .apps-brand { display:flex !important; flex-direction:column !important; font-size:14px !important; line-height:1 !important; }
+  :root:not(#dq-dash) .apps-glass .apps-shop-name { font-size:16px !important; line-height:1.1 !important; white-space:nowrap !important; overflow:visible !important; text-overflow:clip !important; }
+  :root:not(#dq-dash) .apps-glass .apps-gbtn { width:32px !important; height:32px !important; min-width:32px !important; min-height:32px !important; }
+  :root:not(#dq-dash) .apps-glass .auth-theme-toggle { padding:2px !important; gap:1px !important; }
+  :root:not(#dq-dash) .apps-glass .auth-theme-toggle-button { width:26px !important; height:26px !important; min-width:26px !important; min-height:26px !important; }
+  :root:not(#dq-dash) .apps-glass .apps-glass-banner { margin-top:4px !important; padding:0 8px !important; }
+  :root:not(#dq-dash) .apps-glass .apps-glass-banner .trial-banner-row { min-height:32px !important; height:32px !important; padding:0 !important; }
+  :root:not(#dq-dash) .apps-glass .apps-launcher { min-height:0 !important; }
+  :root:not(#dq-dash) .apps-glass .apps-grid { --tile-w:min(var(--col), 12rem) !important; --app-icon:calc(var(--tile-h) * .48) !important; }
+  :root:not(#dq-dash) .apps-glass .apps-tile { width:var(--tile-w) !important; max-width:100% !important; min-height:0 !important; height:var(--tile-h) !important; }
+  :root:not(#dq-dash) .apps-glass .apps-tile .apps-label { white-space:nowrap !important; overflow:visible !important; text-overflow:clip !important; }
+  :root:not(#dq-dash) body:has(.apps-glass) > .sample-tab.is-right { top:54px !important; }
+  :root:not(#dq-dash) body:has(.apps-glass):has(> .sample-bar) .apps-header { margin-bottom:38px !important; }
+
+}

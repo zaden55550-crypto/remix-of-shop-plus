@@ -128,11 +128,11 @@ export function AuthShell({ children }: { children: ReactNode }) {
         data-transitioning={welcomeMode !== mode ? "true" : undefined}
       >
         <aside className="auth-card-welcome" aria-label="DataQuill Solutions">
-          <div className="auth-card-art">
-            <BrandRing size={220} />
-          </div>
           <div className="auth-card-words">
             <h2 className="auth-card-greeting">{tr(welcomeLogin ? "Hello there" : "Welcome back")}</h2>
+            <div className="auth-card-art">
+              <BrandRing size={220} />
+            </div>
             <p className="auth-card-note">{tr(welcomeLogin ? "New to DataQuill Solutions? Create your business account." : "Already have an account? Log in to your business.")}</p>
             <Link to={target} className="auth-switch-btn" onClick={onSwitch}>
               {tr(welcomeLogin ? "Sign Up" : "Log In")}

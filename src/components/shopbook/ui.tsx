@@ -631,7 +631,7 @@ function OrbitRing({ icons, radius, iconSize, dir }: { icons: readonly string[];
       {icons.map((src, i) => {
         const p = at(i);
         return (
-          <span key={src + i} className="dq-ring-icon" style={{ left: `${p.x.toFixed(3)}%`, top: `${p.y.toFixed(3)}%`, width: `${iconSize}%`, height: `${iconSize}%` }}>
+          <span key={src + i} className="dq-ring-icon" style={{ left: `${p.x.toFixed(3)}%`, top: `${p.y.toFixed(3)}%`, "--dq-icon-size": `${iconSize}%` } as CSSProperties}>
             <img src={src} alt="" className={`dq-upright is-${dir}`} loading="eager" decoding="async" />
           </span>
         );

@@ -1,18 +1,12 @@
-// Full-screen fit: from 600px wide an app screen is exactly one viewport tall and fills the whole width.
-// When its content would not fit, the screen's zoom is lowered (through `--fit-zoom`) to the largest value at
-// which everything fits — panels show in full and charts keep a usable height. If even the smallest
-// readable zoom cannot fit (long lists), the screen keeps its normal size and its content area scrolls inside
-// itself. Phones keep their own layout but still fill the page (fillSpare). Refits on resize and whenever the screen's content changes (tabs,
-// data, language). Purely visual: nothing about the data changes.
+// Full-screen layout: from 600px wide an app screen is one viewport tall and fills the width.
+// The zoom stays at the normal size (--fit-zoom 1). A longer page scrolls inside its content area.
+// Spare height still goes to charts (fillSpare). Nothing about the data changes.
 import { useEffect, useLayoutEffect, type RefObject } from "react";
 
 // Runs before the screen is painted, so its first frame is already fitted. (The server has no layout to fit.)
 const useBeforePaint = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 const MIN_WIDTH = 600;
-/** How much a phone app screen may grow to fill the screen. */
-const PHONE_GROW = 1.45;
-
 export type ScreenFit = {
   /** Lowest zoom allowed before giving up and scrolling inside (Dashboard 0.55, apps 0.7). */
   min?: number;
@@ -24,14 +18,6 @@ export type ScreenFit = {
   /** Scrolling content area that must not need to scroll. */
   scroller?: string;
 };
-
-function fits(root: HTMLElement, o: ScreenFit) {
-  // No tolerance here: a single pixel over would show a scrollbar.
-  if (o.scroller) for (const el of root.querySelectorAll<HTMLElement>(o.scroller)) if (el.scrollHeight > el.clientHeight) return false;
-  if (o.panels) for (const el of root.querySelectorAll<HTMLElement>(o.panels)) if (el.scrollHeight > el.clientHeight + 2) return false;
-  if (o.charts) for (const el of root.querySelectorAll<HTMLElement>(o.charts)) if (el.getBoundingClientRect().height < (o.chartHeight ?? 70)) return false;
-  return true;
-}
 
 const CARDS = ".dash-panel, .inventory-box, .glass-section, .shop-chart-section";
 
@@ -84,76 +70,25 @@ function fillSpare(root: HTMLElement, o: ScreenFit) {
 export function useScreenFit(ref: RefObject<HTMLElement | null>, o: ScreenFit) {
   useBeforePaint(() => {
     let frame = 0;
-    let busy = false;
-    let again = false;
     const set = (root: HTMLElement, z: number) => root.style.setProperty("--fit-zoom", String(+z.toFixed(3)));
     const fit = () => {
       frame = 0;
       const root = ref.current;
       if (!root) return;
-      busy = true;
       clearFill(root);
-      try {
-        set(root, 1);
-        if (window.innerWidth < MIN_WIDTH) return;
-        if (fits(root, o)) {
-          // Phones (laptop view, owner 2026-11-27): a screen with room to spare grows until it fills the phone, like the Dashboard.
-          const html = document.documentElement;
-          if (!html.classList.contains("phone-device") || !html.classList.contains("laptop-view")) return;
-          let lo = 1, hi = PHONE_GROW;
-          set(root, hi);
-          if (fits(root, o)) return;
-          for (let i = 0; i < 7; i++) { const mid = (lo + hi) / 2; set(root, mid); if (fits(root, o)) lo = mid; else hi = mid; }
-          set(root, Math.max(1, lo - 0.01));
-          return;
-        }
-        // Largest zoom at which everything fits; each step is measured before the next paint.
-        let lo = o.min ?? 0.7, hi = 1;
-        set(root, lo);
-        if (!fits(root, o)) { set(root, 1); return; } // too long to fit readably: normal size, scroll inside
-        for (let i = 0; i < 8; i++) {
-          const mid = (lo + hi) / 2;
-          set(root, mid);
-          if (fits(root, o)) lo = mid; else hi = mid;
-        }
-        // Just under the limit: scroll sizes round away a fraction of a pixel that still draws a scrollbar.
-        set(root, Math.max(o.min ?? 0.7, lo - 0.01));
-      } finally {
-        fillSpare(root, o);
-        root.setAttribute("data-fitted", "");
-        // Changes during the fit run again in this frame, so the screen is never painted unfitted.
-        requestAnimationFrame(() => { busy = false; if (again) { again = false; fit(); } });
-      }
+      // The normal size on every app. Shrinking or growing after the page opens made Settings, Accounting
+      // and the Dashboard jump to a different size when you clicked between them.
+      set(root, 1);
+      fillSpare(root, o);
+      root.setAttribute("data-fitted", "");
     };
-    const schedule = () => { if (!frame && !busy) frame = requestAnimationFrame(fit); };
-    schedule();
-    window.addEventListener("resize", schedule);
-    window.addEventListener("shopbook-prefs", schedule); // Interface Size and Text Size
-    window.visualViewport?.addEventListener("resize", schedule);
-    const late = window.setTimeout(schedule, 600); // fonts and charts settle after the first paint
-    const later = window.setTimeout(schedule, 1800); // slower phones
-    // Text fitting and charts finish after a change, so the fit runs once more when the screen has settled.
-    let settle = 0;
-    const changes = new MutationObserver(() => {
-      // New content is fitted right after it is written and before it is painted, so panels never jump a moment later.
-      if (busy) again = true;
-      else { if (frame) cancelAnimationFrame(frame); fit(); }
-      window.clearTimeout(settle);
-      settle = window.setTimeout(schedule, 500);
-    });
-    // A screen that waits for its account draws its real root a moment after this runs, so keep looking for it.
-    const watch = () => { if (!ref.current) return false; changes.observe(ref.current, { childList: true, subtree: true, characterData: true }); if (frame) cancelAnimationFrame(frame); frame = 0; fit(); return true; };
-    let waiting = 0;
-    if (!watch()) waiting = window.setInterval(() => { if (watch()) window.clearInterval(waiting); }, 100);
+    fit();
+    const onResize = () => { if (!frame) frame = requestAnimationFrame(fit); };
+    window.addEventListener("resize", onResize);
+    window.addEventListener("shopbook-prefs", onResize);
     return () => {
-      window.removeEventListener("resize", schedule);
-      window.removeEventListener("shopbook-prefs", schedule);
-      window.visualViewport?.removeEventListener("resize", schedule);
-      window.clearTimeout(late);
-      window.clearTimeout(later);
-      window.clearTimeout(settle);
-      window.clearInterval(waiting);
-      changes.disconnect();
+      window.removeEventListener("resize", onResize);
+      window.removeEventListener("shopbook-prefs", onResize);
       if (frame) cancelAnimationFrame(frame);
     };
     // The options are fixed per screen; refits come from the observers above.

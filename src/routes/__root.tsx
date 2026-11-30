@@ -37,6 +37,12 @@ import { GlobalShopBot } from "@/components/shopbook/business-assistant";
 import { AuthShell } from "@/components/shopbook/auth-shell";
 
 import appCss from "../styles.css?url";
+import "./dashboard-approved.css";
+import "./dashboard-compact.css";
+import "./dashboard-glass-laptop.css";
+import "./dashboard-phone.css";
+import "./dashboard-picture.css";
+import "./dashboard-laptop-reference.css";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { Toaster } from "@/components/ui/sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -164,7 +170,16 @@ function RootComponent() {
   const pathname = useRouterState({ select: (st) => st.location.pathname });
   useEffect(() => { applyUiSize(); }, [pathname]);
   // Phones and iPads show the laptop layout, shrunk to the screen (laptop-view.ts); re-checked when the device turns.
-  useBeforePaint(() => { const f = () => { applyLaptopView(pathname); applyUiSize(); }; f(); window.addEventListener("orientationchange", f); window.screen.orientation?.addEventListener?.("change", f); return () => { window.removeEventListener("orientationchange", f); window.screen.orientation?.removeEventListener?.("change", f); }; }, [pathname]);
+  useBeforePaint(() => {
+    // A phone changing between an app and Applications must not be sized until its width has finished changing.
+    const f = () => { const switching = applyLaptopView(pathname); if (!switching) applyUiSize(); };
+    const settled = () => { applyUiSize(); requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.remove("vp-switching"))); };
+    f();
+    window.addEventListener("orientationchange", f);
+    window.addEventListener("dq-viewport-settled", settled);
+    window.screen.orientation?.addEventListener?.("change", f);
+    return () => { window.removeEventListener("orientationchange", f); window.removeEventListener("dq-viewport-settled", settled); window.screen.orientation?.removeEventListener?.("change", f); };
+  }, [pathname]);
   useEffect(() => startCloudBackup(), []);
   useEffect(() => startConnectivity(), []);
   useEffect(() => startAutoSnapshots(), []);

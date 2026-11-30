@@ -4,10 +4,9 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { BarChart3, Boxes, CloudOff, MessageCircle, Receipt, Smartphone, Store, Users } from "lucide-react";
 import { toast } from "sonner";
 import { BrandRing } from "@/components/shopbook/ui";
-import { LangQuick, SaleTour, Testimonials } from "@/components/shopbook/try-and-tour";
+import { LangQuick, openSample, SaleTour, Testimonials } from "@/components/shopbook/try-and-tour";
 import { useLanguage } from "@/hooks/use-language";
 import { SUPPORT } from "@/lib/i18n";
-import { startSampleShop } from "@/lib/sample-shop";
 import { PLANS, planAllowanceLines } from "@/lib/shopbook";
 
 export const Route = createFileRoute("/welcome")({
@@ -28,7 +27,6 @@ const FEATURES = [
 
 function Welcome() {
   const { tr } = useLanguage();
-  const sample = () => { try { startSampleShop(); window.location.assign("/dashboard"); } catch (e) { toast.error(tr(e instanceof Error ? e.message : "The sample shop can't open here")); } };
   return <main className="welcome">
     <header className="welcome-top">
       <b className="welcome-brand">DATAQUILL SOLUTIONS</b>
@@ -40,7 +38,7 @@ function Welcome() {
         <h1>{tr("Run your whole shop from one app")}</h1>
         <p>{tr("Sales, stock, M-Pesa, staff and accounts together. Works on your phone, tablet or laptop, even without internet.")}</p>
         <div className="welcome-cta">
-          <button type="button" className="welcome-btn is-try" onClick={sample}>{tr("Try a sample shop")}</button>
+          <button type="button" className="welcome-btn is-try" onClick={() => openSample(tr)}>{tr("Try a sample shop")} · Baraka Group</button>
           <Link to="/signup" className="welcome-btn is-start">{tr("Start 30-day free trial")}</Link>
         </div>
         <small>{tr("No card needed · no automatic billing")}</small>

@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import type { ReactElement } from "react";
 import * as erp from "@/lib/erp";
+import { appBadges, appsGlance } from "@/lib/apps-glance";
+import { NotificationBell } from "@/components/shopbook/global-application-header";
 import { saveLocation } from "@/lib/locations";
 
 const navigate = vi.hoisted(() => () => {});
@@ -45,6 +47,47 @@ const pick = (name: string) => {
 const errors = () => vi.mocked(toast.error).mock.calls.map((c) => c[0]);
 
 describe("Inventory screen", () => {
+  it("shows the full total of the app badges in Inventory and in the launcher bell", async () => {
+    const customer = erp.addCustomer("Credit customer");
+    const stocked = erp.addProduct({ name: "Soap", buy: 1, sell: 2, qty: 100 });
+    for (let i = 0; i < 7; i++) {
+      erp.addProduct({ name: `Unavailable product ${i + 1}`, buy: 1, sell: 2, qty: 0 });
+      erp.confirmSale({ cart: [{ productId: stocked.id, qty: 1 }], discount: 0, pay: { cash: 0, mpesa: 0, bank: 0, credit: 2 }, customerId: customer.id, channel: "POS" });
+    }
+    const s = erp.load();
+    const badges = appBadges(appsGlance(s));
+    expect(badges).toMatchObject({ inventory: 7, sales: 7 });
+    await open(/Overview/);
+    expect(screen.getByRole("button", { name: "Notifications: 14" })).toHaveTextContent("14");
+    cleanup();
+    render(<NotificationBell s={s} badges={badges} launcher open setOpen={() => {}} />);
+    expect(screen.getByRole("button", { name: "Notifications: 14" })).toHaveTextContent("14");
+    expect(screen.getByText(/7 sales not fully paid/i)).toBeInTheDocument();
+  });
+
+  it("shows stock with its unit, numbers rows and hides unused columns without changing records", async () => {
+    erp.addProduct({ name: "USB-C Fast Charger 25W", buy: 1, sell: 2, qty: 27, unit: "Piece" });
+    erp.addProduct({ name: "Wire Nails 3 Inch", buy: 1, sell: 2, qty: 119, unit: "Kg" });
+    erp.addProduct({ name: "Beef (Steak)", buy: 1, sell: 2, qty: 115.5, unit: "kg" });
+    erp.addProduct({ name: "Cable", buy: 1, sell: 2, qty: 2, unit: "pcs", pieces: 1 });
+    erp.addProduct({ name: "Out of stock", buy: 1, sell: 2, qty: 0 });
+    const before = localStorage.getItem("shopbook.erp");
+    await open(/Products & Stock/, /All Products/);
+
+    for (const [name, label] of [
+      ["USB-C Fast Charger 25W", "27 pcs"], ["Wire Nails 3 Inch", "119 kg"],
+      ["Beef (Steak)", "115.5 kg"], ["Cable", "2 pcs"], ["Out of stock", "0 pcs"],
+    ] as const) {
+      const row = screen.getByRole("button", { name }).closest("tr");
+      expect(row?.querySelector(".pw-stock-quantity")?.textContent).toBe(label);
+    }
+    for (const heading of ["Category", "Brand", "SKU", "Barcode", "Unit", "Pieces"]) {
+      expect(screen.queryByRole("columnheader", { name: heading })).toBeNull();
+    }
+    expect(Array.from(document.querySelectorAll(".pw-row-select > span"), (cell) => cell.textContent)).toEqual(["1", "2", "3", "4", "5"]);
+    expect(localStorage.getItem("shopbook.erp")).toBe(before);
+  });
+
   it("Add Product saves through the engine and blocks a duplicate barcode", async () => {
     erp.addProduct({ name: "Existing", buy: 1, sell: 2, qty: 1, barcode: "111" });
     await open(/Products & Stock/, /Add Product/);
@@ -363,7 +406,7 @@ describe("Inventory screen", () => {
     expect(screen.getByRole("tab", { name: /All Products/ }).getAttribute("aria-selected")).toBe("true");
   });
 
-  it("keeps the overview action-light and orders its header module before the shop", async () => {
+  it("keeps the overview action-light and uses the Dashboard shop picker", async () => {
     await open(/Overview/);
     const overview = document.querySelector(".app-overview");
     expect(overview).not.toBeNull();
@@ -373,10 +416,9 @@ describe("Inventory screen", () => {
     }
 
     const title = document.querySelector(".inventory-screen .dash-header-title");
-    const titleText = title?.textContent || "";
-    expect(titleText.indexOf("Inventory")).toBeGreaterThanOrEqual(0);
-    expect(titleText.indexOf("TEST SHOP")).toBeGreaterThan(titleText.indexOf("Inventory"));
-    expect(title?.querySelector(".app-header-title-divider")).not.toBeNull();
+    expect(title?.querySelector(".dash-biz-pill h1")?.textContent).toBe("Test Shop");
+    expect(title?.querySelector(".app-header-module")).toBeNull();
+    expect(document.querySelector(".inventory-screen .dash-period-pill")).not.toBeNull();
 
     fireEvent.click(screen.getByRole("tab", { name: /Products & Stock/i }));
     expect(await screen.findByRole("tab", { name: /All Products/i })).toBeTruthy();

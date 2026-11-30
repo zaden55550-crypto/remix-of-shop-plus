@@ -16,7 +16,7 @@ export function useErp() {
  *  Imports and backups use useErp, which is always everything. `selling`: a till works at one shop, so with all shops
  *  showing it shows the business's default shop (the first business's main shop), where the sale would be recorded. */
 export const businessView = (s: erp.ErpState) => scopeToBusiness(s, erp.activeBusiness(s));
-const shopView = (s: erp.ErpState, selling: boolean) => {
+export const shopView = (s: erp.ErpState, selling = false) => {
   const another = erp.activeBusiness(s) !== erp.MAIN_BUSINESS;
   const shop = erp.selectedShop(s) ?? (selling && (another || s.locations.some((l) => l.id !== erp.MAIN_LOCATION)) ? erp.defaultShop(s) : null);
   return shop && !store.get()?.staff ? scopeToShop(s, shop) : s;

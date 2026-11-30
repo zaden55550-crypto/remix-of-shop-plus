@@ -9,10 +9,11 @@ import { ImportCenter } from "@/components/shopbook/import-center";
 import { inventoryProducts, InventorySearch } from "@/components/shopbook/inventory-controls";
 import { Scanner } from "@/components/shopbook/product-search";
 import { run } from "@/components/shopbook/selling";
-import { activeAttributes, activeCatalog, attributeText, unitNames } from "@/lib/catalog";
+import { activeAttributes, activeCatalog, attributeText, countLabel, findUnit, unitNames } from "@/lib/catalog";
 import { translateCurrent } from "@/lib/interface-translations";
 import { EXPORT_COLUMNS, exportTable, readProductImage, saveExport, statusLabel, type ExportFormat } from "@/lib/product-export";
 import { sharePdfTable } from "@/components/shopbook/print";
+import { MoneyAmount } from "@/components/shopbook/money-amount";
 import { cn } from "@/lib/utils";
 import * as erp from "@/lib/erp";
 import { store } from "@/lib/shopbook";
@@ -35,8 +36,6 @@ function attempt(action: () => unknown, done: string) {
 
 const named = (list: erp.Named[], id?: string) => list.find((x) => x.id === id)?.name ?? "";
 const tone = (p: erp.Product) => (p.archived ? "off" : erp.stockStatus(p) === "OUT" ? "bad" : erp.stockStatus(p) === "LOW" ? "warn" : "ok");
-const displayCount = (value: number) =>
-  Number.isInteger(value) && value >= 0 && value < 10 ? String(value).padStart(2, "0") : String(value);
 
 export function StatusPill({ p, tr }: { p: erp.Product; tr: Tr }) {
   return <span className={cn("pw-status", `is-${tone(p)}`)}><i />{tr(statusLabel(p))}</span>;
@@ -371,7 +370,9 @@ function ExportDialog({ s, tr, shop, all, filtered, selected, onClose }: { s: er
 }
 
 // ---------- The workspace ----------
-export function ProductWorkspace({ s, tr, money, shop, initialStatus = "all", onAdd, onUnknown }: Base & { shop: string; initialStatus?: string; onAdd: () => void; onUnknown: (code: string) => void }) {
+export function ProductWorkspace({ s, tr, money, currency, priceDigits, shop, initialStatus = "all", onAdd, onUnknown }: Base & {
+  currency: string; priceDigits: (value: number) => string; shop: string; initialStatus?: string; onAdd: () => void; onUnknown: (code: string) => void;
+}) {
   const [q, setQ] = useState("");
   const [status] = useState(STATUS_FILTERS.includes(initialStatus) ? initialStatus : "all");
   const [sort, setSort] = useState<{ key: SortKey; up: boolean } | null>(null);
@@ -398,6 +399,12 @@ export function ProductWorkspace({ s, tr, money, shop, initialStatus = "all", on
 
   // Keep every matching product in this one scrollable list; no pagination hides the rest.
   const rows = filtered;
+  // Keep the same columns while searching or sorting within the shop's catalog.
+  const listed = status === "ARCHIVED" ? s.products.filter((p) => p.archived) : active;
+  const hasCategory = listed.some((p) => !!named(s.categories, p.categoryId));
+  const hasBrand = listed.some((p) => !!named(s.brands, p.brandId));
+  const hasSku = listed.some((p) => !!p.sku?.trim());
+  const hasBarcode = listed.some((p) => !!p.barcode?.trim());
 
   const target = view && "id" in view ? s.products.find((p) => p.id === view.id) : undefined;
   const close = () => setView(null);
@@ -419,11 +426,11 @@ export function ProductWorkspace({ s, tr, money, shop, initialStatus = "all", on
     const Icon = !on ? ArrowUpDown : sort?.up ? ArrowUp : ArrowDown;
     return <button type="button" className={cn("pw-sort-control", className)} aria-pressed={on} onClick={() => setSort(on && !sort?.up ? null : { key: k, up: !on })}>{children}<Icon /></button>;
   };
-  const Head = ({ k, children, end }: { k?: SortKey; children: ReactNode; end?: boolean }) => {
-    if (!k) return <th className={cn(end && "is-end")}>{children}</th>;
+  const Head = ({ k, children, end, hidden }: { k?: SortKey; children: ReactNode; end?: boolean; hidden?: boolean }) => {
+    if (!k) return <th hidden={hidden} className={cn(end && "is-end")}>{children}</th>;
     const on = sort?.key === k;
     return (
-      <th className={cn(end && "is-end")} aria-sort={!on ? "none" : sort?.up ? "ascending" : "descending"}>
+      <th hidden={hidden} className={cn(end && "is-end")} aria-sort={!on ? "none" : sort?.up ? "ascending" : "descending"}>
         <SortControl k={k}>{children}</SortControl>
       </th>
     );
@@ -441,8 +448,8 @@ export function ProductWorkspace({ s, tr, money, shop, initialStatus = "all", on
             tr={tr}
             placeholder="Search product by name, SKU or barcode..."
           />
+          <button type="button" className="pw-btn pw-tool pw-scan-add" onClick={() => setScanningBarcode(true)} aria-label={tr("Scan barcode")} title={tr("Scan barcode")}><ScanLine /><span>{tr("Scan barcode")}</span></button>
         </div>
-        <button type="button" className="pw-btn pw-tool pw-scan-add" onClick={() => setScanningBarcode(true)} aria-label={tr("Scan barcode")} title={tr("Scan barcode")}><ScanLine /><span>{tr("Scan barcode")}</span></button>
         <button type="button" className="pw-btn is-primary pw-add" onClick={onAdd} aria-label={tr("Add Product")}><Plus /><span>{tr("Add Product")}</span></button>
         <button type="button" className="pw-btn pw-tool pw-import" onClick={() => setView({ k: "import" })} aria-label={tr("Import")} title={tr("Import")}><Upload /><span>{tr("Import")}</span></button>
         <button type="button" className="pw-btn pw-tool pw-export" onClick={() => setExporting(true)} aria-label={tr("Share")} title={tr("Share")}><Share2 /><span>{tr("Share")}</span></button>
@@ -462,12 +469,10 @@ export function ProductWorkspace({ s, tr, money, shop, initialStatus = "all", on
                 <th className="pw-c-name" aria-sort={sort?.key === "name" ? sort.up ? "ascending" : "descending" : "none"}>
                   <SortControl k="name" className="pw-sort-name">{tr("Product Name")}</SortControl>
                 </th>
-                <Head k="category">{tr("Category")}</Head>
-                <Head k="brand">{tr("Brand")}</Head>
-                <Head k="sku">{tr("SKU")}</Head>
-                <Head>{tr("Barcode")}</Head>
-                <Head>{tr("Unit")}</Head>
-                <Head>{tr("Pieces")}</Head>
+                <Head k="category" hidden={!hasCategory}>{tr("Category")}</Head>
+                <Head k="brand" hidden={!hasBrand}>{tr("Brand")}</Head>
+                <Head k="sku" hidden={!hasSku}>{tr("SKU")}</Head>
+                <Head hidden={!hasBarcode}>{tr("Barcode")}</Head>
                 <Head k="qty">{tr("Stock")}</Head>
                 <Head k="buy" end>{tr("Buying Price")}</Head>
                 <Head k="sell" end>{tr("Selling Price")}</Head>
@@ -475,11 +480,12 @@ export function ProductWorkspace({ s, tr, money, shop, initialStatus = "all", on
               </tr>
             </thead>
             <tbody>
-              {rows.map((p) => {
+              {rows.map((p, index) => {
                 const category = named(s.categories, p.categoryId), brand = named(s.brands, p.brandId);
+                const stock = countLabel(s, p.qty, findUnit(s, p.unit)?.abbr || p.unit);
                 return (
                   <tr key={p.id} onClick={(e) => { if (!(e.target as HTMLElement).closest(".pw-c-check, .pw-c-action")) open(p.id); }}>
-                    <td className="pw-c-check"><input type="checkbox" aria-label={`${tr("Select")} ${p.name}`} checked={picked.has(p.id)} onChange={(e) => setPicked((prev) => { const next = new Set(prev); if (e.target.checked) next.add(p.id); else next.delete(p.id); return next; })} /></td>
+                    <td className="pw-c-check"><span className="pw-row-select"><span>{index + 1}</span><input type="checkbox" aria-label={`${tr("Select")} ${p.name}`} checked={picked.has(p.id)} onChange={(e) => setPicked((prev) => { const next = new Set(prev); if (e.target.checked) next.add(p.id); else next.delete(p.id); return next; })} /></span></td>
                     <td className="pw-c-name">
                       <button type="button" className="pw-name" aria-label={p.name} title={p.name}>
                         {p.image && <img src={p.image} alt="" />}
@@ -489,15 +495,15 @@ export function ProductWorkspace({ s, tr, money, shop, initialStatus = "all", on
                         </span>
                       </button>
                     </td>
-                    <td className="pw-c-category" title={category || "—"}><span className="pw-category-pill">{category || "—"}</span></td>
-                    <td className="pw-c-wide" title={brand}>{brand || "—"}</td>
-                    <td className="pw-c-wide"><span className="pw-code" title={p.sku}>{p.sku || "—"}</span></td>
-                    <td className="pw-c-wide pw-c-barcode" title={p.barcode}>{p.barcode || "—"}</td>
-                    <td className="pw-c-wide">{p.unit || "pcs"}</td>
-                    <td className="pw-c-wide">{displayCount(p.pieces ?? 1)}</td>
-                    <td className="pw-c-stock"><span className={cn("pw-stock", `is-${tone(p)}`)}>{displayCount(p.qty)}<span className="pw-unit"> {p.unit || "pcs"}</span></span></td>
-                    <td className="pw-c-money is-end" data-label={tr("Buy")}>{money(p.buy)}</td>
-                    <td className="pw-c-money is-end" data-label={tr("Sell")}>{money(p.sell)}</td>
+                    <td hidden={!hasCategory} className="pw-c-category" title={category}><span className="pw-category-pill">{category}</span></td>
+                    <td hidden={!hasBrand} className="pw-c-wide" title={brand}>{brand}</td>
+                    <td hidden={!hasSku} className="pw-c-wide"><span className="pw-code" title={p.sku}>{p.sku}</span></td>
+                    <td hidden={!hasBarcode} className="pw-c-wide pw-c-barcode" title={p.barcode}>{p.barcode}</td>
+                    <td className="pw-c-stock"><span className={cn("pw-stock", `is-${tone(p)}`)}>
+                      <span className="pw-stock-quantity" title={stock}>{stock}</span>
+                    </span></td>
+                    <td className="pw-c-money is-end" data-label={tr("Buy")}><MoneyAmount currency={currency} digits={priceDigits(p.buy)} /></td>
+                    <td className="pw-c-money is-end" data-label={tr("Sell")}><MoneyAmount currency={currency} digits={priceDigits(p.sell)} /></td>
                     <td className="pw-c-action"><button type="button" className="pw-pen" aria-label={`${tr("Edit")} ${p.name}`} title={tr("Edit")} onClick={() => setView({ k: "edit", id: p.id })}><Pencil /></button></td>
                   </tr>
                 );

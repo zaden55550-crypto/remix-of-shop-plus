@@ -19,6 +19,12 @@ export function appsGlance(s: ErpState, now = Date.now()): Glance {
 /** Badge number per app id (0 = no badge). */
 export const appBadges = (g: Glance): Record<string, number> => ({ inventory: g.low, sales: g.unpaid, purchases: g.ordersToReceive });
 
+export const APP_BADGE_LABEL = {
+  inventory: "products low or out of stock",
+  sales: "sales not fully paid",
+  purchases: "orders to receive",
+};
+
 const RECENT = "shopbook.recentApps";
 export function recentApps(): string[] {
   try { const v = JSON.parse(localStorage.getItem(RECENT) || "[]"); return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string").slice(0, 3) : []; } catch { return []; }

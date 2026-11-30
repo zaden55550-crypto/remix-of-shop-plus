@@ -100,7 +100,7 @@ function Settings() {
   if (!acct) return <main className="app-screen" />;
   const q = query.trim().toLowerCase(), shown = CATS.filter((c) => (!acct.staff || (settingsForStaff as readonly string[]).includes(c)) && (!q || [c, ...SUB[c]].some((x) => tr(x).toLowerCase().includes(q))));
   const apply = () => { applyUiSize(); applySettings(); window.dispatchEvent(new Event("shopbook-settings")); window.dispatchEvent(new Event("shopbook-prefs")); toast.success(tr("Applied to all apps")); };
-  // The shared header already gives "‹ Apps" and the SETTINGS title, so the page starts with search.
+  // The shared header provides Apps navigation and the active shop.
   return <AppShell title="Settings" tabs={[]} tab="" setTab={() => {}}>
     {detail && <ShopButton variant="bare" className="settings-detail-back" onClick={() => setDetail(false)}><ArrowLeft className="h-3.5 w-3.5" />{tr(cat)}</ShopButton>}
     <div className="settings-search"><Search className="h-3.5 w-3.5" /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tr("Search settings...")} /></div>

@@ -296,15 +296,16 @@ export const floatDeposit = (method: Method, amount: number, kind: "DEPOSIT" | "
   s.payments.unshift({ id: uid(), ref: c.nextRef("FL"), at: Date.now(), method, amount: kind === "DEPOSIT" ? amount : -amount, kind, source: note.trim() || (kind === "DEPOSIT" ? "Owner deposit" : "Owner withdrawal"), user: c.user });
   c.audit(`FLOAT ${kind}`, `${methodName(method, s)} • ${amount}`);
 });
-export const floatTransfer = (from: Method, to: Method, amount: number) => commit((s, c) => {
+export const floatTransfer = (from: Method, to: Method, amount: number, note = "") => commit((s, c) => {
   if (from === to) throw new ErpError("Choose two different accounts");
   checkMethod(s, from, false); checkMethod(s, to, false);
   if (!(amount > 0)) throw new ErpError("Enter an amount");
   ensureFunds(s, from, amount);
   const ref = c.nextRef("FT");
-  s.payments.unshift({ id: uid(), ref, at: Date.now(), method: from, amount: -amount, kind: "TRANSFER", source: `→ ${methodName(to, s)}`, user: c.user });
-  s.payments.unshift({ id: uid(), ref, at: Date.now(), method: to, amount, kind: "TRANSFER", source: `← ${methodName(from, s)}`, user: c.user });
-  c.audit("FLOAT TRANSFER", `${methodName(from, s)} → ${methodName(to, s)} • ${amount}`);
+  const extra = note.trim() ? ` • ${note.trim()}` : "";
+  s.payments.unshift({ id: uid(), ref, at: Date.now(), method: from, amount: -amount, kind: "TRANSFER", source: `→ ${methodName(to, s)}${extra}`, user: c.user });
+  s.payments.unshift({ id: uid(), ref, at: Date.now(), method: to, amount, kind: "TRANSFER", source: `← ${methodName(from, s)}${extra}`, user: c.user });
+  c.audit("FLOAT TRANSFER", `${methodName(from, s)} → ${methodName(to, s)} • ${amount}${extra}`);
 });
 
 // ---------- Read-only totals ----------

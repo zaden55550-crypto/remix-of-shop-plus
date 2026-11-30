@@ -108,7 +108,7 @@ function Purchases() {
   const ctx: Ctx = { s, money, tr, go, open: setView, shop: acct.shopName };
   const close = () => setView(null);
   return (
-    <ErpShell branded period={menu === "Overview" && view?.k !== "new" ? per : undefined} title="Purchases" shop={acct.shopName} menus={MENUS} menu={menu} sub={sub} deps={s} onMenu={(m) => go(m as Menu)} onSub={(x) => { setView(null); setSub(x); }}>
+    <ErpShell period={menu === "Overview" && view?.k !== "new" ? per : undefined} title="Purchases" shop={acct.shopName} menus={MENUS} menu={menu} sub={sub} deps={s} onMenu={(m) => go(m as Menu)} onSub={(x) => { setView(null); setSub(x); }}>
       <>
           {menu === "Overview" && <PurchasesOverview {...ctx} onPurchase={(id) => setView({ k: "detail", id })} go={(m, x) => go(m as Menu, x)} range={per.period ? per.range : undefined} />}
           {menu === "Purchases" && sub === "All Purchases" && <AllPurchases {...ctx} />}

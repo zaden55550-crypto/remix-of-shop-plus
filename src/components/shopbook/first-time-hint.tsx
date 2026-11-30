@@ -5,6 +5,7 @@ import { useLocation } from "@tanstack/react-router";
 import { Lightbulb, X } from "lucide-react";
 import { useLanguage } from "@/hooks/use-language";
 import { store } from "@/lib/shopbook";
+import { useDraggable } from "@/lib/use-draggable";
 
 export const HINTS: Record<string, string> = {
   setup: "Fill in your business name, phone and type, add your shops and warehouses and your staff, then tap Activate.",
@@ -26,11 +27,19 @@ export function FirstTimeHint() {
   const { pathname } = useLocation();
   const page = pathname.split("/").filter(Boolean)[0] ?? "";
   const [show, setShow] = useState<string | null>(null);
+  const { onClick: _tap, ...drag } = useDraggable("shopbook.dashboardHintSpot", () => {}, true);
   // Read after mount (device storage is never read during the first render); only for a signed-in owner or employee.
   useEffect(() => { setShow(HINTS[page] && store.signedIn() && !seen().includes(page) ? page : null); }, [page]);
   if (!show) return null;
   const done = () => { try { localStorage.setItem(KEY, JSON.stringify([...new Set([...seen(), show])])); } catch { /* shown again next time */ } setShow(null); };
-  return <div className="first-hint" role="status">
+  const dashboard = show === "dashboard";
+  return <div className={dashboard ? "first-hint is-dashboard-hint" : "first-hint"} role="status"
+    data-moved={dashboard && drag.style ? "true" : undefined}
+    style={dashboard ? drag.style : undefined}
+    onPointerDown={dashboard ? (event) => { if (!(event.target as Element).closest("button")) drag.onPointerDown(event); } : undefined}
+    onPointerMove={dashboard ? drag.onPointerMove : undefined}
+    onPointerUp={dashboard ? drag.onPointerUp : undefined}
+    onPointerCancel={dashboard ? drag.onPointerCancel : undefined}>
     <Lightbulb aria-hidden className="first-hint-icon" />
     <p>{tr(HINTS[show]!)}</p>
     <button type="button" className="first-hint-ok" onClick={done}>{tr("Got it")}</button>

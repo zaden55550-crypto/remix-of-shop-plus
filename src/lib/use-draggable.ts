@@ -15,7 +15,7 @@ const read = (key: string): Spot | null => {
   } catch { return null; }
 };
 
-export function useDraggable(key: string, onTap: () => void) {
+export function useDraggable(key: string, onTap: () => void, startAtHome = false) {
   const [spot, setSpot] = useState<Spot | null>(null);
   const size = useRef({ w: 64, h: 64 });
   const drag = useRef<{ x: number; y: number; left: number; top: number; moved: boolean } | null>(null);
@@ -30,7 +30,7 @@ export function useDraggable(key: string, onTap: () => void) {
   }, []);
 
   useEffect(() => {
-    setSpot(read(key));
+    setSpot(startAtHome ? null : read(key));
     const refit = () => setSpot((s) => (s ? inside(s) : s));
     // Back to its starting place when another page or app opens (owner, 2026-11-26).
     const home = () => { setSpot(null); try { localStorage.removeItem(key); } catch { /* nothing kept */ } };
@@ -38,7 +38,7 @@ export function useDraggable(key: string, onTap: () => void) {
     window.addEventListener("shopbook-prefs", refit);
     window.addEventListener("dq-floating-home", home);
     return () => { window.removeEventListener("resize", refit); window.removeEventListener("shopbook-prefs", refit); window.removeEventListener("dq-floating-home", home); };
-  }, [key, inside]);
+  }, [key, inside, startAtHome]);
 
   const onPointerDown = (e: PointerEvent<HTMLElement>) => {
     if (e.button !== 0) return;
@@ -61,7 +61,7 @@ export function useDraggable(key: string, onTap: () => void) {
   const finish = () => {
     const d = drag.current;
     drag.current = null;
-    if (d?.moved) setSpot((s) => { if (s) { try { localStorage.setItem(key, JSON.stringify(s)); } catch { /* the spot just isn't remembered */ } } return s; });
+    if (d?.moved && !startAtHome) setSpot((s) => { if (s) { try { localStorage.setItem(key, JSON.stringify(s)); } catch { /* the spot just isn't remembered */ } } return s; });
   };
   const onClick = (e: MouseEvent<HTMLElement>) => {
     if (moved.current) { e.preventDefault(); moved.current = false; return; }

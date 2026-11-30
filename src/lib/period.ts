@@ -30,9 +30,9 @@ export type HeaderPeriod = {
 };
 
 /** `null` means no period chosen: the page shows all its records, as it does before any choice. */
-export function usePeriod(initial: AnalyticsPeriod | null, clearable = initial === null): HeaderPeriod {
+export function usePeriod(initial: AnalyticsPeriod | null, clearable = initial === null, initialCustom?: [string, string]): HeaderPeriod {
   const [period, setPeriod] = useState<AnalyticsPeriod | null>(initial);
-  const [custom, setCustom] = useState<[string, string]>(() => { const now = new Date(); return [localIso(new Date(now.getFullYear(), now.getMonth(), 1)), localIso(now)]; });
+  const [custom, setCustom] = useState<[string, string]>(() => { const now = new Date(); return initialCustom ?? [localIso(new Date(now.getFullYear(), now.getMonth(), 1)), localIso(now)]; });
   // Worked out on every render: an open-ended period runs up to now, so a record added a moment ago is always inside it.
   const range = period ? analyticsRange(period, custom) : { from: 0, to: Date.now() };
   return { period, setPeriod, custom, setCustom, clearable, range };

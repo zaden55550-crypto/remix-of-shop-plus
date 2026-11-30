@@ -12,6 +12,8 @@ const isPhone = () => Math.min(window.screen.width, window.screen.height) < 600;
 
 /** Pages that keep their own phone layout instead of the shrunk laptop one. */
 export function keepsPhoneDesign(pathname: string) {
+  // Dashboard keeps the existing phone design; tablets use the 1280px laptop canvas.
+  if (pathname === "/dashboard" && typeof window !== "undefined" && !isPhone()) return false;
   return OWN_PHONE_DESIGN.includes(pathname) || pathname.startsWith("/auth") || pathname.startsWith("/shop/") || pathname.startsWith("/invite");
 }
 
@@ -24,43 +26,57 @@ function deviceWidth() {
 
 export function laptopViewWanted(pathname: string) {
   if (typeof window === "undefined" || keepsPhoneDesign(pathname)) return false;
+  // The dashboard's tablet presentation always uses the restored laptop canvas.
+  if (pathname === "/dashboard") return deviceWidth() < 1100;
   try { if (localStorage.getItem("shopbook.phoneLayout") === "1") return false; } catch { /* default: laptop view */ }
   // Selling on a phone held upright (owner, 2026-11-23): POS keeps its own large phone layout so a cashier can read and tap it.
   if (pathname.startsWith("/pos") && Math.min(window.screen.width, window.screen.height) < 600 && deviceWidth() < 600) return false;
   return deviceWidth() < 1100;
 }
 
-/** Sets the page's viewport for this route: laptop width on small screens, the device's own width otherwise. */
+/** Sets the page's viewport for this route: laptop width on small screens, the device's own width otherwise.
+ *  Returns true when the viewport is changing and the page must stay hidden until `onViewportSettled`. */
 let switchFrame = 0;
+let switchTimer = 0;
+let switchToken = 0;
 export function applyLaptopView(pathname: string) {
-  if (typeof document === "undefined") return;
+  if (typeof document === "undefined") return false;
   const meta = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
-  if (!meta) return;
+  if (!meta) return false;
   const on = laptopViewWanted(pathname);
   // The scale is given exactly (screen width / layout width), so a phone applies it at once instead of zooming in steps.
   const layout = isPhone() ? PHONE_LAPTOP_WIDTH : LAPTOP_WIDTH;
   const content = on ? `width=${layout}, initial-scale=${+(deviceWidth() / layout).toFixed(4)}, viewport-fit=cover` : DEVICE;
-  document.documentElement.classList.toggle("phone-device", isPhone());
-  // Moving between a page with its own phone design and a laptop-view page changes the viewport's scale: the page stays hidden
-  // until the browser really uses the new width, then two more frames for the screen to refit, so it never shows big, then
-  // small, then right (owner, 2026-11-27).
-  if (meta.content !== content) {
-    const html = document.documentElement;
-    html.classList.add("vp-switching");
-    meta.content = content;
-    const want = on ? layout : deviceWidth(), started = performance.now();
-    cancelAnimationFrame(switchFrame);
-    const check = () => {
-      const settled = Math.abs(window.innerWidth - want) <= 2;
-      if (settled || performance.now() - started > 1500) {
-        switchFrame = requestAnimationFrame(() => requestAnimationFrame(() => { window.dispatchEvent(new Event("resize")); switchFrame = requestAnimationFrame(() => requestAnimationFrame(() => html.classList.remove("vp-switching"))); }));
-        return;
-      }
-      switchFrame = requestAnimationFrame(check);
-    };
+  const html = document.documentElement;
+  html.classList.toggle("phone-device", isPhone());
+  html.classList.toggle("laptop-view", on);
+  if (meta.content === content) return false;
+  // Back to Applications on a phone leaves the shrunk laptop width. The browser changes that width over several
+  // frames, and showing the page during those frames makes the tiles jump size. Keep it hidden until the phone
+  // width has stayed still, then size it once.
+  html.classList.add("vp-switching");
+  meta.content = content;
+  const want = on ? layout : deviceWidth();
+  const started = performance.now();
+  const token = ++switchToken;
+  cancelAnimationFrame(switchFrame);
+  window.clearTimeout(switchTimer);
+  let last = -1, stable = 0;
+  const check = () => {
+    if (token !== switchToken) return;
+    const w = window.innerWidth;
+    const close = Math.abs(w - want) <= 2;
+    stable = close && w === last ? stable + 1 : 0;
+    last = w;
+    if ((close && stable >= 3) || performance.now() - started > 400) {
+      switchTimer = window.setTimeout(() => {
+        if (token !== switchToken) return;
+        window.dispatchEvent(new Event("dq-viewport-settled"));
+      }, 80);
+      return;
+    }
     switchFrame = requestAnimationFrame(check);
-  }
-  const was = document.documentElement.classList.contains("laptop-view");
-  document.documentElement.classList.toggle("laptop-view", on);
-  if (was !== on) window.dispatchEvent(new Event("resize"));
+  };
+  switchFrame = requestAnimationFrame(check);
+  return true;
 }

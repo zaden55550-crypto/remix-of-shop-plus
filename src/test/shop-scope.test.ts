@@ -5,6 +5,7 @@ import { useShopErp } from "@/components/shopbook/product-search";
 import * as erp from "@/lib/erp";
 import { addExpense, confirmPurchase, floatBalances, floatDeposit } from "@/lib/finance";
 import { MAIN_LOCATION, saveLocation } from "@/lib/locations";
+import { tillClosedToday } from "@/lib/dashboard-desk";
 import { scopeToShop } from "@/lib/shop-scope";
 import { filterForStaff, moduleKey } from "@/lib/staff-access";
 
@@ -279,4 +280,25 @@ describe("an owner choosing a shop", () => {
     expect(erp.selectedShop({ locations: [] })).toBeNull();
     expect(erp.activeShop({ locations: [] })).toBe(MAIN_LOCATION);
   });
+});
+
+it("closes the chosen shop and counter without using the previous shop's drawer", () => {
+  const town = saveLocation({ name: "Town", type: "shop", counters: 2 });
+  erp.cashEvent("OPENING", 100);
+  erp.selectShop(town.id);
+  erp.selectCounter(town.id, 2);
+  erp.cashEvent("OPENING", 200);
+  erp.selectShop(MAIN_LOCATION);
+
+  const before = erp.load();
+  expect(erp.cashSession(before).expected).toBe(100);
+  expect(erp.cashSession(before, erp.activeCounter(before, town.id), town.id).expected).toBe(200);
+  erp.selectShop(town.id);
+  erp.cashUp(180, "Short by 20");
+
+  const after = erp.load();
+  expect(after.cash[0]).toMatchObject({ locationId: town.id, counter: 2, expected: 200, counted: 180, amount: -20 });
+  expect(tillClosedToday(after, undefined, town.id)).toBe(true);
+  expect(tillClosedToday(after, undefined, MAIN_LOCATION)).toBe(false);
+  expect(erp.cashSession(after, 1, MAIN_LOCATION).expected).toBe(100);
 });

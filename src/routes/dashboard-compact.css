@@ -1,0 +1,93 @@
+/* Dashboard only: physical phones and tablets. Laptop selectors and data stay untouched. */
+.dash-compact-sample-actions, .dash-compact-only-label { display: none; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard { --d-fs: clamp(11px, 1.45vw, 14px); font-family: "Times New Roman", Times, serif !important; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard > header { padding: 4px 4px 0 !important; zoom: 1; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .dash-header-row { display: grid !important; grid-template-columns: auto minmax(0,1fr) auto !important; gap: 3px !important; padding: 4px !important; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .dash-header-left { grid-column: 1 !important; grid-row: 1 !important; gap: 2px !important; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .dash-header-title { grid-column: 2 !important; grid-row: 1 !important; min-width: 0 !important; justify-content: center !important; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .dash-header-right { grid-column: 3 !important; grid-row: 1 !important; gap: 2px !important; width: auto !important; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .dash-biz-pill h1 { display: flex !important; min-width: 0; font-size: clamp(10px, 1.7vw, 16px) !important; white-space: nowrap !important; overflow: hidden; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .dash-shop-name-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .dash-sample-suffix { flex: none; white-space: pre; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .dash-compact-only-label { display: inline; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .is-pills .dash-header-left .dash-apps { width: auto !important; min-width: 0 !important; height: 25px !important; font-size: clamp(10px,1.3vw,14px) !important; padding: 0 4px !important; gap: 2px !important; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .is-pills .dash-apps svg { display: none !important; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .is-pills .dash-apps > span { display: inline !important; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .is-pills .dash-header-left [aria-label="Connection status"] { width: 23px !important; min-width: 23px !important; height: 23px !important; padding: 0 !important; justify-content: center !important; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard [aria-label="Connection status"] > span { display: none !important; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .is-pills [aria-label="Connection status"].text-success { color: #22c55e !important; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .is-pills [aria-label="Connection status"].text-destructive { color: #f87171 !important; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .is-pills [aria-label="Connection status"].text-muted-foreground { color: #9ca3af !important; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .dash-hbtn.dash-round { width: 23px !important; min-width: 23px !important; height: 23px !important; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .is-pills .dash-header-right .dash-period-pill { min-height: 0 !important; height: 23px !important; padding: 0 3px !important; gap: 1px !important; font-size: clamp(10px,1.25vw,13px) !important; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .is-pills .dash-header-right .dash-period-pill span { font-size: 1em !important; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .is-pills .dash-header-right .dash-period-pill svg { width: 8px !important; height: 8px !important; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .dash-compact-sample-actions { display: block; }
+body:has(.dashboard-screen.is-compact-dashboard) :is(.sample-tab,.sample-bar,.dash-trial-edge) { display: none !important; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .dash-strip.is-trial { display: none !important; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .dash-main { gap: .35em !important; padding: .35em !important; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .dash-panel { padding: .35em !important; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .dash-kpis { grid-template-columns: repeat(5,minmax(0,1fr)) !important; gap: .2em !important; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .dash-kpi { min-height: 0 !important; padding: .35em .2em !important; gap: .15em !important; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .dash-kpi-icon { display:none !important; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .dash-kpi-label { font-size: 1em !important; white-space: nowrap !important; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .dash-kpi-value { font-size: 1em !important; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .dash-grid { grid-template-columns: minmax(0,1fr) minmax(0,1fr) !important; grid-template-areas: "wb pay" !important; gap: .3em !important; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .dash-working { display: grid !important; grid-template-columns: minmax(0,1.05fr) minmax(0,.95fr) !important; grid-template-areas: "head total" "list foot" "more foot" !important; gap: .2em !important; align-content: start; align-items: start; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .dash-working > .dash-panel-head { grid-area: head; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .dash-working > .dash-wb-total { grid-area: total; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .dash-working > .dash-wb-list { grid-area: list; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .dash-working > .dash-more { grid-area: more; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .dash-working > .dash-wb-foot { grid-area: foot; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .dash-panel-title { font-size: 1em !important; line-height: 1.1 !important; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .dash-title-icon, :root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .dash-info { display: none !important; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .dash-wb-total { display: flex !important; justify-content: flex-end; padding: 0 !important; border: 0 !important; margin: 0 !important; background: transparent !important; box-shadow: none !important; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .dash-wb-total :is(svg,small:not(.dash-money small)) { display: none !important; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .dash-wb-total .dash-fin-value { font-size: 1em !important; white-space: nowrap; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .dash-wb-list { display: grid !important; grid-template-columns: minmax(0,1fr) !important; gap: .1em !important; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .dash-wb-tile { padding: .12em !important; min-height: 0 !important; border: 0 !important; background: none !important; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .dash-wb-tile > svg { display:none !important; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .dash-wb-tile-text { display: flex !important; justify-content: space-between; min-width: 0; gap: .2em; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .dash-wb-tile-text > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .dash-wb-list .dash-money { white-space: nowrap; font-size: 1em !important; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .dash-wb-foot { display: flex !important; flex-direction: column !important; gap: .15em !important; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .dash-wb-foot > :is(.dash-wb-owed-original,.dash-touch-cash-flow,.dash-wb-net) { display: none !important; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .dash-wb-foot > :is(.dash-recon-button,.dash-cash-button,.dash-transfer-button,.dash-wb-footer-link) { display: flex !important; width: 100%; min-width: 0; justify-content: space-between; order: 4; padding: .2em .3em !important; border: 1px solid var(--d-line); border-radius: .4em; color: var(--d-text); background: var(--d-card); font-size: 1em !important; line-height: 1.1; text-decoration: none; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .dash-wb-foot > .dash-recon-button { order: 0; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .dash-wb-foot > .dash-cash-button { order: 1; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .dash-wb-foot > .dash-transfer-button { order: 2; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .dash-wb-foot > .is-payables { order: 5; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .dash-wb-foot .dash-money { font-size: 1em !important; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .dash-pay { display: flex !important; flex-direction: column !important; gap: .2em !important; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .dash-pay-body { display: grid !important; grid-template-columns: 4em minmax(0, 1fr) !important; grid-template-rows: auto auto !important; gap: .2em !important; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .dash-pay-body .dash-pay-fit { grid-column: 1 / -1 !important; grid-row: 2 !important; font-size: 1em !important; width: 100%; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .dash-pay-body .dash-pie { grid-column: 1 !important; grid-row: 1 !important; width: 4em !important; height: 4em !important; justify-self: start !important; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .dash-pay-body .dash-compact-net { grid-column: 2 !important; grid-row: 1 !important; align-self: center; min-width: 0; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .dash-pay-table { width: 100%; table-layout: fixed !important; font-size: 1em !important; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .dash-pay-table :is(td,th) { padding: .1em !important; white-space: normal !important; overflow-wrap: anywhere; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .dash-pay-table :is(td,th):first-child { width: 44%; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .dash-pay-table :is(td,th):nth-child(2) { width: 20%; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .dash-pay-table :is(td,th):nth-child(3) { width: 36%; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .dash-pay-totals { display: none !important; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .dash-sum-tile { display:flex !important; padding: .2em !important; gap: .25em; font-size: 1em !important; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .dash-sum-tile svg { display: none !important; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .dash-sum-tile .dash-money { font-size: 1em !important; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .dash-needs-row, :root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .dash-original-news { display:none !important; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .dash-laptop-news { display:grid !important; position:relative; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.2em; z-index:20; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .dash-laptop-news > button { display:flex; align-items:center; justify-content:space-between; gap:.15em; min-width:0; padding:.3em; border:1px solid var(--d-line); border-radius:.5em; background:var(--d-card); color:var(--d-text); font-size:1em; font-weight:800; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .dash-laptop-news > button svg { width:1em; height:1em; flex:none; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .dash-laptop-headline { display:none; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .dash-laptop-news-panel { position:absolute; left:0; right:0; bottom:100%; max-height:40vh; overflow:auto; overscroll-behavior-y:contain; padding:1em; background:#172957; color:#fff; border-radius:.7em; z-index:30; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .dash-laptop-news-item { display:flex; justify-content:space-between; padding:.4em; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .dash-main > .dash-tx { flex: 1 0 auto !important; min-height: 0 !important; overflow: visible !important; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .dash-tx-table { overflow: visible !important; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .dash-tx-row { grid-template-columns: 5.3em 5.4em minmax(0,1fr) 4.7em 6.2em 6.7em !important; gap:.2em !important; font-size:1em !important; padding:.22em !important; min-width:0 !important; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .dash-tx-row:not(.is-head) > span { white-space: normal !important; overflow: visible !important; overflow-wrap: anywhere; line-height: 1.1; }
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard[data-scroll] .dash-main, :root:not(#dq-dash) .dashboard-screen.is-compact-dashboard:has(.dash-tx[data-more-open]) .dash-main { overflow-y:auto !important; }
+body:has(.dashboard-screen.is-compact-dashboard) .shopbot-fab { bottom: 2px !important; right: 2px !important; transform: scale(.7); transform-origin: bottom right; }
+body:has(.dashboard-screen.is-compact-dashboard) .first-hint:not(.is-dashboard-hint) { bottom: 2px !important; top: auto !important; left: 3px; transform:none; width:calc(100vw - 60px); padding:4px; gap:3px; }
+body:has(.dashboard-screen.is-compact-dashboard) .first-hint:not(.is-dashboard-hint) p { font-size:10px; line-height:1.1; }
+body:has(.dashboard-screen.is-compact-dashboard) .first-hint:not(.is-dashboard-hint) :is(.first-hint-icon,.first-hint-x svg) { width:14px; height:14px; }
+body:has(.dashboard-screen.is-compact-dashboard) .first-hint:not(.is-dashboard-hint) .first-hint-ok { padding:3px; font-size:10px; }
+:root:not(#dq-dash) body:has(.dashboard-screen.is-compact-dashboard) .dashboard-screen.is-compact-dashboard { padding-bottom: 38px !important; }
+:root:not(#dq-dash) body:has(.dashboard-screen.is-compact-dashboard):has(.first-hint:not(.is-dashboard-hint)) .dashboard-screen.is-compact-dashboard { padding-bottom: 50px !important; }

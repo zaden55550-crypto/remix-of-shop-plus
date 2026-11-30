@@ -31,6 +31,7 @@ const MONEY_MIN_PX = 6;
 
 /** Labels that change width when the content beside them changes. */
 const AROUND = ".app-header-bar h1, .inventory-tab";
+const DASHBOARD_CONTENT = ".dashboard-screen .dash-main";
 
 const base = new WeakMap<HTMLElement, string>();
 /** Width each label had after its last fit: only a different width (from outside) calls for a new fit. */
@@ -48,6 +49,8 @@ function settling(el: HTMLElement) {
 }
 
 function eligible(el: HTMLElement) {
+  if (el.matches(".inventory-tab") && el.closest("[data-products-stock] > .inventory-nav-wrap")
+    && window.matchMedia("(min-width: 1100px) and (pointer: fine) and (hover: hover)").matches) return false;
   // Buttons that hold whole layouts (list rows, cards) arrange their own content.
   if (el.tagName === "BUTTON" && el.querySelector(":scope :is(div, p, ul, ol, table, h1, h2, h3, h4, .absolute, .fixed, .dash-kpi-body)")) return false;
   // Buttons whose text is designed to end in "…" (pickers such as Currency and Country) keep their own size.
@@ -57,7 +60,7 @@ function eligible(el: HTMLElement) {
   // Rows of a pick list (currency, country: about 250 each) lay out their own text; measuring every row froze the page.
   if (el.matches("[role=option], .signup-picker-option, .dash-tx-row")) return false;
   // The Dashboard sets its own readable sizes for one page on every screen (owner, 2026-11-26): its cards and bars are never shrunk.
-  if (el.closest(".dashboard-screen .dash-main")) return false;
+  if (el.closest(DASHBOARD_CONTENT)) return false;
   return el.isConnected && el.clientWidth > 0;
 }
 
@@ -124,6 +127,7 @@ export function startFitText() {
     if (retry.length) window.setTimeout(() => retry.forEach((el) => { recent.delete(el); schedule(el); }), 1100);
   };
   const schedule = (el: HTMLElement) => {
+    if (el.closest(DASHBOARD_CONTENT)) return;
     queue.add(el);
     if (!frame) frame = requestAnimationFrame(flush);
   };
@@ -131,9 +135,15 @@ export function startFitText() {
   const sizes = new ResizeObserver((entries) => {
     entries.forEach((e) => { const el = e.target as HTMLElement; if (fittedWidth.get(el) !== el.offsetWidth) schedule(el); });
   });
-  const watch = (root: ParentNode) => {
-    if (root instanceof HTMLElement && root.matches(TARGETS)) sizes.observe(root);
-    root.querySelectorAll<HTMLElement>(TARGETS).forEach((el) => sizes.observe(el));
+  const watch = (root: ParentNode, refit = false) => {
+    if (root instanceof HTMLElement && root.closest(DASHBOARD_CONTENT)) return;
+    const observe = (el: HTMLElement) => {
+      if (el.closest(DASHBOARD_CONTENT)) return;
+      sizes.observe(el);
+      if (refit) queue.add(el);
+    };
+    if (root instanceof HTMLElement && root.matches(TARGETS)) observe(root);
+    root.querySelectorAll<HTMLElement>(TARGETS).forEach(observe);
   };
   const unwatch = (root: Node) => {
     if (!(root instanceof HTMLElement)) return;
@@ -143,12 +153,17 @@ export function startFitText() {
 
   // New screens, translated labels and changed amounts re-fit only the element whose text changed.
   const dom = new MutationObserver((records) => {
+    let changed = false;
     for (const r of records) {
-      r.addedNodes.forEach((n) => { if (n instanceof HTMLElement) { watch(n); if (n.matches(TARGETS)) queue.add(n); n.querySelectorAll<HTMLElement>(TARGETS).forEach((el) => queue.add(el)); } });
+      const target = r.target instanceof HTMLElement ? r.target : r.target.parentElement;
+      if (target?.closest(DASHBOARD_CONTENT)) continue;
+      changed = true;
+      r.addedNodes.forEach((n) => { if (n instanceof HTMLElement) watch(n, true); });
       r.removedNodes.forEach(unwatch);
-      const host = (r.target instanceof HTMLElement ? r.target : r.target.parentElement)?.closest<HTMLElement>(TARGETS);
+      const host = target?.closest<HTMLElement>(TARGETS);
       if (host && base.get(host) !== host.textContent) { retried.delete(host); recent.delete(host); schedule(host); }
     }
+    if (!changed) return;
     // This runs right after the screen is written and before it is painted, so nothing is ever seen at the wrong size.
     // New content can resize the header and menus around it, and fitting one tab can resize its neighbours: hence the second pass.
     for (let pass = 0; pass < 2; pass++) {

@@ -5,7 +5,8 @@ import { paymentLines, printedRef } from "@/lib/ready-setup";
 import { GlassPage } from "@/components/shopbook/glass-page";
 // Shared selling UI: Sales → New Sale and POS → Sell use the same components and the same engine.
 import { useNavigate } from "@tanstack/react-router";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useScreenFit } from "@/lib/fill-screen";
 import { ChevronLeft, FileText, Mail, MessageCircle, MessageSquare, Minus, Plus, Printer, Share2, ShoppingCart, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { ShopButton } from "@/components/ui/shop-button";
@@ -71,15 +72,18 @@ export const moneyFor = (cur: string) => (n: number) => `${cur} ${clean(Math.rou
 
 export function AppShell({ title, tabs, tab, setTab, children }: { title: string; tabs: string[]; tab: string; setTab: (t: string) => void; children: ReactNode }) {
   const { tr, dir } = useLanguage();
-  const shop = store.get()?.shopName ?? "";
+  const account = store.get();
+  const shop = account ? forOpenBusiness(account).shopName : "";
+  const screenRef = useRef<HTMLElement>(null);
+  useScreenFit(screenRef, { min: 1, scroller: ".inventory-content" });
   return (
-    <main dir={dir} className="shop-app app-screen mx-auto flex min-h-screen w-full max-w-md md:max-w-none flex-col bg-background pb-24 text-foreground">
+    <main ref={screenRef} dir={dir} data-fitted="" className="shop-app app-screen fit-screen dashboard-app-shell mx-auto flex w-full flex-col bg-background text-foreground">
       <header className="sticky top-0 z-20 border-b border-border bg-background/95 backdrop-blur">
-        <GlobalApplicationHeader title={title} shop={shop} moduleFirst menus={tabs} menu={tab} onMenu={setTab} />
+        <GlobalApplicationHeader title={title} shop={shop} pills menus={tabs} menu={tab} onMenu={setTab} />
         <BackupStatus />
         {tabs.length > 0 && <Tabs items={tabs} value={tab} onChange={setTab} tr={tr} />}
       </header>
-      <section className="flex-1 px-4 pt-4">{children}</section>
+      <section className="inventory-content flex-1 px-4 pt-4">{children}</section>
     </main>
   );
 }

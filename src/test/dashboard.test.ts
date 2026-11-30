@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { dashboardTotals } from "../lib/dashboard";
-import { addProduct, confirmSale, load, returnSale } from "../lib/erp";
+import { addProduct, confirmSale, load, paySale, returnSale } from "../lib/erp";
 
 describe("Dashboard totals", () => {
   it("reads actual sales, returns and stock without changing ERP records", () => {
@@ -74,7 +74,7 @@ describe("business alerts", () => {
     localStorage.clear();
     addProduct({ name: "Bell test", buy: 10, sell: 20, qty: 0 });
     const ids = businessAlerts(load(), { ...o, sync: { phase: "failed" } }).map((a) => a.id);
-    expect(ids).toEqual(["lowstock", "sync"]);
+    expect(ids).toEqual(["sync", "lowstock"]);
   });
 });
 
@@ -112,4 +112,49 @@ describe("Dashboard ranges and definitions", () => {
     expect(v.working.total).toBe(v.working.cash + v.working.mpesa + v.working.bank);
     expect(v.working.total).toBe(100);
   });
+});
+
+it("recognizes returns in the period they happen for both profit and the Returns total", () => {
+  localStorage.removeItem("shopbook.erp");
+  const product = addProduct({ name: "Return fixture", buy: 100, sell: 200, qty: 2 });
+  const sale = confirmSale({ cart: [{ productId: product.id, qty: 1 }], discount: 0, pay: { cash: 200, bank: 0, mpesa: 0, credit: 0 }, channel: "POS" });
+  returnSale(sale.id, [{ productId: product.id, qty: 1 }], "cash");
+  const snapshot = load();
+  const from = Date.now() - 864e5;
+  snapshot.sales[0]!.at = from - 1;
+  snapshot.returns[0]!.at = from;
+
+  const salePeriod = dashboardView(snapshot, from - 864e5, from - 1);
+  expect(salePeriod.kpis).toMatchObject({ sales: 200, profit: 100 });
+  expect(salePeriod.returned).toBe(0);
+  const returnPeriod = dashboardView(snapshot, from, Date.now());
+  expect(returnPeriod.kpis).toMatchObject({ sales: -200, profit: -100 });
+  expect(returnPeriod.returned).toBe(200);
+  localStorage.removeItem("shopbook.erp");
+});
+
+it("reminds once per customer at 30 days, oldest first, until the sale is settled", () => {
+  localStorage.removeItem("shopbook.erp");
+  const item = addProduct({ name: "Reminder fixture", buy: 10, sell: 100, qty: 10 });
+  const now = Date.now();
+  const fixtures = [["Amina", 35], ["Brian", 40], ["Chao", 29], ["Dina", 30], ["Eli", 45], ["Amina", 32]] as const;
+  const customers = new Map<string, ReturnType<typeof addCustomer>>();
+  const sales = fixtures.map(([name]) => {
+    const customer = customers.get(name) ?? addCustomer(name);
+    customers.set(name, customer);
+    return confirmSale({ cart: [{ productId: item.id, qty: 1 }], discount: 0, pay: { cash: 0, bank: 0, mpesa: 0, credit: 100 }, channel: "Sales", customerId: customer.id });
+  });
+  paySale(sales[4]!.id, 100, "cash");
+  const snapshot = load();
+  for (const [index, sale] of sales.entries()) {
+    snapshot.sales.find((row) => row.id === sale.id)!.at = now - fixtures[index]![1] * 864e5;
+  }
+  const items = businessAlerts(snapshot, { cur: "KSh", tr: (value) => value, sync: { phase: "idle" }, now });
+  expect(items.find((item) => item.id === "receivables")?.title).toBe("KSh 500 uncollected customer debt");
+  expect(items.filter((item) => item.id.startsWith("unpaid-customer:")).map((item) => item.title)).toEqual([
+    "Brian has an unpaid sale for 40 days",
+    "Amina has an unpaid sale for 35 days",
+    "Dina has an unpaid sale for 30 days",
+  ]);
+  localStorage.removeItem("shopbook.erp");
 });

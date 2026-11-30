@@ -69,6 +69,7 @@ import { ConnectionStatus } from "@/components/shopbook/connection-status";
 import { useShopErp } from "@/components/shopbook/product-search";
 import { ProductListHead, ProductRow } from "@/components/shopbook/product-catalog";
 import { AttributePicker, BarcodeInput, ImageChooser, NamedSearch, ProductWorkspace, PwField } from "@/components/shopbook/product-workspace";
+import { moneyAmountLabel } from "@/components/shopbook/money-amount";
 import { ProductSetup } from "@/components/shopbook/product-setup";
 import { activeAttributes, countLabel, unitNames } from "@/lib/catalog";
 import { useSettings } from "@/lib/settings-config";
@@ -260,7 +261,7 @@ function Inventory() {
   const [acct, setAcct] = useState<Account | null>(null);
   // Tablets, laptops and desktops: the whole Inventory screen on one full screen (src/lib/fill-screen.ts).
   const screenRef = useRef<HTMLElement>(null);
-  useScreenFit(screenRef, { min: 0.6, scroller: ".inventory-content" }); // min 1: text keeps its size, long content scrolls inside
+  useScreenFit(screenRef, { min: 1, scroller: ".inventory-content" });
   // A Dashboard link may name the starting tab and a product filter (?menu=…&sub=…&filter=LOW).
   const search = Route.useSearch();
   const [start] = useState(() => startView(MENUS, search, "overview"));
@@ -292,8 +293,8 @@ function Inventory() {
   const breakdownOn = useFeature("breakdown"), rxOn = useFeature("prescriptions");
   const cur = acct?.currency || "USD";
   const currencyLabel = /^[A-Za-z]{3,5}$/.test(cur) ? cur.toLocaleLowerCase() : cur;
-  const money = (n: number) =>
-    `${currencyLabel} ${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const priceDigits = (n: number) => n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const money = (n: number) => moneyAmountLabel(currencyLabel, priceDigits(n));
 
   const go = (m: Menu, sm?: string) => {
     setLinkFilter("all");
@@ -326,16 +327,16 @@ function Inventory() {
   if (!acct) return <main className="shop-app inventory-app inventory-screen app-screen flex flex-col min-h-screen" />;
 
   return (
-    <main ref={screenRef} className="shop-app inventory-app inventory-screen app-screen fit-screen flex flex-col min-h-screen">
+    <main ref={screenRef} data-fitted="" data-products-stock={menu === "products & stock" ? "" : undefined} className="shop-app inventory-app inventory-screen app-screen fit-screen dashboard-app-shell flex flex-col min-h-screen">
       {/* 1. The shared app header (the Dashboard's), with Inventory's working date filter */}
       <header className="sticky top-0 z-30">
         <GlobalApplicationHeader
           title="Inventory"
           shop={acct?.shopName || ""}
-          moduleFirst
+          pills
           period={menu === "overview" || sub === "Stock History" || sub === "Transfer History" ? per : undefined}
         />
-</header>
+      </header>
 
       {/* 2. 4 MAIN NAVIGATION MENUS & SUBMENUS */}
       <nav aria-label={tr("Inventory navigation")} className="inventory-nav-wrap">
@@ -369,6 +370,8 @@ function Inventory() {
             s={s}
             tr={tr}
             money={ctx.money}
+            currency={currencyLabel}
+            priceDigits={priceDigits}
             shop={ctx.shop}
             initialStatus={linkFilter}
             onAdd={() => setSub("Add Product")}

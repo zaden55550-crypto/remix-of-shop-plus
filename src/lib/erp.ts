@@ -291,6 +291,7 @@ export type CashEvent = AtShop & AtBusiness & AtCounter & { id: string; at: numb
 
 const KEY = "shopbook.erp";
 const EVT = "shopbook-erp";
+const SHOP_VIEW_EVT = "shopbook-shop-view";
 export const empty = (): ErpState => ({ products: [], categories: [], brands: [], units: [], attributes: [], locations: [], movements: [], transfers: [], audit: [], seq: {}, customers: [], sales: [], payments: [], returns: [], cash: [], employees: [], commissions: [], payrolls: [], payrollPayments: [], suppliers: [], purchases: [], purchaseReturns: [], purchaseOrders: [], supplierInvoices: [], expenses: [], expenseCategories: [], otherContacts: [], contactCategories: [], payrollDrafts: [], moneyAccounts: [], businesses: [], laybys: [], quotations: [], prescriptions: [] });
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 let transaction: { state: ErpState; preview?: boolean } | undefined;
@@ -315,8 +316,9 @@ export function selectedShop(s: ShopSource): string | null {
   } catch { return null; }
 }
 export function selectShop(id: string | null) {
+  if (localStorage.getItem(SHOP_KEY) === id) return;
   if (id) localStorage.setItem(SHOP_KEY, id); else localStorage.removeItem(SHOP_KEY);
-  window.dispatchEvent(new Event(EVT));
+  window.dispatchEvent(new Event(SHOP_VIEW_EVT));
 }
 /** Where a business records with all its shops showing: the first business's main shop, or another business's first shop (made with it). */
 export function defaultShop(s: ShopSource): string {
@@ -354,10 +356,10 @@ export function allowedCounters(s: Pick<ErpState, "locations"> & { employees?: E
   } catch { return all; }
 }
 /** The counter this device sells at in the shop being worked in. Kept per device and shop; always one this person may use. */
-export function activeCounter(s: Pick<ErpState, "locations"> & { businesses?: Business[] | undefined; employees?: Employee[] | undefined }): number {
+export function activeCounter(s: Pick<ErpState, "locations"> & { businesses?: Business[] | undefined; employees?: Employee[] | undefined }, shop = activeShop(s)): number {
   if (intentRun) return 1;
   try {
-    const shop = activeShop(s), allowed = allowedCounters(s, shop), n = Number(localStorage.getItem(counterKey(shop)) || 1);
+    const allowed = allowedCounters(s, shop), n = Number(localStorage.getItem(counterKey(shop)) || 1);
     return allowed.includes(n) ? n : allowed[0] ?? 1;
   } catch { return 1; }
 }
@@ -673,8 +675,8 @@ function isEmployeeDevice() {
 function requireAdmin() { if (!isAdmin()) throw new ErpError("Only an admin can delete products"); }
 
 export function subscribe(cb: () => void) {
-  window.addEventListener(EVT, cb); window.addEventListener("storage", cb);
-  return () => { window.removeEventListener(EVT, cb); window.removeEventListener("storage", cb); };
+  window.addEventListener(EVT, cb); window.addEventListener(SHOP_VIEW_EVT, cb); window.addEventListener("storage", cb);
+  return () => { window.removeEventListener(EVT, cb); window.removeEventListener(SHOP_VIEW_EVT, cb); window.removeEventListener("storage", cb); };
 }
 
 // ---------- Shared product search (Inventory, Sales, POS, Purchases) ----------
@@ -1193,8 +1195,8 @@ export const addCustomer = (name: string, phone?: string) => (isEmployeeDevice()
 
 // ---------- POS cash drawer ----------
 /** One drawer: the active shop's, at this device's counter (or the counter asked for). A one-counter shop has one drawer, as before. */
-export function cashSession(s: ErpState, counter = activeCounter(s)) {
-  const shop = activeShop(s), cash = s.cash.filter((e) => atShop(e, shop) && counterOf(e) === counter);
+export function cashSession(s: ErpState, counter = activeCounter(s), shop = activeShop(s)) {
+  const cash = s.cash.filter((e) => atShop(e, shop) && counterOf(e) === counter);
   const lastUp = cash.find((e) => e.type === "CASH UP")?.at ?? 0;
   const ev = cash.filter((e) => e.at > lastUp);
   const opening = ev.filter((e) => e.type === "OPENING").reduce((a, e) => a + e.amount, 0);

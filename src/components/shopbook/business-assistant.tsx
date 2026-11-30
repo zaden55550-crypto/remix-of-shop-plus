@@ -34,7 +34,9 @@ export function GlobalShopBot() {
     window.addEventListener("storage", read);
     return () => { window.removeEventListener("shopbook-session", read); window.removeEventListener("storage", read); };
   }, [path]);
-  const carry = useDraggable("shopbook.shopbotSpot", () => setView("open"));
+  // The laptop dashboard has a dedicated clear home for the bot; dragging still works.
+  const dashboardHome = path === "/dashboard" && typeof window !== "undefined" && !!window.matchMedia?.("(min-width: 1100px) and (pointer: fine) and (hover: hover)").matches && !(/iPad|Android/i.test(navigator.userAgent) || (/Macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1));
+  const carry = useDraggable("shopbook.shopbotSpot", () => setView("open"), dashboardHome);
   const available = !!acct && !NO_SHOPBOT.has(path);
   useEffect(() => { if (!available) setView("closed"); }, [available]);
   if (!available) return null;

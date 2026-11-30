@@ -1,4 +1,4 @@
-// Demo seed: builds the TechPoint Electronics test shop by calling the SAME ERP actions
+// Demo seed: builds the TechPoint Electronics test shop (or, with kind "group", the seven-shop Baraka Group in demo-group.ts) by calling the SAME ERP actions
 // a real user triggers (addProduct, confirmSale, confirmPurchase, ...). Nothing is written
 // directly, so stock movements, payments, commission, audit and accounting are all genuine.
 // Real shops start with zero sample data; demo data only loads on an empty device on request.
@@ -8,10 +8,16 @@ import {
 } from "@/lib/erp";
 import { addExpense, addExpenseCategory, addMoneyAccount, addSupplier, confirmPurchase, floatDeposit, floatTransfer, paySupplier, expenseCategories } from "@/lib/finance";
 import { backupJson } from "@/lib/backup";
+import { GROUP_NAME, seedGroup } from "@/lib/demo-group";
 
 const KEY = "shopbook.erp";
 const FLAG = "shopbook.demo";
 const BACKUP = "shopbook.demo.backup";
+const KIND = "shopbook.demo.kind";
+/** Which sample: TechPoint Electronics (one shop) or Baraka Group (seven shops of different kinds). */
+export type DemoKind = "techpoint" | "group";
+const demoKind = (): DemoKind => (localStorage.getItem(KIND) === "group" ? "group" : "techpoint");
+const seedKind = (kind: DemoKind) => (kind === "group" ? seedGroup() : seed());
 
 export const isDemo = () => typeof window !== "undefined" && localStorage.getItem(FLAG) === "1";
 /** True when this device has no business records at all. */
@@ -156,12 +162,13 @@ function wipe() {
 }
 
 /** Loads the sample shop. Refuses if the device already has real records. */
-export function loadDemoData() {
+export function loadDemoData(kind: DemoKind = "techpoint") {
   if (!isEmptyShop()) throw new Error("Demo data can only be loaded into an empty shop");
   const previous = localStorage.getItem(KEY), previousFlag = localStorage.getItem(FLAG);
   try {
     localStorage.setItem(FLAG, "1");
-    runErpTransaction(() => { seed(); commit((_s, c) => c.audit("DEMO DATA LOADED", "TechPoint Electronics sample dataset")); });
+    localStorage.setItem(KIND, kind);
+    runErpTransaction(() => { seedKind(kind); if (kind === "techpoint") commit((_s, c) => c.audit("DEMO DATA LOADED", "TechPoint Electronics sample dataset")); });
   } catch (e) {
     if (previousFlag === null) localStorage.removeItem(FLAG); else localStorage.setItem(FLAG, previousFlag);
     window.dispatchEvent(new Event("shopbook-erp"));
@@ -174,13 +181,13 @@ export function resetDemoData(shop: string) {
   if (!isDemo()) throw new Error("Reset is only available for demo data");
   const previous = localStorage.getItem(KEY);
   localStorage.setItem(BACKUP, backupJson(shop));
-  runErpTransaction(() => { wipe(); seed(); commit((_s, c) => c.audit("DEMO DATA RESET", "Sample dataset recreated")); });
+  runErpTransaction(() => { wipe(); seedKind(demoKind()); commit((_s, c) => c.audit("DEMO DATA RESET", "Sample dataset recreated")); });
 }
 
 /** Removes demo records so the shop can start for real. */
 export function clearDemoData(shop: string) {
   if (!isDemo()) throw new Error("Reset is only available for demo data");
   localStorage.setItem(BACKUP, backupJson(shop));
-  wipe(); localStorage.removeItem(FLAG);
+  wipe(); localStorage.removeItem(FLAG); localStorage.removeItem(KIND);
   commit((_s, c) => c.audit("DEMO DATA REMOVED", "Shop is ready for real records"));
 }

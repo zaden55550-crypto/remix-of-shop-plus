@@ -24,12 +24,12 @@ export function ConnectionStatus({ className }: { className?: string }) {
     : pending ? `${pending} ${tr("changes waiting to sync")}`
     : sync.phase === "live" && sync.at ? tr("All changes synchronized") : tr("Changes are saved on this device");
   return <div className={cn("relative flex min-w-0 items-center", className)}>
-    <ShopButton variant="bare" aria-label={tr("Connection status")} aria-expanded={open} onClick={() => setOpen((v) => !v)}
+    <ShopButton variant="bare" aria-label={tr("Connection status")} aria-description={tr(labels[conn])} title={`${tr("Connection status")}: ${tr(labels[conn])}`} aria-expanded={open} onClick={() => setOpen((v) => !v)}
       className={cn("h-7 w-auto gap-1 rounded-full border border-border bg-card px-2 text-[11px] font-semibold", color)}>
-      <Icon className={cn("h-3.5 w-3.5", (conn === "connecting" || conn === "syncing") && "motion-safe:animate-spin")} />
       <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", conn === "online" ? "bg-success" : conn === "offline" ? "bg-destructive" : conn === "syncing" ? "bg-primary" : "bg-muted-foreground")} />
       {/* Every label holds its place, so the badge keeps one width when "Connecting" becomes "Online". */}
       <span className="hidden min-[768px]:inline-grid">{Object.values(labels).filter((l) => l !== labels[conn]).map((l) => <span key={l} aria-hidden="true" className="invisible [grid-area:1/1]">{tr(l)}</span>)}<span className="[grid-area:1/1]" role="status">{tr(labels[conn])}</span></span>
+      <Icon aria-hidden="true" className={cn("h-3.5 w-3.5", (conn === "connecting" || conn === "syncing") && "motion-safe:animate-spin")} />
     </ShopButton>
     {open && <div role="dialog" aria-label={tr("Connection details")} className="absolute left-0 top-9 z-40 w-64 max-w-[calc(100vw-5rem)] rounded-lg border border-border bg-popover p-3 text-start text-xs shadow-lg">
       <div className="flex items-center justify-between"><b className={color}>{tr(labels[conn])}</b><ShopButton variant="bare" className="h-6 w-6 p-0" aria-label={tr("Close")} onClick={() => setOpen(false)}><X className="h-3 w-3" /></ShopButton></div>

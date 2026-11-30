@@ -1,0 +1,938 @@
+/* Approved 2026-11-29 laptop reference. Phone and iPad keep their existing styles. */
+.dashboard-screen .dash-type-reference { display:none; }
+.dashboard-screen :is(.dash-donut-center,.dash-phone-pie-center) :is(.dash-money,.dash-money > *,small) { font-weight:900 !important; -webkit-text-stroke:.3px currentColor; }
+.dashboard-screen .dash-wb-shortcut img { display:inline-block; width:1.25em; height:1.25em; margin-inline-end:.2em; vertical-align:middle; flex:none; object-fit:contain; }
+/* Wrappers are transparent outside the laptop reference. */
+.dashboard-screen .dash-pie-graphic, .dashboard-screen .dash-pay-list, .dashboard-screen .dash-wb-scroll { display:contents; }
+:root:not(#dq-dash) .dashboard-screen:not(.is-compact-dashboard) .dash-pie-callouts { display:block; width:100%; max-height:30%; overflow-y:auto; font-size:.85em; font-weight:800; line-height:1.2; scrollbar-gutter:stable; }
+:root:not(#dq-dash) .dashboard-screen:not(.is-compact-dashboard) .dash-pie-callouts:empty { display:none; }
+:root:not(#dq-dash) .dashboard-screen:not(.is-compact-dashboard) .dash-pie-callouts > span { display:flex; justify-content:space-between; align-items:baseline; gap:.4em; min-width:0; padding:.12em .25em; }
+.dash-pie-callouts > span > span { flex:1 1 auto; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.dash-pie-callouts strong { flex:none; font-variant-numeric:tabular-nums; }
+:root:not(#dq-dash) .dashboard-screen:not(.is-compact-dashboard) .dash-pie-callouts i { display:inline-block; width:.65em; height:.65em; border-radius:50%; margin-inline-end:.35em; }
+:root:not(#dq-dash) .dashboard-screen:not(.is-compact-dashboard) .dash-pie-callouts { font-size:.8em; }
+:root:not(#dq-dash) .dashboard-screen:not(.is-compact-dashboard) .dash-curved-label .dash-pie-label { font-size:clamp(13px,1.35vw,16px) !important; }
+@media (min-width: 1100px) and (pointer: fine) and (hover: hover) {
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference:not([data-compact-expanded]):not([data-trial-open]):not(:has(.dash-tx[data-more-open="true"])) {
+    --d-fs: clamp(9.5px, .72vw, 14px) !important;
+  }
+  /* KSh follows the final digit, small and lowered, with the accessible full amount unchanged. */
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-money[data-currency="KSh"],
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-wb-foot > :is(.dash-wb-net,.dash-wb-footer-link) > .dash-money[data-currency="KSh"] {
+    display:inline-flex !important; flex-direction:row-reverse !important; align-items:baseline !important;
+    justify-content:flex-end !important; gap:.06em !important; max-height:none !important;
+    white-space:nowrap !important; overflow:visible !important; line-height:1.1 !important;
+  }
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-money[data-currency="KSh"] > small,
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-wb-foot > :is(.dash-wb-net,.dash-wb-footer-link) > .dash-money[data-currency="KSh"] > small {
+    font-size:.58em !important; line-height:1 !important; margin:0 !important; transform:translateY(.23em); font-weight:700 !important;
+  }
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-money[data-currency="KSh"] > .dash-money-full { font-size:1em !important; line-height:1.1 !important; }
+
+  /* Bright reference KPI tiles, while values still come from the dashboard. */
+  :root.dark:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-kpi,
+  :root:not(.dark):not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-kpi {
+    background:linear-gradient(155deg,rgba(119,211,250,.62),rgba(42,145,193,.48) 48%,rgba(8,45,76,.78)) !important;
+    border:1px solid rgba(124,220,255,.8) !important; color:white !important;
+    box-shadow:inset 0 1px 5px #d5f9ffb0,0 2px 12px #23b8ed70 !important;
+    backdrop-filter:blur(12px) saturate(145%) !important;
+    overflow:hidden !important;
+  }
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-kpi-icon { color:#fff !important; background:color-mix(in srgb,var(--tone) 75%,#fff) !important; box-shadow:0 0 12px var(--tone) !important; }
+
+  /* The six balance controls are grid items, not a nested grid piled into one cell. */
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-working {
+    grid-template-columns:repeat(3,minmax(0,1fr)) !important;
+    grid-template-areas:"head head total" "recon cash transfer" "list list list" "more more more" "recv payable net" !important;
+    grid-template-rows:auto auto minmax(0,1fr) auto auto !important; gap:.25em !important;
+  }
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-wb-foot { display:contents !important; }
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-wb-foot > :is(.dash-wb-net,.dash-wb-footer-link,.dash-wb-shortcut) {
+    height:auto !important; min-height:2.15em !important; max-height:none !important; padding:.18em .3em !important;
+    overflow:hidden !important; font-size:.85em !important; align-items:center !important;
+  }
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-wb-foot > :is(.dash-wb-net,.dash-wb-footer-link) { gap:.2em !important; flex-direction:column !important; justify-content:center !important; }
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-wb-foot > :is(.dash-wb-net,.dash-wb-footer-link) :is(.dash-wb-tile-text,.dash-money) { font-size:1em !important; }
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-wb-list { align-self:stretch !important; height:100% !important; grid-template-columns:repeat(2,minmax(0,1fr)) !important; grid-auto-rows:minmax(1.4em,1fr) !important; align-content:stretch !important; gap:.1em .3em !important; overflow:auto !important; }
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-wb-list .dash-wb-tile { min-width:0 !important; height:auto !important; min-height:100% !important; max-height:none !important; padding:.32em .4em !important; font-size:.84em !important; }
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-wb-list .dash-wb-tile-text { display:flex !important; align-items:baseline !important; justify-content:space-between !important; gap:.2em !important; min-width:0 !important; }
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-wb-list .dash-wb-tile-text > span:first-child { overflow:hidden !important; text-overflow:ellipsis !important; white-space:nowrap !important; }
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-wb-list .dash-money { flex:none !important; }
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-balances-label { font-size:.8em !important; }
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-working > .dash-more { font-size:.8em !important; padding:0 .35em !important; }
+
+  /* Compact five-row transaction list and a full-width alert preview. */
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-glass-alert-list { padding-right:0 !important; }
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-glass-alert { font-size:.9em !important; }
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-tx { padding-right:max(7.2em,110px) !important; }
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-tx-row { font-size:.9em !important; min-height:1.55em !important; padding-block:.08em !important; grid-template-columns:6.6em minmax(0,1.15fr) 6.8em minmax(0,1.2fr) 6.4em 6.8em !important; }
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-tx-row > .dash-tx-ref { display:none !important; }
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-tx-shop { display:block !important; }
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-tx-when { order:1; }
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-tx-shop { order:2; }
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-tx-type { order:3; }
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-tx-details { order:4; }
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-tx-method { order:5; }
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-tx-amount { order:6; }
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-type-standard { display:none; }
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-type-reference { display:inline; }
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-loc-counts > span { flex:1; min-width:0; padding:.25em .45em; border:1px solid #218dcc; border-radius:.55em; background:linear-gradient(150deg,#14597a,#08213a); color:#eaffff; text-align:center; box-shadow:inset 0 1px 2px #9be6ff80,0 0 6px #14b8a680; }
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-tx-head { gap:.25em !important; }
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-tx-foot .dash-more { margin:0 auto !important; padding:0 .4em !important; font-size:.85em !important; }
+
+  /* The approved picture fills the laptop: every panel stretches, and the lists use the height inside them. */
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference { font-size:clamp(13px,.95vw,14.5px) !important; }
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-main { flex:1 1 auto !important; min-height:0 !important; height:auto !important; grid-template-rows:auto minmax(0,1.18fr) minmax(0,.92fr) !important; }
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-main > :is(.dash-grid,.dash-laptop-news,.dash-locations,.dash-tx) { height:100% !important; min-height:0 !important; align-self:stretch !important; }
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-grid { height:100% !important; grid-template-rows:minmax(0,1fr) !important; }
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-grid > :is(.dash-working,.dash-pay) { height:100% !important; min-height:0 !important; }
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-pay-body { min-height:0 !important; height:100% !important; }
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-pay-body > .dash-pie { width:100% !important; height:100% !important; max-height:none !important; }
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-pay-fit { min-height:0 !important; height:100% !important; display:flex !important; flex-direction:column !important; }
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-pay-table { flex:1 1 auto !important; }
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-laptop-news { height:100% !important; grid-template-rows:auto auto minmax(0,1fr) !important; }
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-glass-alert-list { height:100% !important; min-height:0 !important; justify-content:space-evenly !important; }
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-locations { display:flex !important; flex-direction:column !important; }
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-loc-table { flex:1 1 auto !important; min-height:0 !important; }
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-tx { display:flex !important; flex-direction:column !important; }
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-tx-table { flex:1 1 auto !important; min-height:0 !important; }
+
+  /* Laptop reference: the existing Recent Transactions details text is the
+     shared body size; headings use the same size with a bolder weight. */
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference {
+    --dash-reference-text: calc(clamp(13px, .95vw, 14.5px) * .9 * 1.12);
+  }
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference :is(
+    .dash-wb-list .dash-wb-tile-text > span:first-child,
+    .dash-wb-list .dash-money,
+    .dash-wb-shortcut,
+    .dash-wb-foot > :is(.dash-wb-net,.dash-wb-footer-link) :is(.dash-wb-tile-text,.dash-money),
+    .dash-pay-table td,
+    .dash-glass-alert,
+    .dash-glass-alert > span:nth-child(2) > span,
+    .dash-laptop-news-panel,
+    .dash-loc-counts,
+    .dash-loc-table td,
+    .dash-tx-row:not(.is-head) > span,
+    .dash-tx-row:not(.is-head) .dash-tx-badge
+  ) { font-size:var(--dash-reference-text) !important; }
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference :is(
+    .dash-working > .dash-panel-head .dash-panel-title,
+    .dash-pay > .dash-panel-head .dash-panel-title,
+    .dash-glass-alert-title,
+    .dash-locations .dash-panel-title,
+    .dash-tx-head .dash-panel-title,
+    .dash-balances-label,
+    .dash-pay-table th,
+    .dash-loc-table th,
+    .dash-tx-row.is-head > span,
+    .dash-laptop-news > button,
+    .dash-laptop-news > button strong,
+    .dash-tx-tab
+  ) { font-size:var(--dash-reference-text) !important; font-weight:800 !important; }
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-laptop-news > button { letter-spacing:-.3px; padding-inline:.1em !important; gap:.05em !important; }
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-tx-row.is-head > .dash-tx-when { letter-spacing:-.25px; }
+
+  /* Keep the two list headers in place while real entries scroll inside. */
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-pay-list { display:block; flex:1 1 auto; min-height:0; --dash-pay-row-height:calc(1.4 * var(--dash-reference-text)); max-height:calc(11 * var(--dash-pay-row-height)); overflow-y:scroll !important; overflow-x:hidden; scrollbar-width:auto; scrollbar-color:#879db8 transparent; scrollbar-gutter:stable; overscroll-behavior-y:contain; }
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-pay-table { height:auto !important; }
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-pay-table :is(th,td) { height:var(--dash-pay-row-height); line-height:1.15 !important; padding-block:0 !important; }
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-pay-table th { position:sticky; top:0; z-index:2; background:#0a203b !important; }
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-tx .dash-tx-table { overflow-y:auto !important; overflow-x:hidden !important; max-height:none !important; scrollbar-width:thin; }
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-tx-column { overflow:visible !important; }
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-tx-row.is-head { position:sticky !important; top:0; z-index:2; background:#102840 !important; }
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-tx-row { grid-template-columns:6.6em minmax(0,1.15fr) 8.1em minmax(0,1.2fr) 6.4em 6.8em !important; }
+
+  /* Keep alert descriptions and figures bold in the preview and every tab. */
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference :is(.dash-glass-alert-list,.dash-laptop-news-panel) :is(p,a,li,span,small) { font-weight:900 !important; }
+
+  /* Bolder emphasis, without changing the agreed sizes or KSh suffix. */
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference :is(
+    .dash-working .dash-panel-title, .dash-pay .dash-panel-title,
+    .dash-glass-alert-title, .dash-locations .dash-panel-title, .dash-tx-head .dash-panel-title,
+    .dash-balances-label, .dash-pay-table th, .dash-loc-table th,
+    .dash-tx-row.is-head > span, .dash-laptop-news > button strong,
+    .dash-tx-tab, .dash-wb-list .dash-money-full, .dash-wb-foot .dash-money-full,
+    .dash-pay-table td, .dash-pay-table .dash-money-full,
+    .dash-loc-table .dash-money-full, .dash-tx-row .dash-money-full
+  ) { font-weight:900 !important; }
+
+  /* A curved label sits on each wide wedge; narrow wedges use keyed callouts. */
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-pay-body > .dash-pie { display:flex !important; flex-direction:column !important; }
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-pie-graphic { display:block; position:relative; flex:1 1 auto; width:calc(100% - .8em); margin-inline-start:.8em; min-height:0; }
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-curved-label .dash-pie-label { font-size:calc(1.32 * var(--dash-reference-text)) !important; font-weight:900 !important; }
+
+  /* The heading and actions remain fixed; all accounts scroll in a compact two-column grid. */
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-wb-list { display:flex !important; flex-direction:column !important; overflow:hidden !important; align-items:stretch !important; }
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-wb-scroll { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-auto-rows:minmax(1.5em, max-content); align-content:start; gap:.25em .3em; min-height:0; max-height:13.75em; flex:1 1 0; scrollbar-gutter:stable; overflow-y:auto; overflow-x:hidden; scrollbar-width:auto; overscroll-behavior-y:contain; }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference :is(.dash-wb-list .dash-wb-tile-text > span:first-child,.dash-wb-list .dash-money-full,.dash-tx-row:not(.is-head) > span,.dash-tx-row:not(.is-head) .dash-tx-badge,.dash-pie-callouts > span,.dash-donut-center .dash-money-full) { font-weight:900 !important; }
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-wb-foot > .dash-wb-shortcut { height:3.65em !important; min-height:3.65em !important; display:flex !important; flex-direction:column !important; justify-content:center !important; gap:.08em !important; font-weight:900 !important; }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-wb-shortcut span { font-weight:900 !important; white-space:nowrap; }
+
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-wb-foot > .dash-wb-net { flex-direction:row !important; justify-content:space-between !important; gap:.1em !important; font-size:1em !important; }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-wb-net :is(.dash-wb-tile-text,.dash-money) { font-size:var(--wb-total-size, .9em) !important; flex:none !important; white-space:nowrap !important; }
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-main { padding-bottom:0 !important; }
+
+  /* The edge tabs have their own strip between KPIs and panels, not on a KPI. */
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-main:has(> .dash-edge-row) {
+    grid-template-areas:'kpis kpis kpis' 'edge edge edge' 'middle middle alerts' 'locations transactions transactions' !important;
+    grid-template-rows:auto .4em minmax(0,1.18fr) minmax(0,.92fr) !important; row-gap:0 !important;
+  }
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-main:has(> .dash-edge-row):has(> .dash-reveals > .dash-sample-row) {
+    grid-template-areas:'kpis kpis kpis' 'edge edge edge' 'reveals reveals reveals' 'middle middle alerts' 'locations transactions transactions' !important;
+    grid-template-rows:auto .4em auto minmax(0,1.18fr) minmax(0,.92fr) !important; row-gap:0 !important;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-edge-row { grid-area:edge !important; align-self:center !important; height:0 !important; margin-top:0 !important; transform:translateY(.25em) !important; }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-reveals { grid-area:auto !important; grid-column:1 / -1 !important; grid-row:3 !important; align-self:start !important; margin-top:2em !important; z-index:35 !important; pointer-events:none; }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-reveals:has(> .dash-sample-row) { grid-area:reveals !important; margin-block:.55em .2em !important; }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-sample-row:only-child { grid-column:1 / -1; justify-self:end; }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-reveals > * { pointer-events:auto; }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-working > .dash-panel-head { margin-top:.75em !important; }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-main > :is(.dash-locations,.dash-tx) { margin-top:.4em !important; height:calc(100% - .4em) !important; }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-main > .dash-tx { padding-right:.65em !important; }
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-wb-shortcut img { display:block; width:2em; height:2em; margin-inline-end:0; }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-wb-foot > :is(.dash-wb-net,.dash-wb-footer-link) { flex-direction:row !important; justify-content:space-between !important; align-items:center !important; gap:.1em !important; font-size:1.04em !important; min-height:3.3em !important; }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-wb-foot > :is(.dash-wb-net,.dash-wb-footer-link) :is(.dash-wb-tile-text,.dash-money) { font-size:var(--wb-total-size,.9em) !important; flex:none !important; white-space:nowrap !important; }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-wb-foot > .dash-wb-footer-link > .dash-money { font-size:calc(var(--wb-total-size,.9em) * 1.035) !important; }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-loc-counts > span,
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-loc-counts > span > b { font-size:var(--dash-reference-text) !important; font-weight:900 !important; }
+
+  /* Laptop lists own their scrolling; controls float over them, never reflowing the rows. */
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-main > .dash-tx { position:relative !important; overflow:visible !important; }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-tx-head { align-items:center !important; flex-wrap:nowrap !important; }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-tx-tools { display:flex !important; align-items:center !important; flex-wrap:nowrap !important; flex:none !important; gap:.35em !important; }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-tx-icon:has(.dash-filter-word) { display:flex !important; align-items:center !important; justify-content:center !important; width:auto !important; min-width:0 !important; padding:0 .55em !important; gap:.25em !important; }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-filter-word { position:static !important; display:inline !important; font-size:.8em !important; line-height:1 !important; white-space:nowrap !important; transform:none !important; }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-tx-find { position:relative !important; z-index:20 !important; top:auto !important; bottom:auto !important; right:auto !important; width:min(55em,100%) !important; align-self:flex-end !important; flex:none !important; padding:.35em .5em !important; background:#07182c !important; border:1px solid #2ba5e8 !important; border-radius:.6em !important; box-shadow:0 8px 24px #000a !important; display:grid !important; grid-template-columns:repeat(3,minmax(0,1fr)) !important; align-items:end !important; gap:.45em !important; }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-tx-filter-field { display:flex !important; flex-direction:column !important; gap:.25em !important; min-width:0 !important; font-size:.9em !important; font-weight:800 !important; }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-tx-find :is(select,input) { min-width:0 !important; width:100% !important; flex:0 0 auto !important; }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-tx-find > input { grid-column:1 / -1; }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-tx-filter-clear { position:absolute; right:.5em; top:.1em; font-size:.8em; }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-tx .dash-tx-table { display:flex !important; flex-direction:column !important; align-items:stretch !important; gap:0 !important; overflow:hidden !important; }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-tx-table > .dash-tx-row.is-head { position:static !important; flex:none !important; width:auto !important; margin-left:1px !important; margin-right:16px !important; }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-tx-table > .dash-tx-column { min-height:0 !important; flex:1 1 auto !important; overflow-y:scroll !important; overflow-x:hidden !important; scrollbar-width:thin; scroll-snap-type:y proximity; }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-tx-row:not(.is-head) { scroll-snap-align:start; }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-loc-table { overflow-y:scroll !important; scrollbar-gutter:stable; overflow-x:auto !important; scrollbar-width:auto; overscroll-behavior-y:contain; max-height:calc(7.8 * var(--dash-reference-text) + 6px) !important; }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-loc-table :is(th,td) { line-height:1.1 !important; padding-block:.1em !important; }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-loc-table th { position:sticky; top:0; z-index:2; background:#102840; }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-glass-alert-list { overflow-y:scroll !important; scrollbar-gutter:stable; overflow-x:hidden !important; justify-content:flex-start !important; gap:.25em !important; scrollbar-width:thin; overscroll-behavior-y:contain; }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-glass-alert { flex:none; font-weight:900 !important; }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-laptop-news { overflow:visible !important; column-gap:.55em !important; grid-template-columns:minmax(0,1.05fr) minmax(0,1.28fr) minmax(0,.85fr) !important; }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-laptop-news-panel { overflow:auto !important; scrollbar-gutter:stable; top:5.2em !important; bottom:auto !important; max-height:min(36dvh, calc(8 * var(--dash-alert-row, 1.65em) + 1em)) !important; z-index:20 !important; overscroll-behavior:contain; padding-block:.35em !important; }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-laptop-news-panel :is(p,.dash-laptop-news-item,.dash-review-list a) {
+    min-inline-size:max-content;
+    min-height:var(--dash-alert-row, 1.65em) !important;
+    padding-block:.08em !important;
+    white-space:nowrap;
+    align-items:center;
+    font-size:var(--dash-dense-text, .9em) !important;
+  }
+  .dashboard-screen.is-laptop-reference .dash-laptop-news-panel .dash-review-list { margin:0; }
+  /* Shared tracks align the fixed heading and rows; the trailing gutter keeps
+     the default ShopBot clear of amounts and the list scrollbar. */
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-tx .dash-tx-table { padding-right:5em !important; }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-tx-row {
+    grid-template-columns:11.8em minmax(0,.95fr) 9.2em minmax(0,1.05fr) 7em 7.2em !important;
+    column-gap:.65em !important;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-tx-row > .dash-tx-when { padding-inline-end:2em !important; }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-tx-row:not(.is-head) { flex:none !important; min-height:2.15em !important; padding-block:.2em !important; }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-tx-row.is-head > span,
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-tx-row.is-head .dash-type-reference { font-weight:900 !important; }
+  /* Compact forms retain shop, account, comparison and validation context. */
+  :root:not(#dq-dash) body:has(.dashboard-screen.is-laptop-reference) .glass-page:has(.dash-compact-closing) { width:min(36rem,calc(100vw - 3rem)) !important; max-width:calc(100vw - 3rem) !important; }
+  :root:not(#dq-dash) body:has(.dashboard-screen.is-laptop-reference) .dash-compact-closing { padding:1rem 1.2rem; }
+  :root:not(#dq-dash) body:has(.dashboard-screen.is-laptop-reference) .dash-compact-closing :is(p,label) { margin-block:.4rem; }
+  :root:not(#dq-dash) body:has(.dashboard-screen.is-laptop-reference) .dash-compact-closing .dash-reconcile-actions { display:flex; gap:.5rem; }
+  :root:not(#dq-dash) body:has(.dashboard-screen.is-laptop-reference) .dash-compact-closing .dash-reconcile-actions > button { padding:.5rem 1rem; border-radius:.5rem; background:#2563eb; color:white; font-weight:800; }
+  :root:not(#dq-dash) body:has(.dashboard-screen.is-laptop-reference) .dash-compact-closing button:disabled { opacity:.5; }
+  :root:not(#dq-dash) body:has(.dashboard-screen.is-laptop-reference) .dash-compact-closing > button + button { margin-left:.5rem; }
+  /* Compact transfer form is scoped to the laptop dashboard, not shared forms. */
+  :root:not(#dq-dash) body:has(.dashboard-screen.is-laptop-reference) .glass-page:has(.dash-transfer-form) { width:min(70rem,calc(100vw - 3rem)) !important; max-width:calc(100vw - 3rem) !important; }
+  :root:not(#dq-dash) body:has(.dashboard-screen.is-laptop-reference) .dash-transfer-form { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:.35rem .8rem; padding:1rem 1.2rem; }
+  :root:not(#dq-dash) body:has(.dashboard-screen.is-laptop-reference) .dash-transfer-form :is(h2,p,label) { margin:0; min-width:0; }
+  :root:not(#dq-dash) body:has(.dashboard-screen.is-laptop-reference) .dash-transfer-form :is(h2,.dash-transfer-intro,.dash-transfer-shop,.dash-transfer-status,.dash-transfer-error,.dash-transfer-amount) { grid-column:1 / -1; }
+  :root:not(#dq-dash) body:has(.dashboard-screen.is-laptop-reference) .dash-transfer-source { grid-column:1 / 4; grid-row:4; }
+  :root:not(#dq-dash) body:has(.dashboard-screen.is-laptop-reference) .dash-transfer-destination { grid-column:4 / 7; grid-row:4; }
+  :root:not(#dq-dash) body:has(.dashboard-screen.is-laptop-reference) .dash-transfer-balance { grid-column:1 / -1; grid-row:5; }
+  :root:not(#dq-dash) body:has(.dashboard-screen.is-laptop-reference) .dash-transfer-date { grid-column:1 / 3; }
+  :root:not(#dq-dash) body:has(.dashboard-screen.is-laptop-reference) .dash-transfer-reference { grid-column:3 / 5; }
+  :root:not(#dq-dash) body:has(.dashboard-screen.is-laptop-reference) .dash-transfer-notes { grid-column:5 / 7; }
+  :root:not(#dq-dash) body:has(.dashboard-screen.is-laptop-reference) .dash-transfer-confirm { grid-column:1 / 4; }
+  :root:not(#dq-dash) body:has(.dashboard-screen.is-laptop-reference) .dash-transfer-cancel { grid-column:4 / 7; }
+  /* Laptop payment details: the list stays visible until its anchored menu opens. */
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-wb-list { position:relative; margin-left:-.15em !important; }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-balances-toggle { display:flex; flex:none; align-items:center; justify-content:space-between; width:100%; padding:0 .2em 0 0; border:0; background:transparent; color:inherit; text-align:left; cursor:pointer; }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-balances-toggle svg { width:1em; height:1em; flex:none; }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-balances-dropdown { position:absolute; z-index:10; inset:1.65em 0 0; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-auto-rows:minmax(1.5em, max-content); align-content:start; gap:.12em .3em; overflow-y:auto; overflow-x:hidden; scrollbar-width:thin; background:#071b30; border:1px solid #36a5d8; border-radius:.4em; box-shadow:0 5px 14px #000b; }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-pay { grid-template-columns:minmax(0,1fr) minmax(0,1fr) !important; }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-pie-callouts { flex:0 1 auto; max-height:30%; font-weight:900 !important; }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference :is(.dash-wb-list .dash-money-full,.dash-pay-table td,.dash-pie-callouts > span,.dash-donut-center .dash-money-full) { font-weight:900 !important; text-shadow:none; }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-curved-label .dash-pie-label { font-weight:900 !important; text-shadow:none; filter:none; }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-donut-center > .dash-money { max-width:55%; font-size:calc(1.4 * var(--dash-reference-text)) !important; color:var(--d-text) !important; }
+  /* Default to the marked bottom-right spot; inline drag coordinates take over. */
+  :root:not(#dq-dash) body:has(.dashboard-screen.is-laptop-reference) > .shopbot-fab:not([style]),
+  :root:not(#dq-dash) body:has(.dashboard-screen.is-laptop-reference) > .shopbot-fab[style=""] { top:auto !important; bottom:30px !important; left:auto !important; right:12px !important; transform:none !important; }
+}
+
+/* The artwork supplies its own color and depth. */
+:root:not(#dq-dash):not(#dq-weight) .dashboard-screen .dash-kpi-icon:has(> img) {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+.dashboard-screen .dash-kpi-icon > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* Dark dashboard glass keeps small text legible over the shared scene. */
+:root.dark:not(#dq-dash) :is(.dashboard-screen, .dashboard-app-shell) {
+  --d-text: #f5f8ff;
+  --d-muted: #c8d6ec;
+  --d-green: #6ee7b7;
+  --d-red: #ff9a9a;
+  --d-amber: #fcd978;
+  --dash-dark-glass: linear-gradient(155deg, rgb(61 111 187 / .16), transparent 64%), rgb(27 47 78 / .72);
+  --dash-dark-edge: #7084a8;
+}
+:root.dark:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) {
+  --d-card: var(--dash-dark-glass);
+  --d-glow: inset 0 1px 0 rgb(255 255 255 / .12), 0 3px 12px rgb(5 12 29 / .25);
+}
+:root.dark:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) :is(.dash-kpi,.dash-panel,.dash-laptop-news,.dash-header-row),
+:root.dark:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard :is(.dash-phone-working,.dash-phone-payment,.dash-phone-news-health > *, .dash-tx) {
+  background: var(--dash-dark-glass) !important;
+  border-color: var(--dash-dark-edge) !important;
+  color: var(--d-text) !important;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .12), 0 3px 12px rgb(5 12 29 / .25) !important;
+}
+:root.dark:not(#dq-dash):not(#dq-weight) .dashboard-screen :is(.dash-kpi-value.is-negative,.dash-kpi-value.is-negative > *) {
+  color: var(--d-red) !important;
+  -webkit-text-fill-color: currentColor !important;
+}
+:root.dark:not(#dq-dash) .dashboard-screen :is(a,button,input,select,[tabindex]):focus-visible {
+  outline: 2px solid #b1d4ff;
+  outline-offset: -2px;
+}
+
+:root.dark:not(#dq-dash):not(#dq-weight) .dashboard-screen .dash-wb-foot > .dash-wb-shortcut,
+:root.dark:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-actions > button {
+  background: var(--dash-dark-glass) !important;
+  border-color: var(--dash-dark-edge) !important;
+  color: var(--d-text) !important;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .12) !important;
+}
+
+:root.dark:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference :is(
+  .dash-wb-tile, .dash-wb-footer-link, .dash-wb-net, .dash-loc-counts > span,
+  .dash-laptop-news > button:not([aria-expanded="true"]), .dash-tx-tab:not(.is-on)
+) {
+  background: var(--dash-dark-glass) !important;
+}
+
+.dashboard-screen .dash-alert-action { color: inherit; font-size: .85em; font-weight: 800; }
+.dashboard-screen small.dash-alert-action { display: block; margin-block-start: .2em; }
+
+
+/* The wide Dashboard follows the reference's panel proportions and table alignment. */
+.dash-loc-count-icon { display: none; }
+@media (min-width: 1100px) {
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-main {
+    grid-template-columns: minmax(0, 35fr) minmax(0, 3fr) minmax(0, 32fr) minmax(0, 30fr) !important;
+    grid-template-areas:
+      "kpis kpis kpis kpis"
+      "middle middle middle alerts"
+      "locations locations transactions transactions" !important;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-main:has(> .dash-reveals) {
+    grid-template-areas:
+      "kpis kpis kpis kpis"
+      "reveals reveals reveals reveals"
+      "middle middle middle alerts"
+      "locations locations transactions transactions" !important;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-main:has(> .dash-edge-row) {
+    grid-template-areas:
+      "kpis kpis kpis kpis"
+      "edge edge edge edge"
+      "middle middle middle alerts"
+      "locations locations transactions transactions" !important;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-main:has(> .dash-edge-row):has(> .dash-reveals > .dash-sample-row) {
+    grid-template-areas:
+      "kpis kpis kpis kpis"
+      "edge edge edge edge"
+      "reveals reveals reveals reveals"
+      "middle middle middle alerts"
+      "locations locations transactions transactions" !important;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-pay {
+    grid-template-columns: minmax(0, .72fr) minmax(0, 1.28fr) !important;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-pay-fit { display:flex !important; flex-direction:column; height:100% !important; min-height:0; }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-pay-list {
+    display: block;
+    flex: 1 1 0;
+    min-height: 0;
+    --dash-pay-row-height: calc(1.35 * var(--dash-reference-text, 14px));
+    max-height: calc(11 * var(--dash-pay-row-height));
+    overflow-y: scroll !important;
+    overflow-x: hidden;
+    scrollbar-gutter: stable;
+    overscroll-behavior: contain;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-loc-counts > span {
+    flex: 1 1 0;
+    display: grid;
+    grid-template: "icon label" auto "icon figure" auto / auto 1fr;
+    align-items: center;
+    column-gap: .4em;
+    line-height: 1.1;
+  }
+  .dashboard-screen:not(.is-compact-dashboard) .dash-loc-count-icon {
+    display: block;
+    grid-area: icon;
+    width: 1.6em;
+    height: 1.6em;
+  }
+  .dashboard-screen:not(.is-compact-dashboard) .dash-loc-count-label { grid-area: label; }
+  .dashboard-screen:not(.is-compact-dashboard) .dash-loc-counts b { grid-area: figure; }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-loc-table {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none !important;
+    overflow: auto !important;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-loc-table :is(th, td):nth-child(4) {
+    text-align: end;
+    white-space: nowrap;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-tx-table {
+    counter-reset: dashboard-transactions;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-tx-row {
+    grid-template-columns: 1.4em minmax(6.2em, .85fr) minmax(0, 1fr) minmax(6em, .9fr) minmax(0, 1.15fr) minmax(5em, .75fr) minmax(5.8em, .8fr) !important;
+    column-gap: .45em !important;
+  }
+  .dashboard-screen:not(.is-compact-dashboard) .dash-tx-row::before {
+    content: counter(dashboard-transactions);
+    counter-increment: dashboard-transactions;
+    text-align: center;
+  }
+  .dashboard-screen:not(.is-compact-dashboard) .dash-tx-row.is-head::before {
+    content: "#";
+    counter-increment: none;
+  }
+  .dashboard-screen:not(.is-compact-dashboard) .dash-type-standard { display: none; }
+  .dashboard-screen:not(.is-compact-dashboard) .dash-type-reference { display: inline; }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-kpi-figures {
+    width: 100%;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-wb-list { display:flex !important; flex-direction:column; min-height:0; overflow:hidden !important; }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-wb-scroll {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: calc((100% - 1em) / 5);
+    align-content: start;
+    gap: .25em .3em;
+    flex: 1 1 0;
+    min-height: 0;
+    max-height: 12em;
+    overflow-y: scroll;
+    overflow-x: hidden;
+    overscroll-behavior-y: contain;
+    scrollbar-gutter: stable;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-wb-list .dash-wb-tile {
+    min-height: 1.5em !important;
+    padding-block: .12em !important;
+    line-height: 1.1;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-wb-foot > :is(.dash-wb-shortcut, .dash-wb-footer-link, .dash-wb-net) {
+    height: auto !important;
+    min-height: 2.4em !important;
+    max-height: none !important;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-wb-shortcut img {
+    width: 1.3em;
+    height: 1.3em;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-pay-table :is(th, td) {
+    height: var(--dash-pay-row-height);
+    padding: 0 .3em !important;
+    line-height: 1.1 !important;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-pay-table :is(th, td):first-child {
+    width: auto;
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-pie-graphic {
+    display: block;
+    position: relative;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    margin: 0;
+    container-type: size;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-curved-label .dash-pie-label {
+    font-size: min(7cqi, 7cqb, 1em) !important;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-donut-center > .dash-money {
+    max-width: none;
+    font-size: min(8cqi, 8cqb, 1.25em) !important;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-laptop-news {
+    container-type: inline-size;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, .82fr) !important;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-laptop-news > button {
+    justify-content: center;
+    gap: .15em !important;
+    padding-inline: .15em !important;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-laptop-news > button :is(strong, svg) {
+    font-size: clamp(9px, 3.15cqi, 13px) !important;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-laptop-news > button svg {
+    flex: none;
+    width: .9em;
+    height: .9em;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-laptop-news > button .lucide-chevron-down {
+    display: none;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-glass-alert-list {
+    min-height: 0;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-glass-alert-list .dash-glass-alert {
+    padding-block: .18em !important;
+    line-height: 1.2;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-loc-table table {
+    table-layout: fixed;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-loc-table th:first-child {
+    width: 2ch;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-loc-table th:nth-child(3) {
+    width: 7ch;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-loc-table th:nth-child(4) {
+    width: 16ch;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-loc-table th:last-child {
+    width: 8ch;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-loc-table td:nth-child(2) {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-tx-head .dash-panel-title {
+    min-width: max-content;
+    font-size: 1em !important;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-tx-tabs {
+    min-width: 0;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-tx-tab {
+    padding-inline: .6em !important;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-tx .dash-tx-table {
+    padding-inline-end: 0 !important;
+    overflow: auto !important;
+    scrollbar-gutter: stable;
+    overscroll-behavior: contain;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-tx .dash-tx-table > .dash-tx-row.is-head {
+    position: sticky !important;
+    top: 0;
+    margin: 0 !important;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-tx .dash-tx-table > .dash-tx-column {
+    flex: none !important;
+    overflow: visible !important;
+    border-inline: 0 !important;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-tx-row:not(.is-head) {
+    min-height: 1.7em !important;
+    padding-block: .16em !important;
+  }
+  :root:not(#dq-dash):not(#dq-weight) body:has(> .shopbot-fab:is(:not([style]), [style=""]))
+    .dashboard-screen:not(.is-compact-dashboard) .dash-tx-row {
+    padding-inline-end: 4rem !important;
+  }
+}
+
+
+/* Dashboard header emphasis and compact chrome. */
+:root:not(#dq-dash) :is(.dashboard-screen, .dashboard-app-shell) .is-pills .dash-apps > span,
+:root:not(#dq-dash) :is(.dashboard-screen, .dashboard-app-shell) .is-pills .dash-biz-pill h1,
+:root:not(#dq-dash) .dashboard-screen.is-compact-dashboard .is-pills .dash-biz-pill h1 {
+  font-weight: 900 !important;
+  -webkit-text-stroke: .2px currentColor !important;
+}
+
+:root:not(#dq-dash) .dashboard-screen .dash-loc-table :is(th, td),
+:root:not(#dq-dash) .dashboard-screen .dash-loc-name {
+  font-weight: 800 !important;
+}
+
+@media (min-width: 1100px) {
+  :root.dark:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) {
+    --dash-detail-size: calc(var(--dash-reference-text, 14px) - 1px);
+  }
+  :root.dark:not(#dq-dash):not(#dq-weight) :is(.dashboard-screen, .dashboard-app-shell):not(.is-compact-dashboard) > header {
+    --hb: 34px;
+    padding-top: .25em !important;
+  }
+  :root.dark:not(#dq-dash):not(#dq-weight) :is(.dashboard-screen, .dashboard-app-shell):not(.is-compact-dashboard) .is-pills .dash-header-row {
+    min-height: 0 !important;
+    padding: .2em .7em !important;
+  }
+  :root.dark:not(#dq-dash):not(#dq-weight) :is(.dashboard-screen, .dashboard-app-shell):not(.is-compact-dashboard) .is-pills :is(.dash-apps, [aria-label="Connection status"], .dash-period-pill, .dash-hbtn.dash-round) {
+    height: var(--hb) !important;
+    min-height: 0 !important;
+    font-size: calc(.95em - 1px) !important;
+  }
+  :root.dark:not(#dq-dash):not(#dq-weight) :is(.dashboard-screen, .dashboard-app-shell):not(.is-compact-dashboard) .is-pills .dash-hbtn.dash-round {
+    width: var(--hb) !important;
+    min-width: var(--hb) !important;
+  }
+  :root.dark:not(#dq-dash):not(#dq-weight) :is(.dashboard-screen, .dashboard-app-shell):not(.is-compact-dashboard) .is-pills :is(.dash-hbtn.dash-round, .dash-period-pill, .dash-apps, [aria-label="Connection status"]) svg {
+    width: 1.15em !important;
+    height: 1.15em !important;
+  }
+  :root.dark:not(#dq-dash):not(#dq-weight) :is(.dashboard-screen, .dashboard-app-shell):not(.is-compact-dashboard) .dash-bell-count {
+    min-width: 14px;
+    height: 14px;
+    font-size: 9px;
+  }
+  :root.dark:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-main :is(.dash-working, .dash-pay, .dash-laptop-news, .dash-locations, .dash-tx) {
+    padding-block: .35em !important;
+  }
+  :root.dark:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-working > .dash-panel-head {
+    margin-top: .45em !important;
+  }
+  :root.dark:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-working .dash-wb-total .dash-fin-value {
+    font-size: 1.35em !important;
+  }
+  :root.dark:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-working .dash-wb-foot > :is(.dash-wb-shortcut, .dash-wb-net, .dash-wb-footer-link) {
+    min-height: 2.15em !important;
+    padding-block: .12em !important;
+  }
+  :root.dark:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-loc-counts > span {
+    padding-block: .18em;
+  }
+  :root.dark:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-tx-row:not(.is-head) {
+    min-height: 1.55em !important;
+    padding-block: .12em !important;
+  }
+  :root.dark:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-main :is(
+    .dash-panel-title, .dash-balances-label, .dash-glass-alert-title,
+    .dash-wb-shortcut, .dash-wb-list .dash-wb-tile-text > span:first-child, .dash-wb-list .dash-money,
+    .dash-pay-table th, .dash-pay-table td, .dash-loc-table th, .dash-loc-table td,
+    .dash-glass-alert-list .dash-glass-alert, .dash-glass-alert-list .dash-glass-alert > span:nth-child(2),
+    .dash-tx-row > span, .dash-tx-tab
+  ) {
+    font-size: var(--dash-detail-size) !important;
+  }
+}
+
+@media (min-width: 1100px) {
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-pay-list {
+    container-type: size;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-pay-fit .dash-pay-table :is(th,td) {
+    height: min(var(--dash-pay-row-height), calc(100cqh / 11));
+    font-size: clamp(10px, 7.9cqh, var(--dash-detail-size, var(--dash-reference-text, 14px))) !important;
+  }
+}
+
+/* Compact dashboard details leave room for seven alert rows and more transactions. */
+@media (min-width: 1100px) {
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) {
+    --dash-dense-text: var(--dash-site-text);
+    --dash-site-text: calc(clamp(10.5px, .9vw, 12px) - 1px);
+    --dash-alert-row: calc(1.65 * var(--dash-dense-text));
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-main :is(
+    .dash-wb-list .dash-wb-tile-text > span:first-child, .dash-wb-list .dash-money,
+    .dash-tx-row > span, .dash-tx-badge,
+    .dash-glass-alert-list .dash-glass-alert, .dash-glass-alert-list .dash-glass-alert > span,
+    .dash-laptop-news-panel .dash-laptop-news-item
+  ) {
+    font-size: var(--dash-dense-text) !important;
+    font-weight: 800 !important;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-pay-fit .dash-pay-table :is(th,td) {
+    --dash-pay-row-height: calc(1.35 * var(--dash-dense-text));
+    font-size: clamp(10px, 7.9cqh, var(--dash-dense-text)) !important;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-pay-list {
+    max-height: calc(11 * 1.35 * var(--dash-dense-text));
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-main .dash-tx-row:not(.is-head) {
+    min-height: 1.55em !important;
+    padding-block: .1em !important;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-glass-alert-list {
+    max-height: calc(7 * var(--dash-alert-row));
+    gap: 0 !important;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) :is(.dash-glass-alert-list .dash-glass-alert,.dash-laptop-news-panel .dash-laptop-news-item) {
+    box-sizing: border-box;
+    min-height: var(--dash-alert-row) !important;
+    padding-block: .08em !important;
+    gap: .3em;
+    white-space: nowrap;
+  }
+  .dashboard-screen:not(.is-compact-dashboard) .dash-glass-alert-list .dash-alert-action {
+    flex: none;
+  }
+  .dashboard-screen:not(.is-compact-dashboard) .dash-laptop-news-panel .dash-review-list a { display: block; font-size: var(--dash-dense-text); }
+  .dashboard-screen:not(.is-compact-dashboard) :is(.dash-alert-copy,.dash-laptop-news-panel .dash-review-list a) {
+    min-width: 0;
+    flex: 1 1 auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+body:has(.dashboard-screen) .shopbot-fab .shopbot-fab-orb {
+  width: clamp(36px, 32px + 1vw, 44px);
+  height: clamp(36px, 32px + 1vw, 44px);
+}
+
+@media (min-width: 1100px) {
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-locations {
+    --dash-site-row: calc(1.48 * var(--dash-site-text));
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-locations .dash-loc-counts > span {
+    font-size: var(--dash-site-text) !important;
+    padding: .12em .3em;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-locations .dash-loc-counts b {
+    font-size: inherit !important;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-locations .dash-loc-table {
+    max-height: calc(6 * var(--dash-site-row)) !important;
+    overflow-y: auto !important;
+    scrollbar-gutter: stable;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-main .dash-locations .dash-loc-table :is(th,td) {
+    box-sizing: border-box;
+    height: var(--dash-site-row);
+    padding-block: 0 !important;
+    font-size: var(--dash-site-text) !important;
+    line-height: 1.1 !important;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-loc-table th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--d-card-flat);
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-reveals :is(.dash-trial-row,.dash-sample-row) {
+    padding: .15em .5em;
+    gap: .4em;
+    font-size: .85em;
+    border-color: var(--lg-rim) !important;
+    background: var(--lg-sheen), var(--lg-fill) !important;
+    box-shadow: var(--lg-shadow) !important;
+  }
+}
+
+@media (min-width: 1100px) {
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-main .dash-tx-row:not(.is-head) > :is(.dash-tx-when,.dash-tx-fit) {
+    font-size: min(var(--dash-dense-text, 12px), var(--tx-fitted-size, 11px)) !important;
+  }
+  .dashboard-screen:not(.is-compact-dashboard) .dash-loc-name {
+    display: block;
+    min-width: 0;
+    font-size: min(1em, var(--tx-fitted-size, 1em));
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-pay-fit > .dash-pay-list-total {
+    display: flex;
+    align-items: baseline;
+    gap: .55em;
+    flex: none;
+    padding: .2em .3em;
+    border-top: 1px solid var(--d-line);
+    color: var(--d-text);
+    font-size: var(--dash-dense-text, 12px);
+    font-weight: 900;
+    white-space: nowrap;
+  }
+  .dashboard-screen:not(.is-compact-dashboard) .dash-pay-list-total > .dash-money {
+    margin-inline-start: auto;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-pay-body > .dash-pie:has(> .dash-pie-callouts:not(:empty)) {
+    display: flex !important;
+    flex-direction: column;
+    height: 100% !important;
+    max-height: none !important;
+    min-height: 0;
+    aspect-ratio: auto !important;
+  }
+  .dashboard-screen:not(.is-compact-dashboard) .dash-pie > .dash-pie-graphic {
+    flex: 1 1 0;
+  }
+  .dashboard-screen:not(.is-compact-dashboard) .dash-pie > .dash-pie-callouts {
+    flex: 0 1 auto;
+    max-height: 22%;
+    padding-block-start: .15em;
+    overscroll-behavior-y: contain;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-curved-label .dash-pie-label {
+    font-size: min(9cqi, 9cqb, 1.28em) !important;
+    font-weight: 900 !important;
+  }
+}
+
+/* Laptop-only compact pass: preserve live data, fixed headers and inner scrollers. */
+@media (min-width: 1100px) and (pointer: fine) and (hover: hover) {
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference {
+    --dash-laptop-copy: clamp(10.5px, .86vw, 11.5px);
+  }
+  :root.dark:not(#dq-dash):not(#dq-weight) :is(.dashboard-screen.is-laptop-reference, .dashboard-app-shell:is(.shop-app)) > header {
+    --hb: 28px;
+    padding-top: .12em !important;
+  }
+  :root.dark:not(#dq-dash):not(#dq-weight) :is(.dashboard-screen.is-laptop-reference, .dashboard-app-shell:is(.shop-app)) .is-pills .dash-header-row {
+    padding-block: 2px !important;
+  }
+  :root:not(#dq-dash):not(#dq-weight) :is(.dashboard-screen.is-laptop-reference, .dashboard-app-shell:is(.shop-app)) .dash-biz-pill h1 {
+    font-size: 1.14em !important;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-kpi {
+    min-height: 3.4em !important;
+    padding-block: .18em !important;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-kpi-icon {
+    width: 2.2em !important;
+    height: 2.2em !important;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-kpi-label {
+    font-size: 1.08em !important;
+    line-height: 1.1 !important;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-kpi-value {
+    font-size: 18px !important;
+    line-height: 1.1 !important;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-main :is(.dash-working,.dash-pay,.dash-laptop-news,.dash-locations,.dash-tx) {
+    padding-block: .22em !important;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-main :is(
+    .dash-wb-list .dash-wb-tile-text > span:first-child, .dash-wb-list .dash-money,
+    .dash-loc-table td, .dash-tx-row:not(.is-head) > span, .dash-tx-row:not(.is-head) .dash-tx-badge,
+    .dash-glass-alert-list .dash-glass-alert, .dash-glass-alert-list .dash-glass-alert > span,
+    .dash-laptop-news-panel .dash-laptop-news-item
+  ) { font-size: var(--dash-laptop-copy) !important; }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-main :is(.dash-loc-table th,.dash-tx-row.is-head > span,.dash-tx-row.is-head .dash-type-reference) {
+    font-size: var(--dash-laptop-copy) !important;
+    font-weight: 900 !important;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-main .dash-tx-row:not(.is-head) > :is(.dash-tx-when,.dash-tx-fit) {
+    font-size: min(var(--dash-laptop-copy), var(--tx-fitted-size, var(--dash-laptop-copy))) !important;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-tx-row {
+    grid-template-columns: 1.4em 7em minmax(13.8em, 1.65fr) 7.1em minmax(7.7em, 1fr) 5.8em 6.3em !important;
+    column-gap: .38em !important;
+  }
+  :root:not(#dq-dash):not(#dq-weight) body:has(> .shopbot-fab:is(:not([style]), [style=""])) .dashboard-screen.is-laptop-reference .dash-tx-row {
+    padding-inline-end: 3rem !important;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-main .dash-tx-row:not(.is-head) {
+    min-height: 1.4em !important;
+    padding-block: .08em !important;
+    line-height: 1.1 !important;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-main .dash-loc-table :is(th,td) {
+    height: calc(1.48 * var(--dash-laptop-copy));
+    font-size: var(--dash-laptop-copy) !important;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-glass-alert-list .dash-alert-copy,
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-laptop-news-panel .dash-alert-copy,
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-laptop-news-panel .dash-review-list a {
+    white-space: nowrap !important;
+    overflow-wrap: normal;
+    line-height: 1.1;
+  }
+  /* Beat the older dark-theme detail layer without affecting touch layouts. */
+  :root.dark:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference:not(.is-compact-dashboard) .dash-main :is(
+    .dash-loc-table td, .dash-loc-table th, .dash-tx-row > span,
+    .dash-tx-row:not(.is-head) .dash-tx-badge, .dash-wb-list .dash-wb-tile-text > span:first-child,
+    .dash-wb-list .dash-money, .dash-glass-alert-list .dash-glass-alert,
+    .dash-glass-alert-list .dash-glass-alert > span
+  ) { font-size: var(--dash-laptop-copy) !important; }
+  :root.dark:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference:not(.is-compact-dashboard) .dash-main .dash-tx-row:not(.is-head) > :is(.dash-tx-when,.dash-tx-fit) {
+    font-size: min(var(--dash-laptop-copy), var(--tx-fitted-size, var(--dash-laptop-copy))) !important;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference:not(.is-compact-dashboard) .dash-main .dash-tx-row:not(.is-head) {
+    min-height: 1.35em !important;
+    padding-block: 0 !important;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference:not(.is-compact-dashboard) .dash-main .dash-tx-row .dash-tx-badge {
+    padding-block: 0 !important;
+    line-height: 1.1 !important;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference:not(.is-compact-dashboard) .dash-wb-scroll {
+    gap: .1em .3em !important;
+    grid-auto-rows: calc((100% - .4em) / 5) !important;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference:not(.is-compact-dashboard) .dash-wb-list .dash-wb-tile {
+    min-height: 1.3em !important;
+    padding-block: .06em !important;
+  }
+  :root:not(#dq-dash):not(#dq-weight):not(#dq-compact) :is(.dashboard-screen.is-laptop-reference, .dashboard-app-shell:is(.shop-app)):not(.is-compact-dashboard) .is-pills .dash-header-row {
+    --hb: 32px !important;
+    padding: 3px !important;
+    border-radius: 999px !important;
+  }
+  :root:not(#dq-dash):not(#dq-weight):not(#dq-compact) :is(.dashboard-screen.is-laptop-reference, .dashboard-app-shell:is(.shop-app)):not(.is-compact-dashboard) .is-pills :is(.dash-apps, .dash-avatar) {
+    height: var(--hb) !important;
+    min-height: var(--hb) !important;
+    margin: 0 !important;
+    border-radius: 999px !important;
+  }
+  :root:not(#dq-dash):not(#dq-weight):not(#dq-compact) :is(.dashboard-screen.is-laptop-reference, .dashboard-app-shell:is(.shop-app)):not(.is-compact-dashboard) .is-pills .dash-avatar {
+    width: var(--hb) !important;
+    min-width: var(--hb) !important;
+  }
+  :root:not(#dq-dash):not(#dq-weight):not(#dq-compact) .dashboard-screen.is-laptop-reference .dash-glass-alert-list {
+    max-height: none !important;
+  }
+}
+
+/* Share the translucent transaction navy across the dark Dashboard. */
+:root.dark:not(#dq-dash):not(#dq-weight):not(#dq-compact) .dashboard-app-shell .is-pills .dash-header-row,
+:root.dark:not(#dq-dash):not(#dq-weight):not(#dq-compact) .dashboard-screen :is(
+  .dash-tx-column, .is-pills .dash-header-row, .dash-kpi,
+  .dash-pay, .dash-phone-payment, .dash-pay-table thead th, .dash-phone-pay-list th,
+  .dash-pay-header-total, .dash-phone-totals > *,
+  .dash-working, .dash-phone-working, .dash-wb-tile, .dash-wb-total,
+  .dash-phone-owed > *, .dash-laptop-news > button:not([aria-expanded="true"]),
+  .dash-wb-foot > *, .dash-locations, .dash-loc-table tbody, .dash-loc-counts > span,
+  .dash-laptop-news, .dash-glass-alert, .dash-laptop-news-panel, .dash-tx,
+  .dash-tx-row.is-head, .dash-loc-table thead th, .dash-period-pill, .dash-period-cal,
+  .dash-reveals > *, .dash-alerts, .dash-ticker, .dash-trial-edge-tab, .dash-sample-edge
+) {
+  background: var(--dash-dark-glass) !important;
+}

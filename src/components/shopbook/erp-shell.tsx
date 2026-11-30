@@ -57,7 +57,6 @@ export function ErpShell({
   children,
   hideSub,
   period,
-  branded,
   labels,
 }: {
   title: string;
@@ -72,26 +71,25 @@ export function ErpShell({
   hideSub?: boolean;
   /** Given only on screens that filter by date; everywhere else the header has no calendar. */
   period?: HeaderPeriod | undefined;
-  /** The shop and then the app name in the centre of the header. */
-  branded?: boolean | undefined;
   /** A menu's shown name when it isn't the translated key (Float's Cash, M-Pesa and Bank show the business's names for them). */
   labels?: Record<string, string> | undefined;
 }) {
   const { tr: translate, dir } = useLanguage();
   const tr = (k: string) => labels?.[k] ?? translate(k);
   const subs = menus[menu] ?? [];
+  const dashboardHeader = title !== "Summary";
   // Tablets, laptops and desktops: the whole app screen on one full screen (src/lib/fill-screen.ts).
   const screenRef = useRef<HTMLElement>(null);
-  useScreenFit(screenRef, { min: 0.6, scroller: ".inventory-content" }); // min 1: text keeps its size, long content scrolls inside
+  useScreenFit(screenRef, { min: 1, scroller: ".inventory-content" });
 
   return (
-    <main ref={screenRef} dir={dir} className="shop-app inventory-screen fit-screen flex w-full flex-col">
+    <main ref={screenRef} dir={dir} data-fitted="" className={cn("shop-app inventory-screen fit-screen flex w-full flex-col", dashboardHeader && "dashboard-app-shell")}>
       <header className="sticky top-0 z-20 border-b border-border bg-background/95 backdrop-blur">
         <GlobalApplicationHeader
           title={title}
           shop={shop}
-          moduleFirst={!branded}
-          branded={branded}
+          moduleFirst={!dashboardHeader}
+          pills={dashboardHeader}
           menus={Object.keys(menus)}
           menu={menu}
           onMenu={onMenu}

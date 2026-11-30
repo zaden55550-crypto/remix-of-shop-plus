@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useMemo } from "react";
 
@@ -27,6 +27,8 @@ vi.mock("recharts", async (original) => {
 });
 
 import Dashboard from "@/routes/dashboard";
+import { load, selectShop } from "@/lib/erp";
+import { startSampleShop } from "@/lib/sample-shop";
 
 globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
 
@@ -38,8 +40,28 @@ const account = (extra: object = {}) => {
 describe("Dashboard states", () => {
   beforeEach(() => {
     localStorage.clear();
+    sessionStorage.clear();
     chart.fail = false;
     vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+
+  it("renders the Baraka sample and updates when a shop is selected", async () => {
+    startSampleShop("group");
+    const shops = load().locations.filter((location) => location.type === "shop");
+    expect(shops).toHaveLength(7);
+    const { container } = render(<Dashboard />);
+    const locationRows = () => Array.from(container.querySelectorAll(".dash-loc-table tbody tr"), (row) => row.textContent);
+    await waitFor(() => expect(locationRows()).toHaveLength(7));
+    const allLocations = locationRows();
+    const salesFigure = () => container.querySelector(".dash-kpi-value")?.getAttribute("aria-label");
+    const allShopsSales = salesFigure();
+    expect(allShopsSales).toBeTruthy();
+    const shop = shops.find((location) => location.placeType === "Butchery")!;
+    act(() => selectShop(shop.id));
+    expect(salesFigure()).not.toBe(allShopsSales);
+    expect(locationRows()).toEqual(allLocations);
+    act(() => selectShop(null));
+    expect(salesFigure()).toBe(allShopsSales);
   });
 
   it("an empty shop says there is no activity, without the removed trend charts", async () => {

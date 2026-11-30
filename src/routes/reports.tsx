@@ -8,7 +8,7 @@ import { moneyFor, useAccount } from "@/components/shopbook/selling";
 import { ErpShell, Tabs } from "@/components/shopbook/erp-shell";
 import { Kpi, KpiRow, kpiTone } from "@/components/shopbook/kpi";
 import { CompactGraph, ModuleCharts } from "@/components/shopbook/analytics-charts";
-import { analyticsRange, localIso, usePeriod, type AnalyticsPeriod } from "@/lib/period";
+import { ANALYTICS_PERIODS, localIso, usePeriod, type AnalyticsPeriod } from "@/lib/period";
 import { DocHead, DocLine, PrintPreview, sharePdfTable } from "@/components/shopbook/print";
 import { useLanguage } from "@/hooks/use-language";
 import { usePrefs } from "@/lib/prefs";
@@ -19,7 +19,13 @@ import { chartSeries } from "@/lib/chart-data";
 export const Route = createFileRoute("/reports")({ head: () => ({ meta: [
   { title: "Reports & Charts — DataQuill Solutions" }, { name: "description", content: "Compact real-data sales, purchases, stock, expenses, financial, contacts, returns and commission reports with charts and exports." },
   { property: "og:title", content: "Reports & Charts — DataQuill Solutions" }, { property: "og:description", content: "Build visual reports from shared DataQuill Solutions records." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" },
-] }), validateSearch: viewSearch, component: Reports });
+] }), validateSearch: reportSearch, component: Reports });
+function reportSearch(search: Record<string, unknown>) {
+  const period = ANALYTICS_PERIODS.find((value) => value === search["period"]);
+  const { from, to } = search;
+  const validRange = typeof from === "number" && Number.isSafeInteger(from) && from >= 0 && typeof to === "number" && Number.isSafeInteger(to) && from <= to && to <= 8.64e15;
+  return { ...viewSearch(search), period, from: validRange ? from : undefined, to: validRange ? to : undefined };
+}
 type Saved = { name: string; menu?: string; sub?: string; type?: string; days?: number };
 function Reports() {
   const acct = useAccount("growth"), s = useShopErp(), { tr } = useLanguage(), prefs = usePrefs();
@@ -27,12 +33,18 @@ function Reports() {
   const search = Route.useSearch();
   const [start] = useState(() => startView(REPORT_MENUS, search, "Sales", "Sales Report"));
   const [menu, setMenu] = useState(start[0]), [sub, setSub] = useState(start[1]);
-  const per = usePeriod("This Month", false), { setPeriod, setCustom } = per, period = per.period ?? "This Month", custom = per.custom;
+  const linkedRange = search.menu === "Financial" && search.sub === "Profit & Loss" && search.from !== undefined && search.to !== undefined ? { from: search.from, to: search.to } : undefined;
+  const [initialRange, setInitialRange] = useState(linkedRange);
+  const calendar = usePeriod(search.period ?? "This Month", false, linkedRange ? [localIso(new Date(linkedRange.from)), localIso(new Date(linkedRange.to))] : undefined);
+  const setPeriod = (value: AnalyticsPeriod | null) => { setInitialRange(undefined); calendar.setPeriod(value); };
+  const setCustom = (value: [string, string]) => { setInitialRange(undefined); calendar.setCustom(value); };
+  const per = { ...calendar, setPeriod, setCustom };
+  const period = per.period ?? "This Month";
   const [saved, setSaved] = useState<Saved[]>([]), [builder, setBuilder] = useState("Sales"), [view, setView] = useState("Preview"), [chart, setChart] = useState<"line" | "bar">("line");
   const [showCharts, setShowCharts] = useState(true), [showRows, setShowRows] = useState(true), [showTotals, setShowTotals] = useState(true), [print, setPrint] = useState(false);
   useEffect(() => { try { const value = JSON.parse(localStorage.getItem("shopbook.savedReports") || "[]"); setSaved(Array.isArray(value) ? value : []); } catch { setSaved([]); } }, []);
   if (!acct) return <main className="app-screen" />;
-  const money = moneyFor(acct.currency || "KSh"), range = analyticsRange(period, custom);
+  const money = moneyFor(acct.currency || "KSh"), range = initialRange ?? per.range;
   const active = menu === "Builder" ? builder : menu;
   const activeSub = menu === "Builder" ? REPORT_MENUS[builder]?.[0] ?? "Sales Report" : sub;
   const rep = detailedReport(s, active, activeSub, range);
@@ -49,6 +61,7 @@ function Reports() {
   const save = () => { const next = [{ name: `${tr(builder)} · ${tr(period)}`, menu: builder, sub: activeSub }, ...saved].slice(0, 20); setSaved(next); localStorage.setItem("shopbook.savedReports", JSON.stringify(next)); };
   const values = rep.rows.filter((r): r is typeof r & { value: number } => typeof r.value === "number").map((r) => ({ label: r.label, value: r.value }));
   return <ErpShell period={per} title="Reports" shop={acct.shopName} menus={menus} menu={menu} sub={sub} onMenu={go} onSub={setSub} deps={s}>
+    {menu === "Financial" && sub === "Profit & Loss" && <p className="money-muted">{tr("Profit & Loss includes payroll and stock adjustments. The Dashboard Profit card subtracts cost of goods sold and expenses.")}</p>}
     {menu === "Builder" && <>
       {sub === "Saved Reports" ? <div>{saved.map((x, i) => <ShopButton key={`${x.name}-${i}`} variant="bare" className="money-record" onClick={() => { const chosen = x.menu ?? x.type ?? "Sales"; setBuilder(REPORT_MENUS[chosen] ? chosen : "Sales"); setSub("Report Builder"); if (x.days) { setPeriod("Custom"); setCustom([localIso(new Date(Date.now() - x.days * 864e5)), localIso(new Date())]); } }}>{x.name} ›</ShopButton>)}</div> : <>
         <div className="shop-chart-filters"><select className="inventory-input" aria-label={tr("Report type")} value={builder} onChange={(e) => setBuilder(e.target.value)}>{Object.keys(REPORT_MENUS).filter((x) => x !== "Builder").map((x) => <option key={x}>{x}</option>)}</select><select className="inventory-input" aria-label={tr("Chart type")} value={chart} onChange={(e) => setChart(e.target.value as "line" | "bar")}><option value="line">{tr("Line chart")}</option><option value="bar">{tr("Bar chart")}</option></select></div>

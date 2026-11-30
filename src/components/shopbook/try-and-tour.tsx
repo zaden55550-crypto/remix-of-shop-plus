@@ -10,16 +10,18 @@ import { store } from "@/lib/shopbook";
 import { TESTIMONIALS } from "@/lib/testimonials";
 import { cn } from "@/lib/utils";
 
-/** Log In: open the sample shop without signing up. */
+/** Opens a sample business and goes to its Dashboard. A full reload so nothing of the device's own business (such as its online
+ *  sign-in) stays in memory during the sample. */
+export function openSample(tr: (s: string) => string) {
+  try { startSampleShop("group"); window.location.assign("/dashboard"); }
+  catch (e) { toast.error(tr(e instanceof Error ? e.message : "The sample shop can't open here")); }
+}
+
+/** Log In: open a sample business without signing up. */
 export function SampleShopButton() {
   const { tr } = useLanguage();
-  const open = () => {
-    // A full reload so nothing of the device's own business (such as its online sign-in) stays in memory during the sample.
-    try { startSampleShop(); window.location.assign("/dashboard"); }
-    catch (e) { toast.error(tr(e instanceof Error ? e.message : "The sample shop can't open here")); }
-  };
-  return <button type="button" className="sample-shop-btn" onClick={open} title={tr(sampleBlocked() ?? "A full sample shop with products and sales. Nothing you do there is real.")}>
-    <Store aria-hidden /> <span><b>{tr("Try a sample shop")}</b><small>{tr("No sign-up · tap around every app")}</small></span>
+  return <button type="button" className="sample-shop-btn" onClick={() => openSample(tr)} title={tr(sampleBlocked() ?? "A full sample shop with products and sales. Nothing you do there is real.")}>
+    <Store aria-hidden /> <span><b>Baraka Group</b><small>{tr("No sign-up · tap around every app")}</small></span>
   </button>;
 }
 
@@ -56,6 +58,24 @@ export function SampleShopBar() {
       unpush();
       if (!bar || !anchor) { setHome(null); return; }
       const b = bar.getBoundingClientRect();
+      // On the glass laptop dashboard the bar unfolds from the right, below the header controls.
+      // Dragging still supplies an explicit position; other pages and touch layouts retain their existing home.
+      const laptopDashboard = document.querySelector(".dashboard-screen:not(.is-compact-dashboard) .dash-header") && window.matchMedia?.("(min-width: 1100px) and (pointer: fine) and (hover: hover)").matches;
+      if (laptopDashboard) {
+        const header = document.querySelector(".dashboard-screen .dash-header")!.getBoundingClientRect();
+        // The app may be CSS-zoomed: fixed-position style coordinates use its local pixels.
+        const scale = b.width / (bar.offsetWidth || b.width) || 1;
+        setHome({ x: Math.max(4, (window.innerWidth - b.width - 4) / scale), y: (header.bottom + 4) / scale });
+        return;
+      }
+      // The laptop Apps launcher keeps Sample tucked at the right below the profile.
+      const laptopApps = document.querySelector(".apps-glass .apps-header") && window.matchMedia?.("(min-width: 1100px) and (pointer: fine) and (hover: hover)").matches;
+      if (laptopApps) {
+        const header = document.querySelector(".apps-glass .apps-header")!.getBoundingClientRect();
+        const scale = b.width / (bar.offsetWidth || b.width) || 1;
+        setHome({ x: Math.max(4, (window.innerWidth - b.width - 4) / scale), y: (header.bottom + 4) / scale });
+        return;
+      }
       // Phones: the header is one line, so the bar floats over the trial strip (still carried and tucked like ShopBot).
       const strip = window.innerWidth < 600 ? document.querySelector(".dash-strip") : null;
       if (strip) { const sr = strip.getBoundingClientRect(); setHome({ x: Math.max(4, sr.left + sr.width / 2 - b.width / 2), y: Math.max(4, sr.top + sr.height / 2 - b.height / 2) }); return; }
@@ -68,9 +88,12 @@ export function SampleShopBar() {
     };
     const goHome = () => { setPos(null); setTucked(folded); window.setTimeout(place, 60); };
     place(); const t = window.setTimeout(place, 600);
+    const dashboard = document.querySelector(".dashboard-screen");
+    const changes = dashboard ? new MutationObserver(place) : null;
+    if (dashboard) changes?.observe(dashboard, { childList: true });
     window.addEventListener("resize", place); window.addEventListener("dq-floating-home", goHome);
-    return () => { unpush(); window.clearTimeout(t); window.removeEventListener("resize", place); window.removeEventListener("dq-floating-home", goHome); };
-  }, [on]);
+    return () => { unpush(); changes?.disconnect(); window.clearTimeout(t); window.removeEventListener("resize", place); window.removeEventListener("dq-floating-home", goHome); };
+  }, [on, tucked]);
   const grab = (e: React.PointerEvent<HTMLDivElement>) => {
     if ((e.target as Element).closest("button")) return;
     const bar = e.currentTarget.getBoundingClientRect();
@@ -103,13 +126,13 @@ export function SampleShopBar() {
   if (tucked) {
     const Arrow = tucked.side === "left" ? "›" : tucked.side === "right" ? "‹" : tucked.side === "top" ? "⌄" : "⌃";
     const style = tucked.side === "left" ? { left: 0, top: tucked.at } : tucked.side === "right" ? { right: 0, top: tucked.at } : tucked.side === "top" ? { top: 0, left: tucked.at } : { bottom: 0, left: tucked.at };
-    return <button type="button" className={`sample-tab is-${tucked.side}`} style={style} onClick={bringBack} title={tr("Show the sample shop bar")} aria-label={tr("Show the sample shop bar")}><span className="sample-tab-text">{tr("Sample")}</span>{Arrow}</button>;
+    return <button type="button" className={`sample-tab is-${tucked.side}`} style={style} onClick={bringBack} title={tr("Show the sample shop bar")} aria-label={tr("Show the sample shop bar")} aria-expanded="false" aria-controls="sample-shop-bar"><span className="sample-tab-text">{tr("Sample")}</span>{Arrow}</button>;
   }
-  return <div ref={barRef} className={cn("sample-bar", at && "is-moved", onStrip && !pos && "is-on-strip")} role="status" title={tr("Drag to move")} data-short={tr("Sample shop")} style={at ? { left: at.x, top: at.y, right: "auto", bottom: "auto", transform: "none" } : undefined}
+  return <div id="sample-shop-bar" ref={barRef} className={cn("sample-bar", at && "is-moved", onStrip && !pos && "is-on-strip")} role="status" title={tr("Drag to move")} data-short={tr("Sample shop")} style={at ? { left: at.x, top: at.y, right: "auto", bottom: "auto", transform: "none" } : undefined}
     onPointerDown={grab} onPointerMove={move} onPointerUp={drop} onPointerCancel={drop}>
     <span className="sample-grip"><Store aria-hidden /></span><span><b>{tr("This is a sample business")}</b><span className="sample-more"> · {tr("Nothing here is real")}</span></span>
     <button type="button" className="is-go" onClick={() => leave("/signup")}>{tr("Create my business")}</button>
-    <button type="button" className="is-fold" onClick={() => { setPos(null); setTucked(folded); }} title={tr("Hide")} aria-label={tr("Hide")}>›</button>
+    <button type="button" className="is-fold" onClick={() => { setPos(null); setTucked(folded); }} title={tr("Hide")} aria-label={tr("Hide")} aria-expanded="true" aria-controls="sample-shop-bar">›</button>
     <button type="button" className="is-leave" onClick={() => leave("/")} title={tr("Leave the sample shop")}><LogOut aria-hidden /> {tr("Exit")}</button>
   </div>;
 }
