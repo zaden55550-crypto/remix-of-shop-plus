@@ -17,6 +17,7 @@ import { toCurrencySymbol } from "@/lib/exact-amount";
 import { useSyncStatus } from "@/lib/shop-sync";
 import { store, trialDaysLeft } from "@/lib/shopbook";
 import { inSampleShop, leaveSampleShop } from "@/lib/sample-shop";
+import { SampleHeaderBadge } from "@/components/shopbook/try-and-tour";
 import { ANALYTICS_PERIODS, type HeaderPeriod } from "@/lib/period";
 import { setTextSize, usePrefs } from "@/lib/prefs";
 import { cn } from "@/lib/utils";
@@ -35,8 +36,8 @@ export function NotificationBell({ s, open, setOpen, launcher = false, badges = 
   const alerts = open ? businessAlerts(s, { cur: toCurrencySymbol(store.get()?.currency || "KSh"), tr, sync }) : [];
   const count = Object.values(badges).reduce((total, value) => total + value, 0);
   const waiting = [
-    { count: badges.sales ?? 0, label: APP_BADGE_LABEL.sales, to: "/sales", search: { menu: "Credit book" } },
-    { count: badges.purchases ?? 0, label: APP_BADGE_LABEL.purchases, to: "/purchases", search: { menu: "Orders & Invoices", sub: "Purchase Orders" } },
+    { count: badges["sales"] ?? 0, label: APP_BADGE_LABEL.sales, to: "/sales", search: { menu: "Credit book" } },
+    { count: badges["purchases"] ?? 0, label: APP_BADGE_LABEL.purchases, to: "/purchases", search: { menu: "Orders & Invoices", sub: "Purchase Orders" } },
   ] as const;
   const label = count ? `${tr("Notifications")}: ${count}` : tr("Notifications");
   return (
@@ -84,6 +85,7 @@ export function GlobalApplicationHeader({
   branded = false,
   pills = false,
   compactDashboard = false,
+  hideSampleBadge = false,
 }: {
   title: string;
   shop: string;
@@ -99,6 +101,7 @@ export function GlobalApplicationHeader({
   /** Dashboard (owner's reference, 2026-11-26): the business name and the period are pills with a ⌄ in the middle of the bar. */
   pills?: boolean | undefined;
   compactDashboard?: boolean | undefined;
+  hideSampleBadge?: boolean;
 }) {
   const nav = useNavigate();
   const { tr } = useLanguage();
@@ -131,7 +134,7 @@ export function GlobalApplicationHeader({
   const go = (to: string) => { setMenuOpen(false); nav({ to }); };
 
   return (
-    <div className={cn("dash-header app-header-bar", pills && "is-pills")}>
+    <><div className={cn("dash-header app-header-bar", pills && "is-pills")}>
       <div className="dash-header-row">
         <div className={cn("dash-header-left", inventoryHeader && "inventory-header-left")}>
           <Link to="/apps" className="dash-hbtn dash-apps dash-apps-control" title={tr("Back to Apps")} aria-label={tr("Back to Apps")}>
@@ -345,6 +348,6 @@ export function GlobalApplicationHeader({
           </div>
         </div>
       </div>
-    </div>
+    </div>{!hideSampleBadge && <SampleHeaderBadge />}</>
   );
 }

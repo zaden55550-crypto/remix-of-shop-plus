@@ -1,4 +1,5 @@
 ﻿import { clean } from "@/lib/format";
+import { formatMoney } from "@/lib/money-format";
 import { randomUUID } from "@/lib/id";
 import { setAsideCurrentBusiness } from "@/lib/device-businesses";
 // Local-only store for the screens-first phase (no backend yet).
@@ -383,6 +384,7 @@ export function appsLostOn(a: Account | null, plan: PlanId) {
 /** How close to the end of the trial the owner is warned about what they will lose. */
 export const TRIAL_WARNING_DAYS = 7;
 
-export const fmtKsh = (n: number) => `KSh ${clean(n).toLocaleString("en-KE")}`;
+/** Kenya shillings on screen: "1,250 KSh" (whole units, display only). */
+export const fmtKsh = (n: number) => formatMoney(clean(n), "KES");
 
 

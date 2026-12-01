@@ -20,6 +20,7 @@ import { ConnectionStatus } from "@/components/shopbook/connection-status";
 import { AnnouncementBanner } from "@/components/shopbook/announcement-banner";
 import { DownloadRecords } from "@/components/shopbook/plan-loss";
 import { TrialBanner } from "@/components/shopbook/trial-banner";
+import { AppAccountTabs, SampleHeaderBadge } from "@/components/shopbook/try-and-tour";
 import { useLanguage } from "@/hooks/use-language";
 import { type TKey } from "@/lib/i18n";
 import { signOutUnified } from "@/lib/auth-service";
@@ -313,6 +314,8 @@ function Apps() {
           </button>
         </div>
       </header>
+      <SampleHeaderBadge />
+      <AppAccountTabs />
 
       <div className="mt-1">
         <AnnouncementBanner />

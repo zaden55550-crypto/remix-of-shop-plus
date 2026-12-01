@@ -1,4 +1,5 @@
 import { performance, position, periodStart, type Period } from "@/lib/summary";
+import { formatMoney } from "@/lib/money-format";
 import { floatBalances, purchaseTotals, purchaseBalance } from "@/lib/finance";
 import { profitAndLoss } from "@/lib/accounting";
 import { methodName, stockStatus, type ErpState } from "@/lib/erp";
@@ -49,7 +50,7 @@ export function answerShopbot(question: string, context: BotContext, previous?: 
     if (!context.allowed || !context.state) return { text: "Sign in to this shop to view its records. I can still help with DataQuill Solutions instructions." };
     const s = context.state, currency = context.currency;
     if (/last month|last week|last year|\d{4}|\bbetween\b/.test(q)) return { text: "For that date range, open Reports and choose the exact dates. I currently answer Today, Yesterday, This week and This month.", path: "/reports" };
-    const money = (n: number) => `${currency} ${n.toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
+    const money = (n: number) => formatMoney(n, currency);
     const period: Period = q.includes("month") ? "Month" : q.includes("week") ? "Week" : q.includes("all time") ? "All time" : "Today";
     const from = q.includes("yesterday") ? periodStart("Today", now) - 864e5 : q.includes("this week") ? periodStart("Today", now) - ((now.getDay() + 6) % 7) * 864e5 : periodStart(period, now);
     const to = q.includes("yesterday") ? periodStart("Today", now) - 1 : now.getTime();

@@ -17,6 +17,7 @@ import { MoneyAmount } from "@/components/shopbook/money-amount";
 import { cn } from "@/lib/utils";
 import * as erp from "@/lib/erp";
 import { store } from "@/lib/shopbook";
+import { stockByLocation } from "@/lib/stock-by-location";
 import { useFeature } from "@/lib/use-features";
 import { WholesaleFields, readWholesale, wholesaleDraft } from "@/components/shopbook/wholesale-fields";
 import { SerialManager } from "@/components/shopbook/serial-manager";
@@ -167,7 +168,7 @@ function PageHead({ title, onBack, p, tr }: { title: ReactNode; onBack: () => vo
 function ProductDetails({ p, s, tr, money, onBack }: Base & { p: erp.Product; onBack: () => void }) {
   const Card = ({ label, value, money: isMoney, wrap, className }: { label: string; value: ReactNode; money?: boolean; wrap?: boolean; className?: string }) => <div className={cn("pw-card", wrap && "pw-card-wrap", className)}><span>{label}</span><b title={typeof value === "string" ? value : undefined} {...(isMoney ? { "data-fit-text": "money" } : {})}>{value || "—"}</b></div>;
   return (
-    <div className="inventory-box dash-panel pw-page">
+    <div className="inventory-box dash-panel pw-page pw-details">
       <PageHead title={<>{tr("Product Details")} <small>({tr("View Only")})</small></>} onBack={onBack} p={p} tr={tr} />
       {p.image && <img className="pw-photo" src={p.image} alt={p.name} />}
       <div className="pw-row5">
@@ -223,7 +224,6 @@ function ProductEdit({ p, s, tr, money, onBack }: Base & { p: erp.Product; onBac
   const [shopPrices, setShopPrices] = useState<Record<string, string>>(() => Object.fromEntries(otherShops.map((l) => [l.id, realPrices?.[l.id] === undefined ? "" : String(realPrices[l.id])])));
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   const dirty = JSON.stringify(f) !== JSON.stringify(start) || JSON.stringify(ws) !== JSON.stringify(wsStart) || otherShops.some((l) => (shopPrices[l.id] ?? "") !== (realPrices?.[l.id] === undefined ? "" : String(realPrices[l.id])));
-  const stocked = p.qty > 0, history = erp.productHistory(s, p.id);
   const optional = (v: string) => (v.trim() === "" ? undefined : Number(v));
 
   const save = () => {
@@ -244,10 +244,6 @@ function ProductEdit({ p, s, tr, money, onBack }: Base & { p: erp.Product; onBac
     if (ok) onBack();
   };
   const cancel = () => { if (!dirty || window.confirm(tr("Discard your changes?"))) onBack(); };
-  const remove = () => {
-    setAsk(false);
-    if (attempt(() => erp.removeProduct(p.id), tr(stocked || history ? "Product removed. Its history is kept" : "Product deleted"))) onBack();
-  };
 
   return (
     <div className="inventory-box dash-panel pw-page pw-form">
@@ -291,25 +287,37 @@ function ProductEdit({ p, s, tr, money, onBack }: Base & { p: erp.Product; onBac
           <button type="button" className="pw-btn is-primary" onClick={save}>{tr("Save Changes")}</button>
         </span>
       </div>
-      <AlertDialog open={ask} onOpenChange={setAsk}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{tr("You are about to delete a product")}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {stocked
-                ? `${p.name}: ${tr("it still has")} ${p.qty} ${p.unit || "pcs"} ${tr("in stock, worth")} ${money(p.qty * p.buy)}. ${tr("Deleting writes this stock off as a Stock Out, and your stock value goes down by that amount. Its history is kept and it can be restored from the Archived filter, without its stock.")}`
-                : history
-                  ? `${p.name}: ${tr("it appears in past transactions, so its history is kept. It leaves your product list and selling and buying screens, and can be restored from the Archived filter.")}`
-                  : `${p.name}: ${tr("it has no transaction history, so it will be permanently deleted.")}`}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{tr("Cancel")}</AlertDialogCancel>
-            <AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={remove}>{tr("Delete")}</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {ask && <DeleteProductDialog p={p} s={s} tr={tr} money={money} onClose={() => setAsk(false)} onRemoved={onBack} />}
     </div>
+  );
+}
+
+function DeleteProductDialog({ p, s, tr, money, onClose, onRemoved }: Base & { p: erp.Product; onClose: () => void; onRemoved: () => void }) {
+  const stocked = p.qty > 0;
+  const history = erp.productHistory(s, p.id);
+  const remove = () => {
+    if (attempt(() => erp.removeProduct(p.id), tr(stocked || history ? "Product removed. Its history is kept" : "Product deleted"))) onRemoved();
+    else onClose();
+  };
+  return (
+    <AlertDialog open onOpenChange={(open) => { if (!open) onClose(); }}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{tr("You are about to delete a product")}</AlertDialogTitle>
+          <AlertDialogDescription>
+            {stocked
+              ? `${p.name}: ${tr("it still has")} ${p.qty} ${p.unit || "pcs"} ${tr("in stock, worth")} ${money(p.qty * p.buy)}. ${tr("Deleting writes this stock off as a Stock Out, and your stock value goes down by that amount. Its history is kept and it can be restored from the Archived filter, without its stock.")}`
+              : history
+                ? `${p.name}: ${tr("it appears in past transactions, so its history is kept. It leaves your product list and selling and buying screens, and can be restored from the Archived filter.")}`
+                : `${p.name}: ${tr("it has no transaction history, so it will be permanently deleted.")}`}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>{tr("Cancel")}</AlertDialogCancel>
+          <AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={remove}>{tr("Delete")}</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }
 
@@ -369,15 +377,60 @@ function ExportDialog({ s, tr, shop, all, filtered, selected, onClose }: { s: er
   );
 }
 
+// ---------- Stock by Location (read-only) ----------
+/** One product's on-hand quantity at each location this login may see. The owner's device holds every location's movements, so
+ *  each is worked out from them; an employee's device holds only their own location's copy, so only that one is shown. Nothing is
+ *  guessed: when the records aren't on this device, it says so. */
+function StockByLocation({ p, s, tr, onClose }: { p: erp.Product; s: erp.ErpState; tr: Tr; onClose: () => void }) {
+  const account = store.get();
+  const unit = findUnit(s, p.unit)?.abbr || p.unit;
+  const label = (qty: number) => countLabel(s, qty, unit);
+  const typeName = (t: erp.Location["type"]) => tr(t === "shop" ? "Shop" : "Warehouse");
+  let rows: { id: string; name: string; type: erp.Location["type"]; qty: number }[] | null = null;
+  let note = "";
+  if (account?.staff) {
+    // An employee's copy is already cut to their location on the server: its count is that location's.
+    const here = s.locations.find((l) => l.id === erp.activeShop(s));
+    if (here) { rows = [{ id: here.id, name: here.name, type: here.type, qty: p.qty }]; note = tr("Only the locations you are allowed to view are shown."); }
+  } else {
+    rows = stockByLocation(erp.load(), p.id);
+  }
+  const total = rows?.reduce((sum, r) => sum + r.qty, 0) ?? 0;
+  return (
+    <GlassPage label={tr("Stock by Location")} onClose={onClose} narrow>
+      <div className="inventory-box dash-panel pw-page pw-stock-locations">
+        <div className="pw-loc-head">
+          <h2><span>{tr("Stock by Location")}</span><small translate="no">{p.name}</small></h2>
+          <button type="button" className="pw-btn pw-tool" onClick={onClose} aria-label={tr("Close")} title={tr("Close")} data-glass-close><X /></button>
+        </div>
+        {rows && rows.length ? (
+          <table className="pw-table pw-loc-table">
+            <thead><tr><th>{tr("Location")}</th><th>{tr("Type")}</th><th className="is-end">{tr("On hand")}</th></tr></thead>
+            <tbody>
+              {rows.map((r) => <tr key={r.id}><td>{r.name}</td><td>{typeName(r.type)}</td><td className="is-end">{label(r.qty)}</td></tr>)}
+            </tbody>
+            {rows.length > 1 && <tfoot><tr><th colSpan={2}>{tr("Total")}</th><th className="is-end">{label(total)}</th></tr></tfoot>}
+          </table>
+        ) : (
+          <p className="pw-note" role="status">{tr("Stock by location isn't available on this device. The total on hand is shown in the product list.")}</p>
+        )}
+        {note && <p className="pw-note">{note}</p>}
+        <p className="pw-note">{tr("Read only. Stock changes through Stock In, Stock Out, transfers, sales and purchases.")}</p>
+      </div>
+    </GlassPage>
+  );
+}
+
 // ---------- The workspace ----------
 export function ProductWorkspace({ s, tr, money, currency, priceDigits, shop, initialStatus = "all", onAdd, onUnknown }: Base & {
   currency: string; priceDigits: (value: number) => string; shop: string; initialStatus?: string; onAdd: () => void; onUnknown: (code: string) => void;
 }) {
   const [q, setQ] = useState("");
-  const [status] = useState(STATUS_FILTERS.includes(initialStatus) ? initialStatus : "all");
+  const [status, setStatus] = useState(STATUS_FILTERS.includes(initialStatus) ? initialStatus : "all");
+  const [stockOf, setStockOf] = useState<string | null>(null);
   const [sort, setSort] = useState<{ key: SortKey; up: boolean } | null>(null);
   const [picked, setPicked] = useState<Set<string>>(new Set());
-  const [view, setView] = useState<{ k: "details" | "edit"; id: string } | { k: "import" } | null>(null);
+  const [view, setView] = useState<{ k: "details" | "edit" | "delete"; id: string } | { k: "import" } | null>(null);
   const [exporting, setExporting] = useState(false);
   const [scanningBarcode, setScanningBarcode] = useState(false);
 
@@ -408,7 +461,10 @@ export function ProductWorkspace({ s, tr, money, currency, priceDigits, shop, in
 
   const target = view && "id" in view ? s.products.find((p) => p.id === view.id) : undefined;
   const close = () => setView(null);
-  const popup = view?.k === "import" ? (
+  const admin = erp.isAdmin();
+  const popup = view?.k === "delete" && target ? (
+    <DeleteProductDialog p={target} s={s} tr={tr} money={money} onClose={close} onRemoved={close} />
+  ) : view?.k === "import" ? (
     <GlassPage label={tr("Import Products")} onClose={close}>
       <div className="inventory-box dash-panel pw-page">
         <PageHead title={tr("Import Products")} onBack={close} tr={tr} />
@@ -426,11 +482,11 @@ export function ProductWorkspace({ s, tr, money, currency, priceDigits, shop, in
     const Icon = !on ? ArrowUpDown : sort?.up ? ArrowUp : ArrowDown;
     return <button type="button" className={cn("pw-sort-control", className)} aria-pressed={on} onClick={() => setSort(on && !sort?.up ? null : { key: k, up: !on })}>{children}<Icon /></button>;
   };
-  const Head = ({ k, children, end, hidden }: { k?: SortKey; children: ReactNode; end?: boolean; hidden?: boolean }) => {
-    if (!k) return <th hidden={hidden} className={cn(end && "is-end")}>{children}</th>;
+  const Head = ({ k, children, end, hidden, className }: { k?: SortKey; children: ReactNode; end?: boolean; hidden?: boolean; className?: string }) => {
+    if (!k) return <th hidden={hidden} className={cn(end && "is-end", className)}>{children}</th>;
     const on = sort?.key === k;
     return (
-      <th hidden={hidden} className={cn(end && "is-end")} aria-sort={!on ? "none" : sort?.up ? "ascending" : "descending"}>
+      <th hidden={hidden} className={cn(end && "is-end", className)} aria-sort={!on ? "none" : sort?.up ? "ascending" : "descending"}>
         <SortControl k={k}>{children}</SortControl>
       </th>
     );
@@ -459,6 +515,13 @@ export function ProductWorkspace({ s, tr, money, currency, priceDigits, shop, in
       <div className="inventory-box dash-panel pw-table-card">
         <div className="pw-list-controls">
           <span className="pw-count" aria-live="polite">{filtered.length ? `${tr("Showing")} 1–${filtered.length} ${tr("of")} ${filtered.length} ${tr("products")}` : `0 ${tr("products")}`}</span>
+          {/* Stock Status (owner, 2026-12-01): the same LOW/OUT rules and reorder levels as the rest of Inventory; works with search. */}
+          <select className="pw-stock-filter" value={status} onChange={(e) => { setStatus(e.target.value); setPicked(new Set()); }} aria-label={tr("Stock Status")} title={tr("Stock Status")}>
+            <option value="all">{tr("All Stock")}</option>
+            <option value="LOW">{tr("Low Stock")}</option>
+            <option value="OUT">{tr("Out of Stock")}</option>
+            {!["all", "LOW", "OUT"].includes(status) && <option value={status}>{tr(status === "ARCHIVED" ? "Archived" : status === "ATTENTION" ? "Needs attention" : "In Stock")}</option>}
+          </select>
         </div>
         {rows.length ? (
           <div className="pw-table-scroll">
@@ -473,7 +536,7 @@ export function ProductWorkspace({ s, tr, money, currency, priceDigits, shop, in
                 <Head k="brand" hidden={!hasBrand}>{tr("Brand")}</Head>
                 <Head k="sku" hidden={!hasSku}>{tr("SKU")}</Head>
                 <Head hidden={!hasBarcode}>{tr("Barcode")}</Head>
-                <Head k="qty">{tr("Stock")}</Head>
+                <Head k="qty" className="pw-c-stock">{tr("Stock")}</Head>
                 <Head k="buy" end>{tr("Buying Price")}</Head>
                 <Head k="sell" end>{tr("Selling Price")}</Head>
                 <Head>{tr("Action")}</Head>
@@ -484,8 +547,8 @@ export function ProductWorkspace({ s, tr, money, currency, priceDigits, shop, in
                 const category = named(s.categories, p.categoryId), brand = named(s.brands, p.brandId);
                 const stock = countLabel(s, p.qty, findUnit(s, p.unit)?.abbr || p.unit);
                 return (
-                  <tr key={p.id} onClick={(e) => { if (!(e.target as HTMLElement).closest(".pw-c-check, .pw-c-action")) open(p.id); }}>
-                    <td className="pw-c-check"><span className="pw-row-select"><span>{index + 1}</span><input type="checkbox" aria-label={`${tr("Select")} ${p.name}`} checked={picked.has(p.id)} onChange={(e) => setPicked((prev) => { const next = new Set(prev); if (e.target.checked) next.add(p.id); else next.delete(p.id); return next; })} /></span></td>
+                  <tr key={p.id} onClick={(e) => { if (!(e.target as HTMLElement).closest(".pw-c-check, .pw-c-action, .pw-stock-open")) open(p.id); }}>
+                    <td className="pw-c-check"><span className="pw-row-select"><span>{String(index + 1).padStart(2, "0")}</span><input type="checkbox" aria-label={`${tr("Select")} ${p.name}`} checked={picked.has(p.id)} onChange={(e) => setPicked((prev) => { const next = new Set(prev); if (e.target.checked) next.add(p.id); else next.delete(p.id); return next; })} /></span></td>
                     <td className="pw-c-name">
                       <button type="button" className="pw-name" aria-label={p.name} title={p.name}>
                         {p.image && <img src={p.image} alt="" />}
@@ -499,12 +562,15 @@ export function ProductWorkspace({ s, tr, money, currency, priceDigits, shop, in
                     <td hidden={!hasBrand} className="pw-c-wide" title={brand}>{brand}</td>
                     <td hidden={!hasSku} className="pw-c-wide"><span className="pw-code" title={p.sku}>{p.sku}</span></td>
                     <td hidden={!hasBarcode} className="pw-c-wide pw-c-barcode" title={p.barcode}>{p.barcode}</td>
-                    <td className="pw-c-stock"><span className={cn("pw-stock", `is-${tone(p)}`)}>
-                      <span className="pw-stock-quantity" title={stock}>{stock}</span>
-                    </span></td>
+                    <td className="pw-c-stock"><button type="button" className={cn("pw-stock pw-stock-open", `is-${tone(p)}`)} onClick={() => setStockOf(p.id)} aria-label={`${tr("Stock by Location")}: ${p.name}, ${stock}`} title={tr("Stock by Location")}>
+                      <span className="pw-stock-quantity">{stock}</span>
+                    </button></td>
                     <td className="pw-c-money is-end" data-label={tr("Buy")}><MoneyAmount currency={currency} digits={priceDigits(p.buy)} /></td>
                     <td className="pw-c-money is-end" data-label={tr("Sell")}><MoneyAmount currency={currency} digits={priceDigits(p.sell)} /></td>
-                    <td className="pw-c-action"><button type="button" className="pw-pen" aria-label={`${tr("Edit")} ${p.name}`} title={tr("Edit")} onClick={() => setView({ k: "edit", id: p.id })}><Pencil /></button></td>
+                    <td className="pw-c-action"><span className="pw-row-actions">
+                      <button type="button" className="pw-pen" aria-label={`${tr("Edit")} ${p.name}`} title={tr("Edit")} onClick={() => setView({ k: "edit", id: p.id })}><Pencil /></button>
+                      {admin && !p.archived && <button type="button" className="pw-pen pw-row-delete" aria-label={`${tr("Delete")} ${p.name}`} title={tr("Delete")} onClick={() => setView({ k: "delete", id: p.id })}><Trash2 /></button>}
+                    </span></td>
                   </tr>
                 );
               })}
@@ -521,6 +587,7 @@ export function ProductWorkspace({ s, tr, money, currency, priceDigits, shop, in
       </div>
 
       {popup}
+      {stockOf && (() => { const p = s.products.find((x) => x.id === stockOf); return p ? <StockByLocation p={p} s={s} tr={tr} onClose={() => setStockOf(null)} /> : null; })()}
       {exporting && <ExportDialog s={s} tr={tr} shop={shop} all={active} filtered={filtered} selected={s.products.filter((p) => picked.has(p.id))} onClose={() => setExporting(false)} />}
     </div>
   );

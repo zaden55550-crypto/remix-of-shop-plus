@@ -1,4 +1,5 @@
 import { methodName, moneyMethods, payAmount, saleStatus, type ErpState, type Method } from "@/lib/erp";
+import { formatMoney, moneyAmountText } from "@/lib/money-format";
 import { theftAlerts } from "@/lib/shop-tools";
 import { expirySummary } from "@/lib/batches";
 import { balanceOf, floatBalances, purchaseTotals, shownAccounts, totalMoney } from "@/lib/finance";
@@ -136,7 +137,7 @@ export function businessAlerts(s: ErpState, o: { cur: string; tr: (t: string) =>
   const ex = expirySummary(s);
   if (ex.expired > 0) items.push({ id: "expired", title: `${ex.expired} ${tr(ex.expired === 1 ? "batch has expired" : "batches have expired")}`, tone: "bad", action: tr("Expiry"), go: ALERT_GO.expiry });
   if (ex.soon > 0) items.push({ id: "expiring", title: `${ex.soon} ${tr(ex.soon === 1 ? "batch expires within 30 days" : "batches expire within 30 days")}`, tone: "warn", action: tr("Expiry"), go: ALERT_GO.expiry });
-  if (p.receivables > 0) items.push({ id: "receivables", title: `${cur} ${cardFigure(p.receivables)} ${tr("uncollected customer debt")}`, tone: "warn", action: tr("Receivables"), go: ALERT_GO.receivables });
+  if (p.receivables > 0) items.push({ id: "receivables", title: `${moneyAmountText(cur, cardFigure(p.receivables))} ${tr("uncollected customer debt")}`, tone: "warn", action: tr("Receivables"), go: ALERT_GO.receivables });
   const oldestUnpaid = new Map<string, number>();
   for (const sale of s.sales) {
     const days = Math.floor((now - sale.at) / DAY);
@@ -153,11 +154,11 @@ export function businessAlerts(s: ErpState, o: { cur: string; tr: (t: string) =>
       .replace("{customer}", () => customer.name);
     items.push({ id: `unpaid-customer:${customer.id}`, title, tone: "warn", action: tr("Receivables"), go: ALERT_GO.receivables });
   }
-  if (p.payables > 0) items.push({ id: "payables", title: `${cur} ${cardFigure(p.payables)} ${tr("unpaid supplier purchases")}`, tone: "bad", action: tr("Payables"), go: ALERT_GO.payables });
+  if (p.payables > 0) items.push({ id: "payables", title: `${moneyAmountText(cur, cardFigure(p.payables))} ${tr("unpaid supplier purchases")}`, tone: "bad", action: tr("Payables"), go: ALERT_GO.payables });
   if (p.cashUpPending) items.push({ id: "cashup", title: tr("POS cash-up is pending"), tone: "warn", action: tr("Cash Up"), go: ALERT_GO.cashUp });
   if (syncIssue) items.push({ id: "sync", title: `${tr("Sync")}: ${syncIssue}`, tone: "bad", action: tr("Settings"), go: ALERT_GO.settings });
   // Theft alerts (shop-tools.ts): big discounts, below-cost sales, returns and short cash-ups from the last 7 days.
-  const theft = theftAlerts(s as ErpState, { money: (n) => `${cur} ${Math.round(n).toLocaleString("en-KE")}`, tr }).length;
+  const theft = theftAlerts(s as ErpState, { money: (n) => formatMoney(n, cur), tr }).length;
   if (theft > 0) items.push({ id: "theft", title: `${theft} ${tr(theft === 1 ? "thing to check in Alerts" : "things to check in Alerts")}`, tone: "warn", action: tr("Alerts"), go: ALERT_GO.theft });
   return items.sort((a, b) => Number(b.tone === "bad") - Number(a.tone === "bad"));
 }

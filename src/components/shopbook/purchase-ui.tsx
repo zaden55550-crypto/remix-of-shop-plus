@@ -91,7 +91,7 @@ export function ListScreen<T>({ title, shop, items, columns, idOf, text, when, f
     <div className="pm-toolbar">
       <label className="pm-search"><Search /><input className="inventory-input" aria-label={tr(ph)} placeholder={tr(ph)} value={q} onChange={(e) => setQ(e.target.value)} /></label>
       {scanAction && <button type="button" className="pw-btn" onClick={scanAction.onClick}><ScanLine /><span>{tr(scanAction.label)}</span></button>}
-      {filters.length > 0 && <Pop open={filtersOpen} setOpen={setFiltersOpen} button={<button type="button" className={cn("pw-btn", active > 0 && "is-on")} aria-expanded={filtersOpen} onClick={() => setFiltersOpen(!filtersOpen)}><SlidersHorizontal /><span>{tr("Filters")}{active > 0 && ` (${active})`}</span></button>}>
+      {filters.length > 0 && <Pop open={filtersOpen} setOpen={setFiltersOpen} button={<button type="button" data-list-filter="" className={cn("pw-btn", active > 0 && "is-on")} aria-expanded={filtersOpen} onClick={() => setFiltersOpen(!filtersOpen)}><SlidersHorizontal /><span>{tr("Filters")}{active > 0 && ` (${active})`}</span></button>}>
         {filters.map((f) => <label key={f.label} className="pm-pop-field"><span>{tr(f.label)}</span>
           <select className="inventory-input" aria-label={tr(f.label)} value={picked[f.label] ?? ""} onChange={(e) => setPicked({ ...picked, [f.label]: e.target.value })}>
             <option value="">{tr("All")}</option>

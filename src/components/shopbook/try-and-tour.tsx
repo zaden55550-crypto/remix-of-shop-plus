@@ -1,12 +1,14 @@
 // Ways to win a new owner over (owner, 2026-11-23): Try a sample shop (Log In), the sample-shop bar while inside it, English /
 // Kiswahili on the first screen, a 30-second sale tour (Plans) and real customer words (shown only once some exist).
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { PLAN_CHANGED_EVENT } from "@/lib/plan-change";
 
 import { CheckCircle2, Printer, ShoppingCart, Smartphone, Store, LogOut } from "lucide-react";
 import { toast } from "sonner";
 import { useLanguage } from "@/hooks/use-language";
 import { inSampleShop, leaveSampleShop, sampleBlocked, startSampleShop } from "@/lib/sample-shop";
-import { store } from "@/lib/shopbook";
+import { store, trialDaysLeft } from "@/lib/shopbook";
 import { TESTIMONIALS } from "@/lib/testimonials";
 import { cn } from "@/lib/utils";
 
@@ -23,6 +25,76 @@ export function SampleShopButton() {
   return <button type="button" className="sample-shop-btn" onClick={() => openSample(tr)} title={tr(sampleBlocked() ?? "A full sample shop with products and sales. Nothing you do there is real.")}>
     <Store aria-hidden /> <span><b>Baraka Group</b><small>{tr("No sign-up · tap around every app")}</small></span>
   </button>;
+}
+
+/** The Dashboard?s edge controls on the launcher and ERP modules. */
+export function AppAccountTabs({ erp = false }: { erp?: boolean } = {}) {
+  const id = useId();
+  const trialId = `${id}-trial`;
+  const sampleId = `${id}-sample`;
+  const { tr } = useLanguage();
+  const [account, setAccount] = useState<ReturnType<typeof store.get>>(null);
+  const [trialOpen, setTrialOpen] = useState(false);
+  const [sampleOpen, setSampleOpen] = useState(false);
+  useEffect(() => {
+    const read = () => setAccount(store.signedIn() ? store.get() : null);
+    read();
+    const events = ["shopbook-session", "storage", PLAN_CHANGED_EVENT];
+    events.forEach((event) => window.addEventListener(event, read));
+    return () => events.forEach((event) => window.removeEventListener(event, read));
+  }, []);
+  useEffect(() => {
+    if (!trialOpen && !sampleOpen) return;
+    const close = (event: KeyboardEvent) => { if (event.key === "Escape") { setTrialOpen(false); setSampleOpen(false); } };
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, [trialOpen, sampleOpen]);
+  if (!account) return null;
+  const days = trialDaysLeft(account);
+  const trial = account.plan === "trial" && !account.staff && days > 0;
+  if (!trial && !account.demo) return null;
+  const leave = (to: "/" | "/signup") => { leaveSampleShop(); window.location.replace(to); };
+  return <div className={cn("app-account-tabs", erp && "erp-account-tabs")} data-sample={account.demo ? "" : undefined}>
+    {trial && <button type="button" className="account-edge-handle app-account-tab is-trial" aria-expanded={trialOpen} aria-controls={trialId} onClick={() => setTrialOpen((open) => !open)}>
+      {tr("ERP trial")} <span className="app-account-arrow" aria-hidden>{trialOpen ? "‹" : "›"}</span>
+    </button>}
+    {account.demo && <button type="button" className="account-edge-handle app-account-tab is-sample" aria-expanded={sampleOpen} aria-controls={sampleId} onClick={() => setSampleOpen((open) => !open)}>
+      <span className="app-account-arrow" aria-hidden>{sampleOpen ? "›" : "‹"}</span> {tr("Sample")}
+    </button>}
+    {trial && trialOpen && <div className="account-edge-reveal app-account-details is-trial" id={trialId} role="region" aria-label={tr("ERP Trial")}>
+      <span>{tr(days === 1 ? "{x} day left" : "{x} days left", days)}</span><Link to="/plans">{tr("Explore Plans")} →</Link>
+    </div>}
+    {account.demo && sampleOpen && <div className="account-edge-reveal app-account-details is-sample" id={sampleId} role="region" aria-label={tr("Sample shop")}>
+      <span>{tr("This is a sample business")}</span><Link to="/" onClick={(event) => { event.preventDefault(); leave("/"); }}>{tr("Exit")}</Link>
+      <Link to="/signup" onClick={(event) => { event.preventDefault(); leave("/signup"); }}>{tr("Create my business")}</Link>
+    </div>}
+  </div>;
+}
+
+/** The laptop header reserves a line for the sample label and its actions. */
+export function SampleHeaderBadge() {
+  const { tr } = useLanguage();
+  const [sample, setSample] = useState(false);
+  useEffect(() => {
+    const read = () => setSample(store.signedIn() && inSampleShop());
+    read();
+    window.addEventListener("shopbook-session", read);
+    window.addEventListener("storage", read);
+    return () => {
+      window.removeEventListener("shopbook-session", read);
+      window.removeEventListener("storage", read);
+    };
+  }, []);
+  if (!sample) return null;
+  const leave = (path: "/" | "/signup") => { leaveSampleShop(); window.location.replace(path); };
+  return <details className="sample-header-badge">
+    <summary>{tr("Sample")}</summary>
+    <div className="sample-header-details">
+      <span>{tr("This is a sample business")} · {tr("Nothing here is real")}</span>
+      <button type="button" onClick={() => leave("/signup")}>{tr("Create my business")}</button>
+      <button type="button" onClick={() => leave("/")}>{tr("Exit")}</button>
+    </div>
+  </details>;
 }
 
 /** Shown on every page while inside the sample shop. */
@@ -56,7 +128,7 @@ export function SampleShopBar() {
       const anchor = document.querySelector(".dash-header-left > :last-child, .apps-header-side");
       setOnStrip(false);
       unpush();
-      if (!bar || !anchor) { setHome(null); return; }
+      if (!bar || !anchor || !bar.getClientRects().length) { setHome(null); return; }
       const b = bar.getBoundingClientRect();
       // On the glass laptop dashboard the bar unfolds from the right, below the header controls.
       // Dragging still supplies an explicit position; other pages and touch layouts retain their existing home.

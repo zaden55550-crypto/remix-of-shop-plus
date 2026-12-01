@@ -150,7 +150,7 @@ it("reminds once per customer at 30 days, oldest first, until the sale is settle
     snapshot.sales.find((row) => row.id === sale.id)!.at = now - fixtures[index]![1] * 864e5;
   }
   const items = businessAlerts(snapshot, { cur: "KSh", tr: (value) => value, sync: { phase: "idle" }, now });
-  expect(items.find((item) => item.id === "receivables")?.title).toBe("KSh 500 uncollected customer debt");
+  expect(items.find((item) => item.id === "receivables")?.title).toBe("500 KSh uncollected customer debt");
   expect(items.filter((item) => item.id.startsWith("unpaid-customer:")).map((item) => item.title)).toEqual([
     "Brian has an unpaid sale for 40 days",
     "Amina has an unpaid sale for 35 days",

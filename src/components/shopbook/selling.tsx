@@ -1,4 +1,5 @@
 import { clean } from "@/lib/format";
+import { moneyFormatter, type MoneyFormatter } from "@/lib/money-format";
 import { smsLink, waLink } from "@/lib/whatsapp";
 import { openAsPdf } from "@/lib/share-pdf";
 import { paymentLines, printedRef } from "@/lib/ready-setup";
@@ -68,9 +69,12 @@ export function useAccount(tier: Tier) {
   }, [nav, tier]);
   return acct;
 }
-export const moneyFor = (cur: string) => (n: number) => `${cur} ${clean(Math.round(clean(n) * 100) / 100).toLocaleString("en-KE")}`;
+/** Money on screen: whole units with the currency marker in its place (900 KSh, $900); `.exact` keeps decimals for receipts. */
+export const moneyFor = (cur: string) => moneyFormatter(cur);
+/** A receipt shows the exact amount (decimals kept) with the same marker. */
+const exactOf = (money: (n: number) => string) => (money as Partial<MoneyFormatter>).exact ?? money;
 
-export function AppShell({ title, tabs, tab, setTab, children }: { title: string; tabs: string[]; tab: string; setTab: (t: string) => void; children: ReactNode }) {
+export function AppShell({ title, tabs, tab, setTab, submenu, children }: { title: string; tabs: string[]; tab: string; setTab: (t: string) => void; submenu?: { items: string[]; value: string; onChange: (value: string) => void } | undefined; children: ReactNode }) {
   const { tr, dir } = useLanguage();
   const account = store.get();
   const shop = account ? forOpenBusiness(account).shopName : "";
@@ -82,6 +86,7 @@ export function AppShell({ title, tabs, tab, setTab, children }: { title: string
         <GlobalApplicationHeader title={title} shop={shop} pills menus={tabs} menu={tab} onMenu={setTab} />
         <BackupStatus />
         {tabs.length > 0 && <Tabs items={tabs} value={tab} onChange={setTab} tr={tr} />}
+        {submenu && submenu.items.length > 0 && <Tabs small items={submenu.items} value={submenu.value} onChange={submenu.onChange} tr={tr} />}
       </header>
       <section className="inventory-content flex-1 px-4 pt-4">{children}</section>
     </main>
@@ -158,7 +163,8 @@ export function Sell({ s, money, tr, shop, channel }: SCtx) {
 }
 
 // ---------------- RECEIPT (always white) ----------------
-export function Receipt({ sale, s, money, tr, shop }: { sale: erp.Sale; s: erp.ErpState; money: SCtx["money"]; tr: Tr; shop: string }) {
+export function Receipt({ sale, s, money: shown, tr, shop }: { sale: erp.Sale; s: erp.ErpState; money: SCtx["money"]; tr: Tr; shop: string }) {
+  const money = exactOf(shown);
   const byWeight = useFeature("weight");
   const cust = sale.customerId ? s.customers.find((c) => c.id === sale.customerId) : undefined;
   const rets = s.returns.filter((r) => r.saleId === sale.id);
@@ -206,7 +212,8 @@ export function Receipt({ sale, s, money, tr, shop }: { sale: erp.Sale; s: erp.E
   );
 }
 
-export function ReceiptSheet({ sale, s, money, tr, shop, onClose, children, live }: { sale: erp.Sale; s: erp.ErpState; money: SCtx["money"]; tr: Tr; shop: string; onClose: () => void; children?: ReactNode; live?: boolean }) {
+export function ReceiptSheet({ sale, s, money: shown, tr, shop, onClose, children, live }: { sale: erp.Sale; s: erp.ErpState; money: SCtx["money"]; tr: Tr; shop: string; onClose: () => void; children?: ReactNode; live?: boolean }) {
+  const money = exactOf(shown);
   const byWeight = useFeature("weight");
   const text = () => [`DataQuill Solutions — ${shop}`, `${sale.ref} • ${dt(sale.at)}`, ...sale.items.map((i) => `${i.name} ${qtyTimesPrice(i.qty, String(i.price), weighedUnit(s, i.productId, i.unit, byWeight))}${i.wholesale ? ` (${tr("Wholesale")})` : ""}${i.gas ? ` (${i.gas.mode === "refill" ? tr("Refill") : `${tr("New cylinder")}, ${tr("deposit")} ${i.gas.deposit}`})` : ""} = ${Math.round(i.qty * i.price * 100) / 100}${i.serials?.length ? ` [${i.serials.join(", ")}${i.warrantyUntil ? ` · ${tr("Warranty until")} ${new Date(i.warrantyUntil).toLocaleDateString("en-GB")}` : ""}]` : ""}`), `${tr("TOTAL")} ${money(sale.total)}`, ...erp.payLines(s, sale.pay).map(([m, v]) => `${m === "credit" ? tr("On credit") : erp.methodLabel(m, s, tr)} ${money(v)}`)].join("\n");
   const share = () => { void sharePdfText(`${tr("Receipt")} ${sale.ref}`, text()); };

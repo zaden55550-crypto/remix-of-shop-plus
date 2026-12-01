@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { formatMoneyExact } from "@/lib/money-format";
 import { Link } from "@tanstack/react-router";
 import { Bell, CheckSquare, ChevronDown, Megaphone } from "lucide-react";
 import { cachedAnnouncements, dismissedIds, refreshAnnouncements, visibleAnnouncements, type Announcement } from "@/lib/announcements";
@@ -24,7 +25,7 @@ export function Reconciliation({ accounts, currency, tr, onClose, compact = fals
   const account = accounts.find((a) => a.method === selected);
   const numeric = actual.trim() !== "" && Number.isFinite(Number(actual)) ? Number(actual) : null;
   const difference = numeric !== null && account ? reconciliationDifference(account.amount, numeric) : null;
-  const format = (n: number) => `${currency} ${n.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
+  const format = (n: number) => formatMoneyExact(n, currency);
   return <GlassPage label={tr("Reconciliations")} onClose={onClose} narrow><div className={compact ? "dash-reconcile dash-compact-closing" : "dash-reconcile"}>
     <h2>{tr("Reconciliations")}</h2>
     {!compact && <p>{tr("Compare the recorded balance with a verified statement or counted balance.")}</p>}
@@ -64,7 +65,7 @@ export function CashClosing({ expected, opening = 0, shop = "", shops = [], init
   const [error, setError] = useState("");
   const numeric = counted.trim() !== "" && Number.isFinite(Number(counted)) ? Number(counted) : null;
   const difference = numeric === null ? null : Math.round((numeric - expectedNow) * 100) / 100;
-  const format = (n: number) => `${currency} ${n.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
+  const format = (n: number) => formatMoneyExact(n, currency);
   const stamp = new Date().toLocaleString("en-GB", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
   const save = () => {
     if (numeric === null || numeric < 0) { setError(tr("Enter the counted cash")); return; }
@@ -106,7 +107,7 @@ export function AccountTransfer({ accounts, currency, tr, onClose, onSave, onWit
   const [error, setError] = useState("");
   const source = accounts.find((a) => a.method === from);
   const numeric = amount.trim() !== "" && Number.isFinite(Number(amount)) ? Number(amount) : null;
-  const format = (n: number) => `${currency} ${n.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
+  const format = (n: number) => formatMoneyExact(n, currency);
   const save = () => {
     if (from === to) { setError(tr("Choose two different accounts")); return; }
     if (numeric === null || !(numeric > 0)) { setError(tr("Enter an amount")); return; }

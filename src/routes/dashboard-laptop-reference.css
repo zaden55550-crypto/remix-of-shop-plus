@@ -134,7 +134,7 @@
   :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-tx-row.is-head > .dash-tx-when { letter-spacing:-.25px; }
 
   /* Keep the two list headers in place while real entries scroll inside. */
-  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-pay-list { display:block; flex:1 1 auto; min-height:0; --dash-pay-row-height:calc(1.4 * var(--dash-reference-text)); max-height:calc(11 * var(--dash-pay-row-height)); overflow-y:scroll !important; overflow-x:hidden; scrollbar-width:auto; scrollbar-color:#879db8 transparent; scrollbar-gutter:stable; overscroll-behavior-y:contain; }
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-pay-list { display:block; flex:1 1 auto; min-height:0; --dash-pay-row-height:calc(1.4 * var(--dash-reference-text)); overflow-y:auto !important; overflow-x:hidden; scrollbar-width:auto; scrollbar-color:#879db8 transparent; scrollbar-gutter:stable; overscroll-behavior-y:contain; }
   :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-pay-table { height:auto !important; }
   :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-pay-table :is(th,td) { height:var(--dash-pay-row-height); line-height:1.15 !important; padding-block:0 !important; }
   :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-pay-table th { position:sticky; top:0; z-index:2; background:#0a203b !important; }
@@ -178,14 +178,13 @@
     grid-template-areas:'kpis kpis kpis' 'edge edge edge' 'middle middle alerts' 'locations transactions transactions' !important;
     grid-template-rows:auto .4em minmax(0,1.18fr) minmax(0,.92fr) !important; row-gap:0 !important;
   }
-  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-main:has(> .dash-edge-row):has(> .dash-reveals > .dash-sample-row) {
+  :root:not(#dq-dash) .dashboard-screen.is-laptop-reference .dash-main:has(> .dash-edge-row):has(> .dash-reveals) {
     grid-template-areas:'kpis kpis kpis' 'edge edge edge' 'reveals reveals reveals' 'middle middle alerts' 'locations transactions transactions' !important;
     grid-template-rows:auto .4em auto minmax(0,1.18fr) minmax(0,.92fr) !important; row-gap:0 !important;
   }
   :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-edge-row { grid-area:edge !important; align-self:center !important; height:0 !important; margin-top:0 !important; transform:translateY(.25em) !important; }
-  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-reveals { grid-area:auto !important; grid-column:1 / -1 !important; grid-row:3 !important; align-self:start !important; margin-top:2em !important; z-index:35 !important; pointer-events:none; }
-  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-reveals:has(> .dash-sample-row) { grid-area:reveals !important; margin-block:.55em .2em !important; }
-  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-sample-row:only-child { grid-column:1 / -1; justify-self:end; }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-reveals { grid-area:reveals !important; align-self:start; margin-block:.55em .2em !important; }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-sample-row { grid-column:2; }
   :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-reveals > * { pointer-events:auto; }
   :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-working > .dash-panel-head { margin-top:.75em !important; }
   :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-main > :is(.dash-locations,.dash-tx) { margin-top:.4em !important; height:calc(100% - .4em) !important; }
@@ -212,7 +211,7 @@
   :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-tx-table > .dash-tx-row.is-head { position:static !important; flex:none !important; width:auto !important; margin-left:1px !important; margin-right:16px !important; }
   :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-tx-table > .dash-tx-column { min-height:0 !important; flex:1 1 auto !important; overflow-y:scroll !important; overflow-x:hidden !important; scrollbar-width:thin; scroll-snap-type:y proximity; }
   :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-tx-row:not(.is-head) { scroll-snap-align:start; }
-  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-loc-table { overflow-y:scroll !important; scrollbar-gutter:stable; overflow-x:auto !important; scrollbar-width:auto; overscroll-behavior-y:contain; max-height:calc(7.8 * var(--dash-reference-text) + 6px) !important; }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-loc-table { overflow:auto !important; scrollbar-gutter:stable; scrollbar-width:auto; overscroll-behavior-y:contain; }
   :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-loc-table :is(th,td) { line-height:1.1 !important; padding-block:.1em !important; }
   :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-loc-table th { position:sticky; top:0; z-index:2; background:#102840; }
   :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-glass-alert-list { overflow-y:scroll !important; scrollbar-gutter:stable; overflow-x:hidden !important; justify-content:flex-start !important; gap:.25em !important; scrollbar-width:thin; overscroll-behavior-y:contain; }
@@ -294,7 +293,6 @@
   --d-green: #6ee7b7;
   --d-red: #ff9a9a;
   --d-amber: #fcd978;
-  --dash-dark-glass: linear-gradient(155deg, rgb(61 111 187 / .16), transparent 64%), rgb(27 47 78 / .72);
   --dash-dark-edge: #7084a8;
 }
 :root.dark:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) {
@@ -332,6 +330,27 @@
   background: var(--dash-dark-glass) !important;
 }
 
+@media print {
+  body:has(> [role="dialog"] .dash-payment-print) {
+    height: auto !important;
+    overflow: visible !important;
+  }
+  body:has(> [role="dialog"] .dash-payment-print) > :not([role="dialog"]:has(.dash-payment-print)) {
+    display: none !important;
+  }
+  body > [role="dialog"]:has(.dash-payment-print),
+  body > [role="dialog"] :is(div:has(> .print-area .dash-payment-print), .print-area:has(.dash-payment-print)) {
+    position: static !important;
+    display: block !important;
+    max-width: none !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+  body > [role="dialog"]:has(.dash-payment-print) { background: #fff !important; }
+  body > [role="dialog"]:has(.dash-payment-print) > :not(:has(.dash-payment-print)) { display: none !important; }
+  .dash-payment-print tr { break-inside: avoid; }
+}
+
 .dashboard-screen .dash-alert-action { color: inherit; font-size: .85em; font-weight: 800; }
 .dashboard-screen small.dash-alert-action { display: block; margin-block-start: .2em; }
 
@@ -354,13 +373,15 @@
       "locations locations transactions transactions" !important;
   }
   :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-main:has(> .dash-edge-row) {
+    grid-template-rows: auto .4em minmax(0, 1.18fr) minmax(0, .92fr) !important;
     grid-template-areas:
       "kpis kpis kpis kpis"
       "edge edge edge edge"
       "middle middle middle alerts"
       "locations locations transactions transactions" !important;
   }
-  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-main:has(> .dash-edge-row):has(> .dash-reveals > .dash-sample-row) {
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-main:has(> .dash-edge-row):has(> .dash-reveals) {
+    grid-template-rows: auto .4em auto minmax(0, 1.18fr) minmax(0, .92fr) !important;
     grid-template-areas:
       "kpis kpis kpis kpis"
       "edge edge edge edge"
@@ -380,8 +401,7 @@
     flex: 1 1 0;
     min-height: 0;
     --dash-pay-row-height: calc(1.35 * var(--dash-reference-text, 14px));
-    max-height: calc(11 * var(--dash-pay-row-height));
-    overflow-y: scroll !important;
+    overflow-y: auto !important;
     overflow-x: hidden;
     scrollbar-gutter: stable;
     overscroll-behavior: contain;
@@ -680,9 +700,6 @@
     --dash-pay-row-height: calc(1.35 * var(--dash-dense-text));
     font-size: clamp(10px, 7.9cqh, var(--dash-dense-text)) !important;
   }
-  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-pay-list {
-    max-height: calc(11 * 1.35 * var(--dash-dense-text));
-  }
   :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-main .dash-tx-row:not(.is-head) {
     min-height: 1.55em !important;
     padding-block: .1em !important;
@@ -728,7 +745,9 @@ body:has(.dashboard-screen) .shopbot-fab .shopbot-fab-orb {
     font-size: inherit !important;
   }
   :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-locations .dash-loc-table {
-    max-height: calc(6 * var(--dash-site-row)) !important;
+    flex: 1 1 0 !important;
+    min-height: 0;
+    max-height: none !important;
     overflow-y: auto !important;
     scrollbar-gutter: stable;
   }
@@ -750,8 +769,12 @@ body:has(.dashboard-screen) .shopbot-fab .shopbot-fab-orb {
     gap: .4em;
     font-size: .85em;
     border-color: var(--lg-rim) !important;
-    background: var(--lg-sheen), var(--lg-fill) !important;
+    background: var(--account-reveal-fill) !important;
+    color: var(--account-reveal-ink) !important;
     box-shadow: var(--lg-shadow) !important;
+  }
+  :root.dark:not(#dq-dash):not(#dq-weight) .dashboard-screen .dash-reveals .account-edge-reveal > strong {
+    color: var(--account-reveal-ink) !important;
   }
 }
 
@@ -782,6 +805,35 @@ body:has(.dashboard-screen) .shopbot-fab .shopbot-fab-orb {
   .dashboard-screen:not(.is-compact-dashboard) .dash-pay-list-total > .dash-money {
     margin-inline-start: auto;
   }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-pay-table {
+    table-layout: fixed !important;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-pay-table th:first-child { width: 46%; }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-pay-table th:nth-child(2) { width: 34%; }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-pay-fit > .dash-pay-footer {
+    display: grid;
+    grid-template-columns: 46% 34% 20%;
+    gap: 0;
+    padding-inline: 0;
+    overflow: hidden;
+    scrollbar-gutter: stable;
+  }
+  .dashboard-screen .dash-pay-footer > * { padding-inline: .3em; }
+  .dashboard-screen .dash-pay-footer > :not(:first-child) { justify-self: end; text-align: end; }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen .dash-pay-footer :is(strong, .dash-payment-total-amount, .dash-payment-total-amount small) {
+    font-weight: 900 !important;
+  }
+  :root.dark:not(#dq-dash):not(#dq-weight):not(#dq-neon):not(#dq-neon2):not(#dq-compact)
+    .dashboard-screen.is-laptop-reference :is(.dash-pay-table thead th, .dash-loc-table thead th, .dash-tx-row.is-head) {
+    background: var(--app-selected-glass) !important;
+    color: var(--app-selected-ink) !important;
+  }
+  :root.dark:not(#dq-dash):not(#dq-weight):not(#dq-neon):not(#dq-neon2):not(#dq-compact)
+    .dashboard-screen.is-laptop-reference .dash-tx-row.is-head > span {
+    color: var(--app-selected-ink) !important;
+  }
+  .dash-pay-print { display: inline-grid; place-items: center; margin-inline-start: .35em; color: inherit; }
+  .dash-pay-print svg { width: 1em; height: 1em; }
   :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-pay-body > .dash-pie:has(> .dash-pie-callouts:not(:empty)) {
     display: flex !important;
     flex-direction: column;
@@ -921,8 +973,32 @@ body:has(.dashboard-screen) .shopbot-fab .shopbot-fab-orb {
   }
 }
 
+/* Laptop Dashboard: the sample handle shares the trial edge and reveal row. */
+@media (min-width: 1100px) and (pointer: fine) and (hover: hover) {
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference > header .sample-header-badge {
+    display: none !important;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-edge-row .dash-sample-handle {
+    margin-inline-start: auto;
+    pointer-events: auto;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-sample-handle .dash-edge-label {
+    font: inherit !important;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-reveals .dash-sample-row {
+    grid-column: 2;
+    min-width: 0;
+  }
+  :root:not(#dq-dash):not(#dq-weight) body:has(.dashboard-screen.is-laptop-reference) > .shopbot-fab .shopbot-fab-orb {
+    width: 36px;
+    height: 36px;
+  }
+}
+
 /* Share the translucent transaction navy across the dark Dashboard. */
-:root.dark:not(#dq-dash):not(#dq-weight):not(#dq-compact) .dashboard-app-shell .is-pills .dash-header-row,
+:root:not(#dq-dash):not(#dq-weight):not(#dq-compact) .dashboard-app-shell .is-pills .dash-header-row {
+  background: var(--app-blue-glass) !important;
+}
 :root.dark:not(#dq-dash):not(#dq-weight):not(#dq-compact) .dashboard-screen :is(
   .dash-tx-column, .is-pills .dash-header-row, .dash-kpi,
   .dash-pay, .dash-phone-payment, .dash-pay-table thead th, .dash-phone-pay-list th,
@@ -932,7 +1008,7 @@ body:has(.dashboard-screen) .shopbot-fab .shopbot-fab-orb {
   .dash-wb-foot > *, .dash-locations, .dash-loc-table tbody, .dash-loc-counts > span,
   .dash-laptop-news, .dash-glass-alert, .dash-laptop-news-panel, .dash-tx,
   .dash-tx-row.is-head, .dash-loc-table thead th, .dash-period-pill, .dash-period-cal,
-  .dash-reveals > *, .dash-alerts, .dash-ticker, .dash-trial-edge-tab, .dash-sample-edge
+  .dash-alerts, .dash-ticker
 ) {
   background: var(--dash-dark-glass) !important;
 }

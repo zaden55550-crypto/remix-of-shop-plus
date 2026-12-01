@@ -42,9 +42,8 @@ export function TrialBanner({ days, className, variant }: { days: number; classN
   if (variant === "dashboard") return (
     <div className={cn("trial-banner is-dashboard", className)}>
       <div className="trial-banner-row">
-        <span className="trial-banner-text"><Crown aria-hidden="true" className="trial-banner-crown" />{tr("You are on a Full ERP Trial")}</span>
-        <span className="trial-banner-sep" aria-hidden="true" />
         <span className="trial-banner-days">{tr(days === 1 ? "{x} day left" : "{x} days left", days)}</span>
+        <span className="trial-banner-text"><Crown aria-hidden="true" className="trial-banner-crown" />{tr("You are on a Full ERP Trial")}</span>
         <Link to="/plans" className="trial-banner-upgrade">{tr("Explore Plans")} {dir === "rtl" ? "←" : "→"}</Link>
       </div>
       <TrialEndingNotice days={days} />

@@ -18,7 +18,7 @@ import { ShopButton } from "@/components/ui/shop-button";
 import { DownloadRecords, GlassNotice, PlanLoss } from "@/components/shopbook/plan-loss";
 import { Wordmark } from "@/components/shopbook/ui";
 import { GlassPage } from "@/components/shopbook/glass-page";
-import { SaleTour, Testimonials } from "@/components/shopbook/try-and-tour";
+import { SaleTour, SampleHeaderBadge, Testimonials } from "@/components/shopbook/try-and-tour";
 import { ReferralCard } from "@/components/shopbook/daily-tools";
 import { SUPPORT } from "@/lib/i18n";
 import { PAYMENT_TEST_MODE, realPayment } from "@/lib/payment";
@@ -359,6 +359,7 @@ function Plans() {
           </button>
         </div>
       </header>
+      <SampleHeaderBadge />
 
       {invite && <GlassPage label={tr("Invite a shop, get a free month")} onClose={() => setInvite(false)}><ReferralCard /></GlassPage>}
       {faq && <GlassPage label={tr("Questions and answers")} onClose={() => setFaq(false)}><PlansFaq onClose={() => setFaq(false)} /></GlassPage>}

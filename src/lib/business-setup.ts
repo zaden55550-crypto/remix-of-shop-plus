@@ -8,7 +8,7 @@ export { suggestCode };
 import { saveEmployeeProfile } from "@/lib/people";
 import { isManagerRole } from "@/lib/staff-access";
 import { BUSINESS_TYPES as CATALOGUE_BUSINESS_TYPES, GENERAL_TRADE, businessTypeByName, isIndustryFamilyId, type IndustryFamilyId } from "@/lib/industry-config";
-import { saveFeatures, type Features } from "@/lib/trade-features";
+import { defaultFeatures, PINNED, saveFeatures, type Features } from "@/lib/trade-features";
 import { saveSettings } from "@/lib/settings-config";
 import { PLANS, loginAllowance, store, type Account, type BusinessDocument, type LocationCounts, type PlanId } from "@/lib/shopbook";
 
@@ -18,6 +18,21 @@ export const NEW_LOCATION_TYPES = ["shop", "store"] as const;
 /** Backwards-compatible name list; the source of truth is the approved industry catalogue. */
 export const BUSINESS_TYPES = CATALOGUE_BUSINESS_TYPES.map((type) => type.name) as readonly string[];
 export const TYPE_LABEL: Record<LocationType, string> = { shop: "Shop", store: "Warehouse", warehouse: "Warehouse" };
+
+/** Suggestions are applied only on an explicit type change, with draft choices taking precedence. */
+export function setupTypeFeatures(before: readonly string[], next: readonly string[], draft: Partial<Features>): Partial<Features> {
+  const beforeIds = new Set(before.map((name) => businessTypeByName(name)?.id));
+  const added = next.flatMap((name) => {
+    const type = businessTypeByName(name);
+    return type?.familyId === "trade" && !beforeIds.has(type.id) ? [type.name] : [];
+  });
+  const defaults = defaultFeatures(added);
+  const presets = { ...draft };
+  for (const id of PINNED) {
+    if (defaults[id] && presets[id] === undefined) presets[id] = true;
+  }
+  return presets;
+}
 
 /** A row on the page. `savedId` marks a location that already exists; `archive` asks to archive it on activation.
  *  `connected` (shops only) lists the keys of the warehouse rows whose stock the shop may view: no extra location is used.
@@ -75,6 +90,23 @@ export function setupPlan(a: Pick<Account, "plan" | "trialChoice"> | null) {
 }
 
 export const liveRows = (rows: readonly SetupRow[]) => rows.filter((r) => !r.archive);
+
+export function setupCounterCount(row: SetupRow) {
+  return !row.archive && row.type === "shop" && (!row.untyped || row.savedId) ? Math.max(1, row.counters ?? 1) : 0;
+}
+
+export function businessCounterProblem(rows: readonly SetupRow[], saved: readonly SetupRow[], cap: number) {
+  if (rows.reduce((total, row) => total + setupCounterCount(row), 0) <= cap) return undefined;
+  const before = new Map(saved.map((row) => [row.savedId, setupCounterCount(row)]));
+  return rows.some((row) => setupCounterCount(row) > (before.get(row.savedId) ?? 0))
+    ? `Your plan allows up to ${cap} counters in total`
+    : undefined;
+}
+
+export function laptopLocationPanels<T>(slots: readonly T[]) {
+  const grid = Array.from({ length: 10 }, (_, index) => ({ n: index + 1, r: slots[index] }));
+  return [grid.slice(0, 5), grid.slice(5)];
+}
 export function countTypes(rows: readonly SetupRow[]): LocationCounts {
   const live = liveRows(rows);
   return { shops: live.filter((r) => r.type === "shop").length, stores: live.filter((r) => r.type === "store").length, warehouses: live.filter((r) => r.type === "warehouse").length };
@@ -207,13 +239,13 @@ export const readDraft = (owner?: string): SetupDraft | null => {
 /** A draft never holds more than the plan allows (owner, 2026-11-25: a Basic business showed Sites 5/1 and Counters 15/1 from an
  *  older draft). Saved locations always stay; unsaved rows past the plan's locations are dropped (and taken off people), and shop
  *  counters are cut so the total fits the plan's counters, each shop keeping at least one. */
-export function fitDraftToPlan(d: SetupDraft, plan: { locations: number; counters: number; countersPerShop: boolean }): SetupDraft {
+export function fitDraftToPlan(d: SetupDraft, plan: { id?: PlanId; locations: number; counters: number; countersPerShop: boolean }): SetupDraft {
   const live = liveRows(d.rows);
   let room = plan.locations - live.filter((r) => r.savedId).length;
   const drop = new Set<string>();
   for (const r of live) if (!r.savedId) { if (room > 0) room--; else drop.add(r.key); }
   let rows = d.rows.filter((r) => !drop.has(r.key));
-  const shops = liveRows(rows).filter((r) => r.type === "shop");
+  const shops = plan.id === "business" ? [] : liveRows(rows).filter((r) => r.type === "shop");
   let budget = plan.counters;
   const counters = new Map<string, number>();
   shops.forEach((r, i) => {
@@ -238,6 +270,11 @@ export function activateSetup(d: SetupDraft) {
   const currentBefore = erp.load();
   const linkedPeople = currentBefore.employees.filter((e) => e.memberId && e.active && e.status !== "terminated" && e.accessRole);
   const plan = setupPlan(store.get());
+  const savedCounters = plan.id === "business" ? rowsFromRecords(currentBefore) : [];
+  if (plan.id === "business") {
+    const problem = businessCounterProblem(d.rows, savedCounters, plan.counters);
+    if (problem) throw new ErpError(problem);
+  }
   const staffingProblems = validate(d, plan.locations, 0, 0, [], [], { planId: plan.id, existing: linkedPeople });
   if (staffingProblems.length) throw new ErpError(staffingProblems[0]!.message);
   const ids = runErpTransaction(() => {
@@ -247,7 +284,11 @@ export function activateSetup(d: SetupDraft) {
     // An empty number gets the next free one, in row order, skipping every number already saved or typed on any row.
     const taken = [...listLocations(erp.load()).map((l) => l.code), ...liveRows(d.rows).map((r) => r.code.trim()).filter(Boolean)];
     const live = liveRows(d.rows).sort((a, b) => (a.slotNumber ?? 0) - (b.slotNumber ?? 0)).map((r) => { if (r.code.trim()) return r; const code = suggestCode(r.type, taken); taken.push(code); return { ...r, code }; });
-    for (const r of live) {
+    const priorCounters = new Map(savedCounters.map((r) => [r.savedId, setupCounterCount(r)]));
+    // Release counter capacity before applying increases, regardless of the display order.
+    const increases = (r: SetupRow) => setupCounterCount(r) > (priorCounters.get(r.savedId) ?? 0) ? 1 : 0;
+    const saveOrder = plan.id === "business" ? [...live].sort((a, b) => increases(a) - increases(b)) : live;
+    for (const r of saveOrder) {
       const saved = saveLocation({ id: r.savedId, name: r.name, code: r.code, type: r.type, photos: r.photos, logo: r.logo, ...(r.type === "shop" && r.counters !== undefined ? { counters: r.counters } : {}), ...(r.type === "shop" && r.placeType ? { placeType: r.placeType } : {}), ...(r.address !== undefined ? { address: r.address } : {}), ...(r.phone !== undefined ? { phone: r.phone.trim() || undefined } : {}), ...(r.receiptHeader !== undefined ? { receiptHeader: r.receiptHeader } : {}), ...(r.hours !== undefined ? { hours: r.hours } : {}), ...(r.taxPin !== undefined ? { taxPin: r.taxPin } : {}) });
       map[r.key] = saved.id;
     }

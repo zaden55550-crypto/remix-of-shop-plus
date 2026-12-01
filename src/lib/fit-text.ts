@@ -49,7 +49,7 @@ function settling(el: HTMLElement) {
 }
 
 function eligible(el: HTMLElement) {
-  if (el.matches(".inventory-tab") && el.closest("[data-products-stock] > .inventory-nav-wrap")
+  if (el.matches(".app-menu-tabs .inventory-tab, .settings-nav-item, .settings-acc-head")
     && window.matchMedia("(min-width: 1100px) and (pointer: fine) and (hover: hover)").matches) return false;
   // Buttons that hold whole layouts (list rows, cards) arrange their own content.
   if (el.tagName === "BUTTON" && el.querySelector(":scope :is(div, p, ul, ol, table, h1, h2, h3, h4, .absolute, .fixed, .dash-kpi-body)")) return false;

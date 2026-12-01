@@ -44,7 +44,7 @@ describe("phone dashboard", () => {
     expect(within(phone).getByText("Receivables")).toBeTruthy();
     expect(within(phone).getByText("Payables")).toBeTruthy();
     expect(within(phone).getByText("Net Balance")).toBeTruthy();
-    expect([...phone.querySelectorAll(".dash-phone-totals .dash-money")].map((e) => e.getAttribute("aria-label"))).toEqual(["KSh 600", "KSh 0", "KSh 600"]);
+    expect([...phone.querySelectorAll(".dash-phone-totals .dash-money")].map((e) => e.getAttribute("aria-label"))).toEqual(["600 KSh", "0 KSh", "600 KSh"]);
     expect(phone.querySelector(".dash-phone-pay-list")?.textContent).toContain("66.7%");
     expect(phone.querySelector(".dash-phone-pay-list")?.textContent).toContain("33.3%");
     expect(within(phone).getByRole("button", { name: /Reconciliations/ })).toBeTruthy();
@@ -114,7 +114,7 @@ describe("phone dashboard", () => {
     Object.defineProperty(navigator, "maxTouchPoints", { configurable: true, value: 0 });
     const { container } = render(<Dashboard />);
     await waitFor(() => expect(container.querySelector(".is-laptop-reference")).toBeTruthy());
-    expect(container.querySelector('.dash-kpi .dash-money[data-currency="KSh"]')?.getAttribute("aria-label")).toMatch(/^KSh /);
+    expect(container.querySelector('.dash-kpi .dash-money[data-currency="KSh"]')?.getAttribute("aria-label")).toMatch(/^[\d,.]+ KSh$/);
     expect(container.querySelector('.dash-pay-table td .dash-money[data-currency="KSh"]')).toBeTruthy();
     expect(container.querySelector(".dash-locations")?.textContent).toContain("Shop Locations & Workings");
   });

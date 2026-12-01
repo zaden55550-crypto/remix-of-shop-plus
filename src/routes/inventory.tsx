@@ -1,4 +1,5 @@
 import { clean } from "@/lib/format";
+import { currencyMarker, wholeAmount } from "@/lib/money-format";
 import { useFeature } from "@/lib/use-features";
 import { WholesaleFields, readWholesale, wholesaleDraft } from "@/components/shopbook/wholesale-fields";
 import { GasCylinders } from "@/components/shopbook/gas-cylinders";
@@ -58,7 +59,8 @@ import { usePeriod } from "@/lib/period";
 import { Kpi, KpiRow } from "@/components/shopbook/kpi";
 import { translateCurrent } from "@/lib/interface-translations";
 import { cn } from "@/lib/utils";
-import { revealTab } from "@/lib/fit-text";
+import { Tabs } from "@/components/shopbook/erp-shell";
+import { AppAccountTabs } from "@/components/shopbook/try-and-tour";
 import * as erp from "@/lib/erp";
 import { lastBackup } from "@/lib/backup";
 import { startView, viewSearch } from "@/lib/deep-link";
@@ -104,14 +106,29 @@ export const Route = createFileRoute("/inventory")({
 });
 
 /** 4-Menu Architecture matching specification */
+const CONFIG_TOOLS = ["Expiry", "Gas Cylinders", "Breakdown", "Prescriptions", "Stock Count", "Reorder", "Shop Prices", "Quick Add", "Labels"] as const;
 const MENUS = {
   overview: [],
-  "products & stock": ["All Products", "Add Product", "Stock In", "Stock Out", "Stock History", "Adjustments", "Expiry", "Gas Cylinders", "Breakdown", "Prescriptions", "Stock Count", "Reorder", "Shop Prices", "Quick Add", "Labels"],
+  "products & stock": ["All Products", "Add Product", "Stock In", "Stock Out", "Stock History", "Adjustments"],
   "returns & transfers": ["Customer Returns", "Supplier Returns", "New Transfer", "Transfer History", "Warehouse Stock"],
-  configuration: ["Product Setup", "Stock Setup"],
+  configuration: ["Product Setup", "Stock Setup", ...CONFIG_TOOLS],
 } as const;
 
 type Menu = keyof typeof MENUS;
+const INVENTORY_VIEWS: Record<string, (ctx: Ctx) => React.ReactElement> = {
+  "Stock In": StockInScreen, "Stock Out": StockOutScreen, "Stock History": StockHistoryScreen, Adjustments: AdjustmentsScreen,
+  "Customer Returns": CustomerReturnsScreen, "Supplier Returns": SupplierReturnsScreen, "New Transfer": NewTransferScreen,
+  "Transfer History": TransferHistoryScreen, "Warehouse Stock": WarehouseStockScreen, "Stock Setup": StockSetupScreen,
+  "Stock Count": StockCount,
+  Reorder: ({ s }) => <ReorderPanel s={s} />,
+  "Shop Prices": ({ s, money }) => <ShopPrices s={s} money={money} />,
+  "Quick Add": () => <VoiceAdd />,
+  Labels: ({ s, money }) => <BarcodeLabels s={s} money={money} />,
+  Breakdown: ({ s, money }) => <BreakdownPage s={s} money={money} />,
+  Prescriptions: ({ s }) => <PrescriptionsPage s={s} />,
+  "Gas Cylinders": ({ s, money }) => <GasCylinders s={s} money={money} />,
+  Expiry: ({ tr, money }) => <ExpiryList tr={tr} money={money} />,
+};
 
 const run = (fn: () => unknown, ok: string) => {
   try {
@@ -264,7 +281,11 @@ function Inventory() {
   useScreenFit(screenRef, { min: 1, scroller: ".inventory-content" });
   // A Dashboard link may name the starting tab and a product filter (?menu=…&sub=…&filter=LOW).
   const search = Route.useSearch();
-  const [start] = useState(() => startView(MENUS, search, "overview"));
+  const [start] = useState(() => startView(MENUS,
+    search.menu === "products & stock" && CONFIG_TOOLS.some((tool) => tool === search.sub)
+      ? { ...search, menu: "configuration" }
+      : search,
+    "overview"));
   const [menu, setMenu] = useState<Menu>(start[0] as Menu);
   const [sub, setSub] = useState<string>(start[1]);
   const [linkFilter, setLinkFilter] = useState(search.filter ?? "all");
@@ -293,7 +314,8 @@ function Inventory() {
   const breakdownOn = useFeature("breakdown"), rxOn = useFeature("prescriptions");
   const cur = acct?.currency || "USD";
   const currencyLabel = /^[A-Za-z]{3,5}$/.test(cur) ? cur.toLocaleLowerCase() : cur;
-  const priceDigits = (n: number) => n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  // Read-only prices on screen are whole units (900.00 → 900); the stored price keeps its decimals.
+  const priceDigits = (n: number) => wholeAmount(n);
   const money = (n: number) => moneyAmountLabel(currencyLabel, priceDigits(n));
 
   const go = (m: Menu, sm?: string) => {
@@ -326,14 +348,16 @@ function Inventory() {
   // Like the other apps: wait for the device account, so the server render (no device data) matches.
   if (!acct) return <main className="shop-app inventory-app inventory-screen app-screen flex flex-col min-h-screen" />;
 
+  const InventoryView = Object.hasOwn(INVENTORY_VIEWS, sub) ? INVENTORY_VIEWS[sub] : undefined;
   return (
-    <main ref={screenRef} data-fitted="" data-products-stock={menu === "products & stock" ? "" : undefined} className="shop-app inventory-app inventory-screen app-screen fit-screen dashboard-app-shell flex flex-col min-h-screen">
+    <main ref={screenRef} data-fitted="" data-erp-account-layout="" data-products-stock={menu === "products & stock" ? "" : undefined} className="shop-app inventory-app inventory-screen app-screen fit-screen dashboard-app-shell flex flex-col min-h-screen">
       {/* 1. The shared app header (the Dashboard's), with Inventory's working date filter */}
       <header className="sticky top-0 z-30">
         <GlobalApplicationHeader
           title="Inventory"
           shop={acct?.shopName || ""}
           pills
+          hideSampleBadge
           period={menu === "overview" || sub === "Stock History" || sub === "Transfer History" ? per : undefined}
         />
       </header>
@@ -344,7 +368,8 @@ function Inventory() {
           items={Object.keys(MENUS)}
           value={menu}
           onChange={(k) => go(k as Menu)}
-          label={(k) =>
+          ariaLabel="Inventory navigation"
+          tr={(k) =>
             k === "overview"
               ? tr("Overview")
               : k === "products & stock"
@@ -354,16 +379,32 @@ function Inventory() {
                   : tr("Configuration")
           }
         />
+        <AppAccountTabs erp />
         {MENUS[menu].length > 0 && (
           // Add Product opens from the button on All Products, which stays the lit tab behind it.
-          <Tabs small items={[...MENUS[menu]].filter((k: string) => k !== "Add Product" && (k !== "Gas Cylinders" || gasOn) && (k !== "Breakdown" || breakdownOn) && (k !== "Prescriptions" || rxOn))} value={sub === "Add Product" ? "All Products" : sub} onChange={setSub} label={(k) => tr(k)} />
+          <Tabs small ariaLabel="Inventory submenu" items={[...MENUS[menu]].filter((k: string) => k !== "Add Product" && (k !== "Gas Cylinders" || gasOn) && (k !== "Breakdown" || breakdownOn) && (k !== "Prescriptions" || rxOn))} value={sub === "Add Product" ? "All Products" : sub} onChange={setSub} tr={tr} />
         )}
       </nav>
 
-      {/* 3. The working canvas stays behind each workflow, just as it does in Purchases. */}
+      {/* 3. Stock workflows take the same content area as the product list. */}
       <section className="inventory-content flex-1">
-        {menu === "overview" || menu === "returns & transfers" || menu === "configuration" ? (
+        {menu === "overview" ? (
           <Overview {...ctx} />
+        ) : InventoryView ? (
+          <div className="inventory-stock-view inventory-workflow"><InventoryView {...ctx} /></div>
+        ) : menu === "configuration" ? (
+          <div className="inventory-stock-view inventory-workflow">
+            <ProductSetup
+              {...ctx}
+              registering={registering}
+              onRegistered={(id) => {
+                const kind = registering?.kind;
+                if (id && kind && addDraft) setAddDraft({ ...addDraft, f: { ...addDraft.f, [kind === "categories" ? "categoryId" : "brandId"]: id } });
+                setRegistering(null);
+                go("products & stock", "Add Product");
+              }}
+            />
+          </div>
         ) : (
           <ProductWorkspace
             key={linkFilter}
@@ -402,103 +443,6 @@ function Inventory() {
               setSub("All Products");
             }}
           />
-        </GlassPage>
-      )}
-      {menu === "products & stock" && sub === "Stock In" && (
-        <GlassPage label={tr("Stock In — Record Received Goods")} onClose={() => go("products & stock", "All Products")}>
-          <StockInScreen {...ctx} />
-        </GlassPage>
-      )}
-      {menu === "products & stock" && sub === "Stock Out" && (
-        <GlassPage label={tr("Stock Out — Non-Sale Write-Off")} onClose={() => go("products & stock", "All Products")}>
-          <StockOutScreen {...ctx} />
-        </GlassPage>
-      )}
-      {menu === "products & stock" && sub === "Stock History" && (
-        <GlassPage label={tr("Stock Audit Trail")} onClose={() => go("products & stock", "All Products")}>
-          <StockHistoryScreen {...ctx} />
-        </GlassPage>
-      )}
-      {menu === "products & stock" && sub === "Adjustments" && (
-        <GlassPage label={tr("Stock Adjustment — Physical Count Correction")} onClose={() => go("products & stock", "All Products")}>
-          <AdjustmentsScreen {...ctx} />
-        </GlassPage>
-      )}
-
-      {menu === "products & stock" && (sub === "Stock Count" || sub === "Reorder" || sub === "Shop Prices" || sub === "Quick Add" || sub === "Labels") && (
-        <GlassPage label={tr(sub)} onClose={() => go("products & stock", "All Products")}>
-          {sub === "Stock Count" ? <StockCount s={s} /> : sub === "Reorder" ? <ReorderPanel s={s} /> : sub === "Shop Prices" ? <ShopPrices s={s} money={money} /> : sub === "Labels" ? <BarcodeLabels s={s} money={money} /> : <VoiceAdd />}
-        </GlassPage>
-      )}
-
-      {menu === "products & stock" && sub === "Breakdown" && (
-        <GlassPage label={tr("Breakdown")} onClose={() => go("products & stock", "All Products")}>
-          <BreakdownPage s={s} money={money} />
-        </GlassPage>
-      )}
-
-      {menu === "products & stock" && sub === "Prescriptions" && (
-        <GlassPage label={tr("Prescriptions")} onClose={() => go("products & stock", "All Products")}>
-          <PrescriptionsPage s={s} />
-        </GlassPage>
-      )}
-
-      {menu === "products & stock" && sub === "Gas Cylinders" && (
-        <GlassPage label={tr("Gas Cylinders")} onClose={() => go("products & stock", "All Products")}>
-          <GasCylinders s={s} money={money} />
-        </GlassPage>
-      )}
-
-      {menu === "products & stock" && sub === "Expiry" && (
-        <GlassPage label={tr("Expiry — Batches Expired or Expiring Soon")} onClose={() => go("products & stock", "All Products")}>
-          <ExpiryList tr={tr} money={ctx.money} />
-        </GlassPage>
-      )}
-
-      {menu === "returns & transfers" && sub === "Customer Returns" && (
-        <GlassPage label={tr("Customer Returns — Receive Returned Goods")} onClose={() => go("overview")}>
-          <CustomerReturnsScreen {...ctx} />
-        </GlassPage>
-      )}
-      {menu === "returns & transfers" && sub === "Supplier Returns" && (
-        <GlassPage label={tr("Supplier Returns — Return Goods to Supplier")} onClose={() => go("overview")}>
-          <SupplierReturnsScreen {...ctx} />
-        </GlassPage>
-      )}
-      {menu === "returns & transfers" && sub === "New Transfer" && (
-        <GlassPage label={tr("New Transfer — Move Stock Between Locations")} onClose={() => go("overview")}>
-          <NewTransferScreen {...ctx} />
-        </GlassPage>
-      )}
-      {menu === "returns & transfers" && sub === "Transfer History" && (
-        <GlassPage label={tr("Transfer Audit Trail")} onClose={() => go("overview")}>
-          <TransferHistoryScreen {...ctx} />
-        </GlassPage>
-      )}
-      {menu === "returns & transfers" && sub === "Warehouse Stock" && (
-        <GlassPage label={tr("Warehouse Stock")} onClose={() => go("overview")}>
-          <WarehouseStockScreen {...ctx} />
-        </GlassPage>
-      )}
-
-      {menu === "configuration" && sub === "Product Setup" && (
-        <GlassPage label={tr("Product Setup")} onClose={() => go("products & stock", "All Products")}>
-          <ProductSetup
-            {...ctx}
-            registering={registering}
-            onRegistered={(id) => {
-              const kind = registering?.kind;
-              if (id && kind && addDraft) setAddDraft({ ...addDraft, f: { ...addDraft.f, [kind === "categories" ? "categoryId" : "brandId"]: id } });
-              setRegistering(null);
-              setMenu("products & stock");
-              setSub("Add Product");
-            }}
-          />
-        </GlassPage>
-      )}
-      {menu === "configuration" && sub === "Stock Setup" && (
-        <GlassPage label={tr("Stock Setup & Warehouse Rules")} onClose={() => go("products & stock", "All Products")}>
-          <StockSetupScreen {...ctx} />
         </GlassPage>
       )}
     </main>
@@ -540,42 +484,6 @@ const MOVE_GROUPS: Record<string, erp.MoveType[]> = {
 const csv = (rows: unknown[][]) =>
   rows.map((r) => r.map((v) => `"${String(v ?? "").replace(/^([=+\-@])/, "'$1").replace(/"/g, '""')}"`).join(",")).join("\n");
 const groupOf = (t: erp.MoveType) => Object.keys(MOVE_GROUPS).find((g) => MOVE_GROUPS[g]!.includes(t)) ?? "";
-function Tabs({
-  items,
-  value,
-  onChange,
-  label,
-  small,
-}: {
-  items: string[];
-  value: string;
-  onChange: (v: string) => void;
-  label: (k: string) => string;
-  small?: boolean;
-}) {
-  return (
-    <div
-      role="tablist"
-      aria-label={small ? "Inventory submenu" : "Inventory navigation"}
-      className={cn("inventory-tabs", small && "inventory-tabs-sub")}
-    >
-      {items.map((k) => (
-        <ShopButton
-          variant="bare"
-          role="tab"
-          aria-selected={value === k}
-          ref={value === k ? revealTab : null}
-          key={k}
-          onClick={() => onChange(k)}
-          className="inventory-tab"
-        >
-          {label(k)}
-        </ShopButton>
-      ))}
-    </div>
-  );
-}
-
 function Status({ p, className }: { p: erp.Product; className?: string }) {
   const st = erp.stockStatus(p);
   return (
@@ -633,6 +541,9 @@ function Overview({ s, tr, go, cur, since, until, showProducts }: Ctx) {
   const totalStockVal = s.products.reduce((acc, p) => acc + (p.qty || 0) * (p.buy || 0), 0);
   const lowStock = s.products.filter((p) => erp.stockStatus(p) === "LOW");
   const outOfStock = s.products.filter((p) => erp.stockStatus(p) === "OUT");
+  const attention = [...outOfStock, ...lowStock];
+  const midpoint = Math.ceil(attention.length / 2);
+  const attentionColumns = attention.length > 1 ? [attention.slice(0, midpoint), attention.slice(midpoint)] : [attention];
 
   // Panels hold up to 12 rows and scroll inside themselves, so the page layout never changes.
   const recentIn = s.movements.filter((m) => m.at >= since && m.at <= until && m.qty > 0).slice(0, 12);
@@ -653,7 +564,6 @@ function Overview({ s, tr, go, cur, since, until, showProducts }: Ctx) {
     icon: typeof Package;
     tone: string;
     rows: erp.Movement[];
-    meta: (m: erp.Movement) => string;
     empty: string;
   }) => (
     <section className="inventory-box inv-panel" style={{ "--tone": p.tone } as CSSProperties}>
@@ -667,23 +577,25 @@ function Overview({ s, tr, go, cur, since, until, showProducts }: Ctx) {
         </div>
       </div>
       {p.rows.length ? (
-        <ul className="inv-rows">
-          {p.rows.map((m) => (
-            <li key={m.id} className="inv-row">
-              <span className="inv-dot" />
-              <span className="inv-name" title={name(m.productId)}>
-                {name(m.productId)}
-              </span>
-              <span className="inv-meta" title={p.meta(m)}>
-                {p.meta(m)}
-              </span>
-              <span className="inv-qty">
-                <i className={m.qty > 0 ? "inv-sign is-in" : "inv-sign is-out"}>{m.qty > 0 ? "+" : "-"}</i>
-                {Math.abs(m.qty)}
-              </span>
-            </li>
-          ))}
-        </ul>
+        <div className="inv-rows inv-overview-table-scroll" role="region" tabIndex={0} aria-label={tr(p.title)}>
+          <table className="inv-overview-table inv-movement-table" aria-label={tr(p.title)}>
+            <thead><tr>
+              <th scope="col">{tr("No.")}</th><th scope="col">{tr("Product")}</th><th scope="col">{tr("Date & Time")}</th>
+              <th scope="col">{tr("Reference")}</th><th scope="col">{tr("Quantity")}</th>
+            </tr></thead>
+            <tbody>{p.rows.map((m, index) => {
+              const product = name(m.productId);
+              const reference = m.source || m.reason || tr(m.type);
+              return <tr key={m.id}>
+                <td>{index + 1}</td>
+                <td title={product}>{product}</td>
+                <td>{dt(m.at)}</td>
+                <td title={m.reason && m.reason !== reference ? `${reference} · ${m.reason}` : reference}>{reference}</td>
+                <td><i className={m.qty > 0 ? "inv-sign is-in" : "inv-sign is-out"}>{m.qty > 0 ? "+" : "-"}</i>{Math.abs(m.qty)}</td>
+              </tr>;
+            })}</tbody>
+          </table>
+        </div>
       ) : (
         <Empty compact>{tr(p.empty)}</Empty>
       )}
@@ -702,8 +614,9 @@ function Overview({ s, tr, go, cur, since, until, showProducts }: Ctx) {
             <span className="dash-kpi-body">
               <span className="dash-kpi-label">{tr(k.label)}</span>
               <span className="dash-money dash-kpi-value" data-fit-text="money">
-                {k.curr && <small>{k.curr}</small>}
+                {k.curr && currencyMarker(k.curr).before && <small className="money-marker is-before">{currencyMarker(k.curr).text}</small>}
                 {k.value}
+                {k.curr && !currencyMarker(k.curr).before && <small className="money-marker is-after">{currencyMarker(k.curr).text}</small>}
               </span>
             </span>
           </button>
@@ -718,7 +631,6 @@ function Overview({ s, tr, go, cur, since, until, showProducts }: Ctx) {
           icon: Download,
           tone: "#22c55e",
           rows: recentIn,
-          meta: (m) => [dt(m.at), m.source].filter(Boolean).join(" · "),
           empty: "No recent receipts",
         })}
         {activity({
@@ -727,7 +639,6 @@ function Overview({ s, tr, go, cur, since, until, showProducts }: Ctx) {
           icon: Upload,
           tone: "#f43f5e",
           rows: recentOut,
-          meta: (m) => [dt(m.at), m.reason || m.type].filter(Boolean).join(" · "),
           empty: "No non-sale write-offs",
         })}
       </div>
@@ -743,20 +654,27 @@ function Overview({ s, tr, go, cur, since, until, showProducts }: Ctx) {
             <p>{tr("Low-stock and out-of-stock products requiring replenishment")}</p>
           </div>
         </div>
-        {lowStock.length || outOfStock.length ? (
-          <ul className="inv-rows inv-low">
-            {[...outOfStock, ...lowStock].map((p) => (
-              <li key={p.id} className="inv-row">
-                <div className="inv-low-text">
-                  <p className="inv-name">{p.name}</p>
-                  <p className="inv-meta">
-                    {tr("Available")}: {countLabel(s, p.qty, p.unit)} · {tr("Reorder level")}: {p.minStock ?? erp.DEFAULT_MIN_STOCK}
-                  </p>
-                </div>
-                <Status p={p} className="inv-status" />
-              </li>
-            ))}
-          </ul>
+        {attention.length ? (
+          <div className="inv-rows inv-low inv-overview-table-scroll" role="region" tabIndex={0} aria-label={tr("Stock needs attention")}>
+            <div className="inv-attention-columns">
+              {attentionColumns.map((rows, index) => (
+                <table key={index} className="inv-overview-table inv-attention-table" aria-label={tr("Stock needs attention")}>
+                  <thead><tr>
+                    <th scope="col">{tr("No.")}</th><th scope="col">{tr("Product")}</th><th scope="col">{tr("Availability")}</th>
+                    <th scope="col">{tr("Reorder level")}</th><th scope="col">{tr("Status")}</th>
+                  </tr></thead>
+                  <tbody>
+                    {/* Numbered straight through both columns: the right column carries on from the left. */}
+                    {rows.map((p, n) => <tr key={p.id}>
+                      <td>{attentionColumns.slice(0, index).reduce((sum, c) => sum + c.length, 0) + n + 1}</td>
+                      <td title={p.name}>{p.name}</td><td>{countLabel(s, p.qty, p.unit)}</td>
+                      <td>{p.minStock ?? erp.DEFAULT_MIN_STOCK}</td><td><Status p={p} className="inv-status" /></td>
+                    </tr>)}
+                  </tbody>
+                </table>
+              ))}
+            </div>
+          </div>
         ) : (
           <div className="inv-empty">
             <CheckCircle2 />
@@ -1439,7 +1357,7 @@ function InlineProductPicker({
 }
 
 /** 2.3 Stock In Screen */
-function StockInScreen({ s, tr, shop }: Ctx) {
+function StockInScreen({ s, tr, shop, go }: Ctx) {
   const [settings] = useSettings();
   const locations = inventoryLocations(s, shop, settings.branches);
   const [into, setInto] = useState("");
@@ -1489,15 +1407,7 @@ function StockInScreen({ s, tr, shop }: Ctx) {
     }
   };
 
-  const cancel = () => {
-    setPid("");
-    setQty("");
-    setCost("");
-    setOrigin("");
-    setOtherOrigin("");
-    setBatch("");
-    setLastRef("");
-  };
+  const cancel = () => go("products & stock", "All Products");
 
   return (
     <div className="w-full space-y-4">
@@ -1567,7 +1477,7 @@ function StockInScreen({ s, tr, shop }: Ctx) {
 }
 
 /** 2.4 Stock Out Screen */
-function StockOutScreen({ s, tr }: Ctx) {
+function StockOutScreen({ s, tr, go }: Ctx) {
   const [from, setFrom] = useState("");
   const storage = activeStorage(s);
   const [pid, setPid] = useState("");
@@ -1602,11 +1512,7 @@ function StockOutScreen({ s, tr }: Ctx) {
     }
   };
 
-  const cancel = () => {
-    setPid("");
-    setQty("");
-    setNotes("");
-  };
+  const cancel = () => go("products & stock", "All Products");
 
   return (
     // With:
@@ -1826,7 +1732,7 @@ function StockHistoryScreen({ s, tr, since, until }: Ctx) {
 }
 
 /** 2.6 Adjustments Screen */
-function AdjustmentsScreen({ s, tr }: Ctx) {
+function AdjustmentsScreen({ s, tr, go }: Ctx) {
   const [pid, setPid] = useState("");
   const [counted, setCounted] = useState("");
   const [reason, setReason] = useState("Physical stock count");
@@ -1853,11 +1759,7 @@ function AdjustmentsScreen({ s, tr }: Ctx) {
     }
   };
 
-  const cancel = () => {
-    setPid("");
-    setCounted("");
-    setNotes("");
-  };
+  const cancel = () => go("products & stock", "All Products");
 
   return (
     <div className="w-full space-y-4">

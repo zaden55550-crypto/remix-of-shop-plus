@@ -1,4 +1,5 @@
 import { clean } from "@/lib/format";
+import { formatMoney } from "@/lib/money-format";
 import { useFeature } from "@/lib/use-features";
 import { GlassPage } from "@/components/shopbook/glass-page";
 import { createFileRoute } from "@tanstack/react-router";
@@ -103,7 +104,7 @@ function Purchases() {
   const newPurchaseDirty = useRef(false);
   if (!acct) return <main className="app-screen" />;
   const cur = acct.currency || "KSh";
-  const money = (n: number) => `${cur} ${clean(Math.round(clean(n) * 100) / 100).toLocaleString("en-KE")}`;
+  const money = (n: number) => formatMoney(n, cur);
   const go = (m: Menu, sm?: string) => { setView(null); setMenu(m); setSub(sm ?? MENUS[m][0] ?? ""); };
   const ctx: Ctx = { s, money, tr, go, open: setView, shop: acct.shopName };
   const close = () => setView(null);

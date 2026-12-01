@@ -97,25 +97,42 @@ const GENERAL_DETAILS: Record<string, string> = {
 function Settings() {
   const acct = useAccount("basic"), s = useErp(), { tr } = useLanguage(), nav = useNavigate(), [query, setQuery] = useState(""), search = Route.useSearch(), [cat, setCat] = useState<Category>(() => (CATS as readonly string[]).includes(search.menu ?? "") ? search.menu as Category : "General");
   const [detail, setDetail] = useState(Boolean(search.menu));
+  const [sub, setSub] = useState(search.sub ?? "");
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    const media = window.matchMedia?.("(min-width: 1100px) and (pointer: fine) and (hover: hover)");
+    if (!media) return;
+    const update = () => setWide(media.matches);
+    update();
+    media.addEventListener?.("change", update);
+    return () => media.removeEventListener?.("change", update);
+  }, []);
   if (!acct) return <main className="app-screen" />;
   const q = query.trim().toLowerCase(), shown = CATS.filter((c) => (!acct.staff || (settingsForStaff as readonly string[]).includes(c)) && (!q || [c, ...SUB[c]].some((x) => tr(x).toLowerCase().includes(q))));
   const apply = () => { applyUiSize(); applySettings(); window.dispatchEvent(new Event("shopbook-settings")); window.dispatchEvent(new Event("shopbook-prefs")); toast.success(tr("Applied to all apps")); };
   // The shared header provides Apps navigation and the active shop.
-  return <AppShell title="Settings" tabs={[]} tab="" setTab={() => {}}>
+  const sections = cat === "Business" ? [] : SUB[cat].filter((name) => !q || tr(name).toLowerCase().includes(q) || tr(cat).toLowerCase().includes(q));
+  const activeSub = sections.includes(sub) ? sub : sections[0] ?? "";
+  const chooseCategory = (value: string) => {
+    setCat(value as Category);
+    setSub("");
+    setDetail(true);
+  };
+  return <AppShell title="Settings" tabs={wide ? [...shown] : []} tab={cat} setTab={chooseCategory} submenu={wide ? { items: sections, value: activeSub, onChange: setSub } : undefined}>
     {detail && <ShopButton variant="bare" className="settings-detail-back" onClick={() => setDetail(false)}><ArrowLeft className="h-3.5 w-3.5" />{tr(cat)}</ShopButton>}
     <div className="settings-search"><Search className="h-3.5 w-3.5" /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tr("Search settings...")} /></div>
-    <div className={`settings-split${detail ? " settings-detail" : ""}`}>
-      <nav className="settings-nav">{shown.map((c) => <ShopButton key={c} variant="bare" className={`settings-nav-item${c === cat ? " is-active" : ""}`} onClick={() => { setCat(c); setDetail(true); }}><span>{tr(c)}</span><ChevronDown aria-hidden className="h-3.5 w-3.5 -rotate-90" /></ShopButton>)}</nav>
+    <div className={`settings-split${wide ? " settings-horizontal" : ""}${detail ? " settings-detail" : ""}`}>
+      {!wide && <nav className="settings-nav">{shown.map((c) => <ShopButton key={c} variant="bare" className={`settings-nav-item${c === cat ? " is-active" : ""}`} onClick={() => chooseCategory(c)}><span>{tr(c)}</span><ChevronDown aria-hidden className="h-3.5 w-3.5 -rotate-90" /></ShopButton>)}</nav>}
       <div className="settings-panel">
         <div className="settings-panel-head"><div><h2>{tr(cat)} {tr("Settings")}</h2><p>{tr(BLURB[cat])}</p></div><ShopButton variant="bare" className="settings-apply" onClick={apply}>{tr("Apply to All Apps")}</ShopButton></div>
-        <SettingsCategory key={cat} category={cat} acct={acct} state={s} query={q} />
+        <SettingsCategory key={cat} category={cat} acct={acct} state={s} query={q} selected={wide ? activeSub : undefined} />
       </div>
     </div>
     <BackupStatus className="settings-status" />
   </AppShell>;
 }
 
-function SettingsCategory({ category, acct, state, query }: { category: Category; acct: NonNullable<ReturnType<typeof store.get>>; state: ReturnType<typeof useErp>; query: string }) {
+function SettingsCategory({ category, acct, state, query, selected }: { category: Category; acct: NonNullable<ReturnType<typeof store.get>>; state: ReturnType<typeof useErp>; query: string; selected?: string | undefined }) {
   const { tr, language, setLanguage } = useLanguage(), nav = useNavigate(), prefs = usePrefs(), [cfg, saveCfg] = useSettings(), [, refresh] = useState(0);
   // The account's name, currency, country, industry and logo are the first business's. While another business is open they are
   // changed on that business's own record (OpenBusinessProfile), never written into the account.
@@ -125,6 +142,10 @@ function SettingsCategory({ category, acct, state, query }: { category: Category
     store.update(patch); toast.success(tr("Saved")); refresh((n) => n + 1);
   };
   if (category === "Business") return another ? <OpenBusinessProfile /> : <BusinessProfile acct={store.get() ?? acct} tr={tr} onAccount={saveAccount} />;
+  if (selected !== undefined) {
+    if (!selected) return <p className="settings-note">{tr("No results")}</p>;
+    return <div className="settings-section-body"><Panel key={selected} name={selected} acct={acct} state={state} tr={tr} language={language} setLanguage={setLanguage} prefs={prefs} cfg={cfg} saveCfg={saveCfg} saveAccount={saveAccount} nav={nav} /></div>;
+  }
   const names = SUB[category].filter((n) => !query || tr(n).toLowerCase().includes(query) || tr(category).toLowerCase().includes(query));
   return <div className="settings-sections">{names.map((name) => <SettingsAccordion key={name} title={tr(name)} description={category === "General" ? GENERAL_DETAILS[name]?.split(" • ").map(tr).join(" • ") : undefined} forceOpen={!!query.trim()}><Panel name={name} acct={acct} state={state} tr={tr} language={language} setLanguage={setLanguage} prefs={prefs} cfg={cfg} saveCfg={saveCfg} saveAccount={saveAccount} nav={nav} /></SettingsAccordion>)}</div>;
 }

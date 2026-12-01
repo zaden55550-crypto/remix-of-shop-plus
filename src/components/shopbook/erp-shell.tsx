@@ -7,6 +7,7 @@ import { ShopButton } from "@/components/ui/shop-button";
 import { GlobalApplicationHeader } from "@/components/shopbook/global-application-header";
 import { useLanguage } from "@/hooks/use-language";
 import { BackupStatus } from "@/components/shopbook/backup-status";
+import { AppAccountTabs } from "@/components/shopbook/try-and-tour";
 import type { HeaderPeriod } from "@/lib/period";
 import { cn } from "@/lib/utils";
 
@@ -46,6 +47,10 @@ export function glassSections(children: ReactNode): ReactNode {
   return parts.map((p, i) => (Array.isArray(p) ? <section key={`glass-${i}`} className="glass-section">{p}</section> : p));
 }
 
+const ERP_ACCOUNT_MODULES = new Set([
+  "Purchases", "Sales", "POS", "Expenses", "Contacts", "Float", "Accounting", "Payroll", "Reports", "Summary",
+]);
+
 export function ErpShell({
   title,
   shop,
@@ -82,8 +87,10 @@ export function ErpShell({
   const screenRef = useRef<HTMLElement>(null);
   useScreenFit(screenRef, { min: 1, scroller: ".inventory-content" });
 
+  const accountLayout = ERP_ACCOUNT_MODULES.has(title);
+
   return (
-    <main ref={screenRef} dir={dir} data-fitted="" className={cn("shop-app inventory-screen fit-screen flex w-full flex-col", dashboardHeader && "dashboard-app-shell")}>
+    <main ref={screenRef} dir={dir} data-fitted="" data-erp-account-layout={accountLayout ? "" : undefined} className={cn("shop-app inventory-screen fit-screen flex w-full flex-col", dashboardHeader && "dashboard-app-shell")}>
       <header className="sticky top-0 z-20 border-b border-border bg-background/95 backdrop-blur">
         <GlobalApplicationHeader
           title={title}
@@ -94,9 +101,11 @@ export function ErpShell({
           menu={menu}
           onMenu={onMenu}
           period={period}
+          hideSampleBadge={accountLayout}
         />
         <BackupStatus />
         <Tabs items={Object.keys(menus)} value={menu} onChange={onMenu} tr={tr} />
+        <AppAccountTabs erp={accountLayout} />
         {!hideSub && subs.length > 0 && (
           <Tabs small items={[...subs]} value={sub} onChange={onSub} tr={tr} />
         )}
@@ -112,15 +121,17 @@ export function Tabs({
   onChange,
   tr,
   small,
+  ariaLabel,
 }: {
   items: string[];
   value: string;
   onChange: (v: string) => void;
   tr: Tr;
   small?: boolean;
+  ariaLabel?: string;
 }) {
   return (
-    <div role="tablist" className={cn("inventory-tabs", small && "inventory-tabs-sub")}>
+    <div role="tablist" aria-label={ariaLabel} className={cn("inventory-tabs app-menu-tabs", small && "inventory-tabs-sub")}>
       {items.map((k) => (
         <ShopButton
           variant="bare"

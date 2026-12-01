@@ -5815,7 +5815,7 @@ body:has(.auth-login) #root {
   }
 
   /* Row 2: Monthly / Yearly selector */
-  .plans-page > :nth-child(2) {
+  .plans-page > :nth-child(2 of :not(.sample-header-badge)) {
     grid-row: 2 !important;
     min-height: 0 !important;
     margin: 0.1rem 0 !important;
@@ -5910,7 +5910,7 @@ body:has(.auth-login) #root {
   }
 
   /* Row 4: Free trial — always below all three plans */
-  .plans-page > :nth-child(4) {
+  .plans-page > :nth-child(4 of :not(.sample-header-badge)) {
     grid-row: 4 !important;
     display: flex !important;
     visibility: visible !important;
@@ -5924,7 +5924,7 @@ body:has(.auth-login) #root {
     flex: none !important;
   }
 
-  .plans-page > :nth-child(4) button {
+  .plans-page > :nth-child(4 of :not(.sample-header-badge)) button {
     display: flex !important;
     visibility: visible !important;
     opacity: 1 !important;
@@ -6038,11 +6038,11 @@ body:has(.plans-page) #root {
     line-height: 1.2 !important;
   }
   .plans-card-grid > div > div.shrink-0 button,
-  .plans-page > :nth-child(4) button {
+  .plans-page > :nth-child(4 of :not(.sample-header-badge)) button {
     height: 2.1rem !important;
     min-height: 2.1rem !important;
   }
-  .plans-page > :nth-child(4) {
+  .plans-page > :nth-child(4 of :not(.sample-header-badge)) {
     min-height: 2.1rem !important;
   }
 }
@@ -8836,6 +8836,9 @@ body:has(.settings-split) #root {
    and a separate detail page). Long category names may take two lines instead of being cut. */
 .settings-split {
   grid-template-columns: clamp(104px, 28%, 240px) minmax(0, 1fr) !important;
+}
+:root .settings-split.settings-horizontal {
+  grid-template-columns: minmax(0, 1fr) !important;
 }
 .settings-split .settings-nav,
 .settings-split.settings-detail .settings-nav,
@@ -12313,6 +12316,7 @@ body:has(.settings-split) #root {
 .pw-table :is(th, td)[hidden] { display: none !important; }
 .pw-table :is(th, td).pw-c-check { width: 4.5%; }
 .pw-row-select { display: inline-flex; align-items: center; gap: .3em; font-variant-numeric: tabular-nums; }
+.pw-row-select > span { min-inline-size: 2ch; text-align: end; }
 @media (max-width: 767px) {
   .pw-row-select { flex-direction: column; }
 }
@@ -13349,37 +13353,216 @@ button.ps-chip {
 }
 /* ===== END PHONE-PARITY APP LAYOUT + LIQUID GLASS HEADER ===== */
 
-/* Laptop Products & Stock shares the header's shallow glass and keeps the table in its own scroller. */
+/* Laptop app menus and submenus share the header's shallow glass. */
+:root {
+  --app-blue-glass: linear-gradient(155deg, rgb(233 248 255 / .9), rgb(186 224 248 / .73));
+}
+:root.dark {
+  --dash-dark-glass: linear-gradient(155deg, rgb(61 111 187 / .16), transparent 64%), rgb(27 47 78 / .72);
+  --app-blue-glass: var(--dash-dark-glass);
+}
+.app-account-tabs { display: none; }
+
+/* Float the handles over the glass edges without reserving a toolbar row. */
+body:has(.erp-account-tabs[data-sample]) > :is(.sample-tab, .sample-bar) {
+  display: none !important;
+}
+[data-erp-account-layout] .erp-account-tabs {
+  display: grid;
+  direction: ltr;
+  position: relative;
+  z-index: 43;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: 0 auto;
+  align-items: start;
+  gap: 0 .4em;
+  margin-block: 0;
+  pointer-events: none;
+}
+[data-erp-account-layout] > .inventory-nav-wrap:has(> .erp-account-tabs) {
+  position: relative;
+  z-index: 21;
+  gap: 0;
+  padding-bottom: 0;
+}
+[data-erp-account-layout] .erp-account-tabs .app-account-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .3em;
+  grid-row: 1;
+  width: fit-content;
+  min-width: 24px;
+  height: var(--account-edge-height);
+  padding: 0 .4em;
+  border: 1px solid var(--lg-rim);
+  border-radius: 999px;
+  box-shadow: var(--lg-shadow);
+  transform: translateY(-50%);
+  background: var(--account-edge-orange);
+  color: var(--account-edge-ink);
+  font: var(--account-edge-font);
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
+}
+[data-erp-account-layout] .erp-account-tabs .is-trial { grid-column: 1; }
+[data-erp-account-layout] .erp-account-tabs .is-sample { grid-column: 2; }
+[data-erp-account-layout] .erp-account-tabs .app-account-tab.is-trial {
+  justify-self: start;
+}
+[data-erp-account-layout] .erp-account-tabs .app-account-tab.is-sample {
+  justify-self: end;
+}
+[data-erp-account-layout] .erp-account-tabs .app-account-arrow {
+  font-size: var(--account-edge-arrow-size);
+  line-height: 1;
+}
+[data-erp-account-layout] .erp-account-tabs .app-account-tab:focus-visible {
+  outline: 3px solid #67e8f9;
+  outline-offset: 2px;
+}
+[data-erp-account-layout] .erp-account-tabs .app-account-details {
+  grid-row: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .3em .65em;
+  margin-block: calc(var(--account-edge-height) / 2 + .25em) .25em;
+  padding: .4em .6em;
+  border: 1px solid var(--lg-rim);
+  border-radius: var(--lg-card-radius, 12px);
+  background: var(--account-reveal-fill);
+  color: var(--account-reveal-ink);
+  pointer-events: auto;
+}
+.erp-account-tabs .app-account-details a { font-weight: 700; text-decoration: underline; }
+:root:not(#dq-dash) [data-erp-account-layout] > :is(header, .inventory-nav-wrap) > .app-menu-tabs {
+  border-radius: 999px !important;
+}
+:root {
+  --app-selected-glass: linear-gradient(160deg, #098660, #056047);
+  --app-selected-ink: #fff;
+}
+:is(.account-edge-handle, .erp-account-tabs) {
+  --account-edge-height: 15px;
+  --account-edge-font: 800 10px/1 "Times New Roman", serif;
+  --account-edge-arrow-size: 12px;
+  --account-edge-orange: linear-gradient(155deg, #b54915, #782b0d);
+  --account-edge-ink: #fff7ed;
+}
+.account-edge-reveal {
+  --account-reveal-fill: #101010;
+  --account-reveal-ink: #fff;
+}
+.dark .account-edge-reveal {
+  --account-reveal-fill: #fff;
+  --account-reveal-ink: #111827;
+}
 @media (min-width: 1100px) and (pointer: fine) and (hover: hover) {
-  :root:not(#dq-dash) .inventory-app[data-products-stock] > .inventory-nav-wrap {
-    padding: 2px .75em 0 !important;
+  .app-account-tabs {
+    position: relative;
+    z-index: 43;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: 0 auto;
+    gap: 0 6px;
+    pointer-events: none;
   }
-  :root:not(#dq-dash) .inventory-app[data-products-stock] .inventory-nav-wrap > .inventory-tabs {
+  body:has(.app-account-tabs[data-sample]) > :is(.sample-tab, .sample-bar) { display: none !important; }
+  .app-account-tab {
+    display: inline-flex;
+    align-items: center;
+    justify-self: start;
+    grid-row: 1;
+    gap: 3px;
+    height: 15px;
+    transform: translateY(-50%);
+    padding-inline: 5px;
+    border: 1px solid #fb923c;
+    border-radius: 999px;
+    background: var(--account-edge-orange);
+    color: var(--account-edge-ink);
+    font: 800 10px/1 "Times New Roman", serif;
+    pointer-events: auto;
+  }
+  .app-account-tab.is-trial, .app-account-details.is-trial { grid-column: 1; }
+  .app-account-tab.is-sample, .app-account-details.is-sample { grid-column: 2; }
+  .app-account-tab.is-sample { justify-self: end; }
+  .app-account-details {
+    grid-row: 2;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 12px;
+    margin-block: 9px 4px;
+    padding: 4px 10px;
+    border: 1px solid var(--lg-rim);
+    border-radius: 12px;
+    background: var(--account-reveal-fill);
+    color: var(--account-reveal-ink);
+    font-size: 13px;
+    pointer-events: auto;
+  }
+  .app-account-details a { font-weight: 700; text-decoration: underline; }
+  :root:not(#dq-dash) .inventory-app > .inventory-nav-wrap {
+    gap: 0;
+  }
+  :root:not(#dq-dash) .shop-app.fit-screen > .inventory-nav-wrap + .inventory-content {
+    padding-top: 0 !important;
+  }
+  :root:not(#dq-dash) .inventory-app > .inventory-nav-wrap,
+  :root:not(#dq-dash) .shop-app > header > :is(.app-menu-tabs, .app-account-tabs) {
+    margin-inline: .75em !important;
+  }
+  :root:not(#dq-dash) .inventory-app > .inventory-nav-wrap { padding: 6px 0 0 !important; }
+  :root:not(#dq-dash) .shop-app > header > .app-menu-tabs:first-of-type,
+  :root:not(#dq-dash) .shop-app > header > .dash-header ~ .app-menu-tabs:not(.inventory-tabs-sub) {
+    margin-top: 6px !important;
+  }
+  :root:not(#dq-dash) .shop-app[data-erp-account-layout] > header > .dash-header ~ .app-menu-tabs:not(.inventory-tabs-sub) {
+    margin-top: 2px !important;
+  }
+  :root:not(#dq-dash) [data-erp-account-layout].inventory-app > .inventory-nav-wrap {
+    padding-top: 2px !important;
+  }
+  :root:not(#dq-dash) .app-menu-tabs {
     grid-auto-columns: minmax(max-content, 1fr) !important;
     gap: 3px !important;
-    margin: 0 0 3px !important;
+    margin-block: 0 2px !important;
     padding: 2px !important;
     border: 1px solid var(--lg-rim) !important;
     border-radius: 999px !important;
-    background: var(--lg-fill) !important;
+    background: var(--app-blue-glass) !important;
     box-shadow: inset 0 1px 0 rgb(255 255 255 / .1) !important;
+    overflow-x: auto !important;
   }
-  :root:not(#dq-dash) .inventory-app[data-products-stock] .inventory-nav-wrap .inventory-tab {
-    min-width: max-content !important;
+  :root:not(#dq-dash) :is(.app-menu-tabs .inventory-tab, .shop-app .settings-nav-item, .shop-app .settings-acc-head) {
     min-height: 26px !important;
-    height: 26px !important;
     padding: 0 .42em !important;
     font-size: 13px !important;
     line-height: 1.1 !important;
-    white-space: nowrap !important;
     border: 1px solid transparent !important;
     background: transparent !important;
     box-shadow: none !important;
   }
-  :root:not(#dq-dash) .inventory-app[data-products-stock] .inventory-nav-wrap .inventory-tab[aria-selected="true"] {
-    border-color: rgb(16 185 129 / .55) !important;
-    background: rgb(16 185 129 / .22) !important;
+  :root:not(#dq-dash) .app-menu-tabs .inventory-tab {
+    min-width: max-content !important;
+    height: 26px !important;
+    white-space: nowrap !important;
   }
+  :root:not(#dq-dash) :is(.app-menu-tabs .inventory-tab[aria-selected="true"], .shop-app .settings-nav-item.is-active, .shop-app .settings-acc-head[aria-expanded="true"]) {
+    border-color: #34d399 !important;
+    background: var(--app-selected-glass) !important;
+    color: var(--app-selected-ink) !important;
+  }
+  :root:not(#dq-dash) :is(.app-menu-tabs .inventory-tab, .shop-app .settings-nav-item, .shop-app .settings-acc-head):focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -2px;
+  }
+
+  /* The product toolbar and table density stay specific to Inventory. */
   :root:not(#dq-dash) .inventory-app[data-products-stock] > .inventory-content:has(> .pw-list) {
     padding-block: 4px !important;
     overflow: hidden !important;
@@ -13421,8 +13604,8 @@ button.ps-chip {
     gap: 2px !important;
     padding-block: 4px !important;
   }
-  .inventory-app[data-products-stock] .pw-list-controls { flex: none; line-height: 1.2; }
-  .inventory-app[data-products-stock] .pw-table-scroll { min-height: 0; overflow: auto; overscroll-behavior: contain; }
+  .inventory-app[data-products-stock] .pw-list-controls { flex: none; align-self: stretch; min-width: 0; line-height: 1.2; }
+  .inventory-app[data-products-stock] .pw-table-scroll { flex: 1 1 0; min-height: 0; min-width: 0; max-width: 100%; overflow: auto; overscroll-behavior: contain; }
   .inventory-app[data-products-stock] .pw-table th {
     position: sticky;
     top: 0;
@@ -13433,17 +13616,10 @@ button.ps-chip {
     width: 22px;
     height: 22px;
   }
-  :root:not(#dq-dash) body:has(.inventory-app .pw-list):has(> .shopbot-fab:not([style])) .inventory-app .pw-table-scroll {
-    margin-inline-end: 48px;
+  :root:not(#dq-dash) body:has(> .shopbot-fab:not([style])) .inventory-app[data-products-stock] .pw-table-card {
+    padding-bottom: 40px !important;
   }
-  :root:not(#dq-dash) body:has(.inventory-app[data-products-stock]) > .sample-tab.is-right[style*="top: 96px"] {
-    top: 174px !important;
-    max-width: 48px;
-    height: 24px !important;
-    padding: 0 3px !important;
-    font-size: 10px !important;
-  }
-  :root:not(#dq-dash) body:has(.inventory-app) > .shopbot-fab {
+  :root:not(#dq-dash) body:has(:is(.shop-app, .dashboard-screen, .apps-glass)) > .shopbot-fab {
     min-width: 44px;
     min-height: 44px;
     justify-content: center;
@@ -13452,7 +13628,65 @@ button.ps-chip {
     right: calc(5px + var(--safe-right, 0px));
     bottom: calc(5px + var(--safe-bottom, 0px));
   }
-  :root:not(#dq-dash) body:has(.inventory-app) > .shopbot-fab .shopbot-fab-orb { width: 34px; height: 34px; }
+  :root:not(#dq-dash) body:has(:is(.shop-app, .dashboard-screen, .apps-glass)) > .shopbot-fab .shopbot-fab-orb { width: 32px; height: 32px; }
+
+  :root:not(#dq-dash) .inventory-app .inv-overview .inv-panel { padding-block: 6px !important; }
+  :root:not(#dq-dash) .inventory-app .inv-overview .inv-panel-title h3 { font-size: 15px !important; }
+  .inventory-app .inv-overview .inv-panel-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: .65em;
+  }
+  .inventory-app .inv-overview .inv-panel-title > :is(h3, p) { margin: 0; }
+  :root:not(#dq-dash) .inventory-app .inv-overview :is(.inv-panel-title p, .inv-meta) { font-size: 11px !important; }
+  :root:not(#dq-dash) .inventory-app .inv-overview .inv-row {
+    min-height: 20px;
+    padding-block: 2px !important;
+    line-height: 1.15;
+  }
+  :root:not(#dq-dash) .inventory-app .inv-overview :is(.inv-name, .inv-qty) { font-size: 13px !important; }
+  :root:not(#dq-dash) .inventory-app .inv-overview .inv-low { padding-bottom: 4px; }
+  .inventory-app .inv-overview .inv-low-text { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .65em; min-width: 0; }
+  .inventory-app .inv-overview .inv-status { font-size: 10px !important; }
+  :root:not(#dq-dash) .inventory-app[data-products-stock] .pw-table :is(th, td):not(.pw-c-check):not(.pw-c-action) { font-size: 12px !important; }
+  :root:not(#dq-dash) .inventory-app[data-products-stock] .pw-table thead th:not(.pw-c-check) {
+    font-size: 13px !important;
+  }
+  :root:not(#dq-dash) .inventory-app[data-products-stock] .pw-table :is(.pw-c-name .pw-name-text, .pw-c-category .pw-category-pill) {
+    color: var(--foreground) !important;
+    font-size: 13px !important;
+  }
+  :root:not(#dq-dash) .inventory-app .pw-row-select > span { font-size: 10px !important; }
+  :root:not(#dq-dash) .inventory-app .pw-c-check input {
+    inline-size: 17px !important;
+    block-size: 17px !important;
+    flex: none;
+  }
+  :root:not(#dq-dash) .inventory-app .inventory-stock-view {
+    width: 100%;
+    padding: 4px 8px;
+    font-size: 12px !important;
+  }
+  :root:not(#dq-dash) .inventory-app .inventory-stock-view :is(.fluid-form, .inventory-glass-surface) { padding: 8px !important; }
+  :root:not(#dq-dash) .inventory-app .inventory-stock-view :is(.space-y-4, .space-y-3) > :not([hidden]) ~ :not([hidden]) { margin-block-start: 6px !important; }
+  :root:not(#dq-dash) .inventory-app .inventory-stock-view :is(.inventory-input, .inventory-search, .inventory-field button) {
+    min-height: 28px !important;
+    padding-block: 2px !important;
+    font-size: 12px !important;
+  }
+  :root:not(#dq-dash) .inventory-app .inventory-stock-view :is(h2, .inventory-field > span) { font-size: 13px !important; }
+}
+
+.pw-row-actions { display: inline-flex; align-items: center; gap: 3px; }
+:root:not(#dq-dash) .inventory-app .pw-table .pw-row-delete { color: var(--destructive) !important; }
+:root:not(#dq-dash) .inventory-app :is(.inventory-workflow, .pw-table-card) {
+  background: var(--app-blue-glass) !important;
+  border: 1px solid var(--lg-rim);
+  border-radius: var(--lg-card-radius);
+}
+:root:not(#dq-dash) .inventory-app .inventory-workflow :is(.fluid-form, .inventory-glass-surface, .inventory-box) {
+  background: var(--app-blue-glass) !important;
 }
 
 /* ===== RESPONSIVE, READABLE TYPE FOR APP WORK AREAS =====
@@ -15734,8 +15968,8 @@ html:not([data-scale-ready]) body > * {
     radial-gradient(52% 52% at 6% 98%, rgb(37 99 235 / 0.6), transparent 72%),
     radial-gradient(40% 42% at 52% 52%, rgb(99 102 241 / 0.4), transparent 72%);
 }
-/* The dark Dashboard uses Recent Transactions navy underneath its glass surfaces. */
-:root.dark:has(:is(.dashboard-screen, .dashboard-app-shell)) {
+/* The Dashboard's page backdrop is the dark scene for signed-in and public routes. */
+:root.dark {
   --scene-backdrop: radial-gradient(ellipse at 18% 0%, #233657, #15233d 60%, #101b31);
 }
 
@@ -15789,6 +16023,11 @@ body::after {
   z-index: -1;
   pointer-events: none;
   background: var(--scene-backdrop, var(--scene));
+}
+:root.dark #root,
+:root.dark #root > :is(main, .app-screen),
+:root.dark :is(.auth-split-page, .plans-page, .bsetup-page) {
+  background: transparent !important;
 }
 @media print {
   html:root {
@@ -15851,12 +16090,42 @@ body::after {
     .auth-theme-toggle,
     .trial-banner
   ):not(.print-area, .receipt-paper, .glass-page-body > *),
-/* Keep the Dashboard layout and use Inventory's glass surfaces in dark mode. */
+/* Inventory Overview is the reference for shared dark surfaces and navigation. */
+:root.dark:not(#dq-dash):not(#dq-weight):not(#dq-mk) :is(.shop-app, .apps-glass, .bsetup-page, .auth-split-page, .plans-page) :is(
+  .app-header-bar, .dash-kpi, .kpi-item, .inv-kpi, .dash-panel, .inventory-box, .inventory-panel,
+  .inventory-workflow, .inventory-glass-surface, .glass-section, .shop-chart-section, .pm-card,
+  .settings-panel, .settings-section, .settings-row, .settings-search, .pw-table-card,
+  .apps-header, .apps-tile, .app-menu-tabs, .inventory-tabs, .auth-split-card,
+  .signup-form-panel, .signup-benefit, .plans-card-grid > div, .bsetup-card
+):not(.print-area *, .receipt-paper *) {
+  background: var(--app-blue-glass) !important;
+  border-color: var(--lg-rim) !important;
+}
+:root.dark:not(#dq-dash):not(#dq-weight):not(#dq-mk) :is(.shop-app, .dashboard-screen, .bsetup-page) :is(
+  .inventory-tab, .settings-nav-item, .settings-acc-head, .dash-tx-tab, .dash-shop-row,
+  .expiry-chip, .bsetup-access-tab, .doc-filter button, .dash-tx-icon,
+  .shop-chart-filters button[aria-pressed], .shop-chart-filters button[aria-selected],
+  .pw-btn[data-list-filter]
+) {
+  background: var(--app-blue-glass) !important;
+  border-color: var(--lg-rim) !important;
+}
+:root.dark:not(#dq-dash):not(#dq-weight):not(#dq-mk) :is(.shop-app, .dashboard-screen, .bsetup-page) :is(
+  .inventory-tab[aria-selected="true"], .settings-nav-item.is-active, .settings-acc-head[aria-expanded="true"],
+  .dash-tx-tab.is-on, .dash-shop-row.is-on, .expiry-chip.is-on, .bsetup-access-tab.is-on,
+  .doc-filter button.is-on, .dash-tx-icon.is-on, .pw-btn[data-list-filter].is-on,
+  .shop-chart-filters button[aria-pressed="true"], .shop-chart-filters button[aria-selected="true"],
+  .pw-btn[data-list-filter][aria-expanded="true"]
+) {
+  background: var(--app-selected-glass) !important;
+  border-color: #34d399 !important;
+  color: var(--app-selected-ink) !important;
+}
 :root.dark:not(#dq-dash):not(#dq-weight):not(#dq-mk) .dashboard-screen :is(
   .app-header-bar, .dash-kpi, .dash-panel, .dash-laptop-news,
   .dash-phone-owed > *, .dash-phone-actions > *, .dash-desk > *,
   .dash-wb-shortcut, .dash-wb-owed, .dash-wb-tile, .dash-wb-footer-link,
-  .dash-loc-counts > *, .dash-trial-row, .dash-sample-row,
+  .dash-loc-counts > *,
   .dash-tx-tab:not(.is-on), .dash-laptop-news > button:not([aria-expanded="true"])
 ):not(.print-area, .receipt-paper, .glass-page-body *) {
   -webkit-backdrop-filter: none !important;
@@ -16609,12 +16878,20 @@ body::after {
   }
   :root:root .dashboard-screen .dash-strip .trial-banner-row {
     gap: 0.8em;
-    padding: calc(3px / var(--wide-scale, 1)) calc(5px / var(--wide-scale, 1));
+    padding: 0;
+    align-items: stretch;
+    border-radius: .75rem;
+    overflow: hidden;
     font-size: var(--dash-small);
   }
   :root:root .dashboard-screen .dash-strip :is(.trial-banner-days, .trial-banner-upgrade) {
-    padding: 0.32em 0.7em;
+    display: inline-flex;
+    align-self: stretch;
+    align-items: center;
+    border-radius: 0;
+    padding: 0.32em 0.95em;
   }
+  :root:root .dashboard-screen .dash-strip .trial-banner-text { align-self: center; }
 
   /* KPI cards: name and qualifier on one line, figure and chip on the next; the chip drops below only if it can't fit */
   :root:root:root .dashboard-screen .dash-kpi {
@@ -16824,11 +17101,157 @@ body::after {
   scrollbar-gutter: stable;
   padding-inline-end: 0.4em;
 }
+.inv-overview .inv-overview-table-scroll { display: block; overflow: auto; }
+.inv-overview-table {
+  width: 100%;
+  min-width: 19rem;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13px;
+  line-height: 1.15;
+}
+.inv-overview-table :is(th, td) {
+  padding: 3px 4px;
+  border-bottom: 1px solid var(--lg-rim);
+  text-align: start;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.inv-overview-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--popover);
+  font-size: 12px;
+}
+/* The active menu palette also identifies column headings and read-only product labels. */
+:root:not(#dq-dash) .shop-app :is(thead th, .pos-head, .pw-details .pw-card > span):not(.print-area *, .receipt-paper *) {
+  background: var(--app-selected-glass) !important;
+  color: var(--app-selected-ink) !important;
+}
+:root:not(#dq-dash) .shop-app thead th :is(button, span):not(.print-area *, .receipt-paper *) {
+  color: inherit !important;
+}
+.pw-details .pw-card > span {
+  align-self: stretch;
+  padding: .25em .45em;
+  border-radius: .35em;
+}
+.inv-movement-table :is(th, td) {
+  text-align: start;
+  vertical-align: top;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.inv-movement-table th:first-child { width: 3em; }
+.inv-movement-table th:nth-child(3) { width: 26%; }
+.inv-movement-table th:nth-child(4) { width: 27%; }
+.inv-movement-table :is(th, td):last-child { width: 5.5em; }
+.inv-movement-table td:last-child {
+  white-space: nowrap;
+  overflow: visible;
+}
+.inv-attention-table :is(th, td):nth-child(1) { width: 3.4em; }
+.inv-attention-table :is(th, td):nth-child(3),
+.inv-attention-table :is(th, td):nth-child(4) { width: 20%; text-align: end; }
+.inv-attention-table :is(th, td):last-child { width: 6em; text-align: end; }
 /* The ShopBot's lane: its width and distance from the screen edge, with the screen's zoom divided out */
 :root .inv-overview .inv-low {
   margin-inline-end: calc(84px / var(--shop-scale, 1));
 }
+@media (min-width: 1100px) and (pointer: fine) and (hover: hover) {
+  :root:not(#dq-dash) .inventory-app .inv-overview > :is(.inv-activity, .inv-panel) { min-height: 0; }
+  :root:not(#dq-dash) .inventory-app .inv-overview > .app-overview-featured { flex: 1 1 12rem; }
+  :root:not(#dq-dash) .inventory-app .inv-overview .inv-overview-table-scroll {
+    margin-inline-end: 0;
+    padding-inline-end: 0;
+    padding-bottom: 0;
+  }
+  :root:not(#dq-dash) .inventory-app .inv-overview-table :is(th, td) {
+    font-size: 12px !important;
+    padding-block: 2px;
+    line-height: 1.15;
+  }
+  :root:not(#dq-dash) .inventory-app .inv-attention-table .inv-status { padding-block: 0; }
+  /* Keep the full scroll height with a side lane for the docked launcher. */
+  :root:not(#dq-dash) body:has(> .shopbot-fab:not([style])) .inventory-app .inv-overview .inv-low {
+    margin-inline-end: calc(48px / var(--shop-scale, 1));
+  }
+}
 /* ===== END INVENTORY OVERVIEW POLISH ===== */
+
+/* Keep Configuration visible while the other main tabs scroll inside their glass bar. */
+.inventory-app > .inventory-nav-wrap { min-width: 0; }
+.inventory-app > .inventory-nav-wrap > .app-menu-tabs { min-width: 0; }
+:root:not(#dq-dash) .inventory-app > .inventory-nav-wrap > .app-menu-tabs:not(.inventory-tabs-sub) > .inventory-tab:last-child {
+  position: sticky;
+  inset-inline-end: 0;
+  z-index: 1;
+}
+:root:not(#dq-dash) .inventory-app > .inventory-nav-wrap > .app-menu-tabs:not(.inventory-tabs-sub) > .inventory-tab:last-child:not([aria-selected="true"]) {
+  border-color: var(--lg-rim) !important;
+  background: var(--app-blue-glass), var(--input-bg) !important;
+}
+:root:root .shop-app.inventory-app .inv-overview,
+:root:root .shop-app.inventory-app .inv-overview > .inv-activity {
+  gap: 4px;
+}
+:root:root .inventory-app .inv-overview .inv-low {
+  min-height: 5rem;
+  overflow-y: auto;
+}
+:root:not(#dq-dash) .inventory-app .inv-overview > .app-overview-featured {
+  min-height: 11rem;
+}
+.inventory-app .inv-overview .inv-overview-table-scroll:focus-visible {
+  outline: 2px solid var(--input-focus);
+  outline-offset: -2px;
+}
+.inventory-app .inv-attention-columns { overflow: visible; }
+@media (max-width: 599px) {
+  :root:root .inventory-app .inv-overview .inv-low {
+    max-height: none;
+  }
+}
+
+@media (min-width: 1024px) {
+  :root:not(#dq-dash) .inventory-app > .inventory-nav-wrap > .app-menu-tabs:not(.inventory-tabs-sub) {
+    padding-inline: .45em !important;
+  }
+  :root:not(#dq-dash) .inventory-app > .inventory-nav-wrap > .app-menu-tabs:not(.inventory-tabs-sub) > .inventory-tab:last-child {
+    border-radius: 999px !important;
+  }
+  :root:root .shop-app.inventory-app .inv-overview,
+  :root:root .shop-app.inventory-app .inv-overview > .inv-activity {
+    gap: 2px;
+  }
+  :root:root .shop-app.inventory-app.fit-screen > .inventory-content:has(> .inv-overview) {
+    padding-top: 2px !important;
+  }
+  :root:not(#dq-dash) .inventory-app.fit-screen > .inventory-content > .inv-overview > .inv-activity {
+    flex: none;
+    min-height: 0;
+    max-height: clamp(7rem, 24dvh, 12rem);
+    grid-template-rows: minmax(0, auto);
+  }
+  :root:root .shop-app.inventory-app .inv-overview .inv-panel {
+    gap: 2px;
+    padding-block: 4px !important;
+  }
+  :root:root .shop-app.inventory-app .inv-overview .inv-panel-head { margin-bottom: 0; }
+  :root:root .inventory-app .inv-overview .inv-activity .inv-rows { flex: 0 1 auto; }
+  .inventory-app .inv-attention-columns {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(19rem, 1fr));
+    align-items: start;
+    gap: .55em;
+  }
+  .inventory-app .inv-attention-columns:has(> :only-child) {
+    grid-template-columns: minmax(19rem, 1fr);
+  }
+}
 
 /* ===== PROFILE AVATAR: SHADED OUTER RING =====
    The shared header's avatar in all 13 apps, and the Apps page's profile button. Box-shadow only, so it adds no layout,
@@ -25421,6 +25844,11 @@ html.dark .bsetup {
   :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .bsetup .bsetup-tables .bsetup-table .bsetup-entry.bsetup-entry { min-height: 0 !important; }
   :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .bsetup .bsetup-tables .bsetup-entry :is(.bsetup-type, .bsetup-name-input, .bsetup-loc-phone, .bsetup-code, .bsetup-counter, .bsetup-row-btn) { height: min(54px, 100%) !important; min-height: 38px !important; }
 }
+
+@media (min-width: 1100px) and (pointer: fine) and (hover: hover) {
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .bsetup:has(> .sample-header-badge) { height: 100% !important; flex: 1 1 auto !important; grid-template-rows: auto auto auto minmax(9rem, 1fr) !important; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .bsetup-page:has(.bsetup > .sample-header-badge) { overflow-y: auto !important; }
+}
 /* Payment step: name · number · account rows. */
 .ready-pay-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; width: 100%; }
 .ready-pay-rows > li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.9fr) 44px; gap: 6px; }
@@ -25904,6 +26332,68 @@ html.dark .bsetup {
 /* ===== END CONNECTIONS, PHOTO ADD & ONLINE SHOP ===== */
 
 /* ===== TRY & TOUR (owner, 2026-11-23; try-and-tour.tsx): sample shop, Kiswahili switch, 30-second sale, customer words ===== */
+.sample-header-badge { display: none; }
+@media (min-width: 1100px) and (pointer: fine) and (hover: hover) {
+  .sample-header-badge {
+    display: block;
+    width: fit-content;
+    max-width: 100%;
+    margin: 3px .75em;
+    font-size: 12px;
+  }
+  .sample-header-badge > summary {
+    width: fit-content;
+    padding: 2px .75em;
+    border: 1px solid #fb923c;
+    border-radius: 999px;
+    background: linear-gradient(155deg, #b54915, #782b0d);
+    color: #fff7ed;
+    cursor: pointer;
+  }
+  .sample-header-details {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .45em 1em;
+    margin-top: .25em;
+    padding: .35em .7em;
+    border: 1px solid var(--lg-rim);
+    border-radius: var(--lg-card-radius);
+    background: var(--app-blue-glass);
+    color: var(--foreground);
+  }
+  .sample-header-details button { text-decoration: underline; }
+  body:has(.sample-header-badge) > :is(.sample-tab, .sample-bar),
+  body:has(.sample-header-badge) :is(.app-account-tab.is-sample, .app-account-details.is-sample, .dash-edge-row .dash-sample-edge) {
+    display: none !important;
+  }
+  .bsetup > .sample-header-badge {
+    grid-column: 1 / -1;
+    justify-self: end;
+    z-index: 3;
+    margin: 0 12px 0 0;
+  }
+  .bsetup > .sample-header-badge:not([open]) { height: 0; }
+  .bsetup > .sample-header-badge:not([open]) > summary { transform: translateY(-50%); }
+  .bsetup > .sample-header-badge > summary { margin-inline-start: auto; }
+  :root:not(#dq-dash):not(#dq-weight) .bsetup .bsetup-type-field > [role="heading"],
+  :root:not(#dq-dash):not(#dq-weight) .bsetup .bsetup-feature-title {
+    font-size: 1.25rem !important;
+    font-weight: 900 !important;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .bsetup :is(.bsetup-documents, .bsetup-doc-row) {
+    flex-flow: row nowrap !important;
+    align-items: center;
+    justify-content: flex-start;
+    margin-inline: 0;
+  }
+  :root:not(#dq-dash):not(#dq-weight) .bsetup :is(.bsetup-doc-upload, .bsetup-doc-count, .type-picker-button, .bsetup-feature-row) {
+    border-radius: var(--lg-card-radius, 12px) !important;
+  }
+  :is(.sample-header-badge summary, .sample-header-details button, .bsetup-doc-row button, .bsetup-type-field button):focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+  }
+}
 .sample-shop-btn { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; margin-top: 8px; padding: 10px 14px; border-radius: 14px;
   border: 2px dashed #f59e0b; background: rgb(245 158 11 / 0.12); color: inherit; text-align: start; cursor: pointer; }
 .sample-shop-btn:hover { background: rgb(245 158 11 / 0.2); }
@@ -26372,6 +26862,24 @@ body.on-setup .movein-page { width: min(78rem, calc(88vw / 1.15)) !important; }
 :root:root:root:root:root:root:root:root:root:root:root:root .trial-banner .trial-banner-sep { background: rgb(255 255 255 / 0.55) !important; }
 :root:root:root:root:root:root:root:root:root:root:root:root .trial-banner .trial-banner-days, :root:root:root:root:root:root:root:root:root:root:root:root .trial-banner .trial-banner-upgrade { background: #ffffff !important; color: #047857 !important; border: 0 !important; font-weight: 900 !important;
   box-shadow: 0 2px 8px rgb(2 6 23 / 0.25) !important; text-shadow: none !important; }
+/* The launcher end caps share the banner's outer curve. */
+:root .apps-glass .apps-glass-banner.trial-banner {
+  border-radius: 999px;
+  padding: 0 !important;
+}
+:root .apps-glass .apps-glass-banner.trial-banner .trial-banner-row {
+  padding: 0 !important;
+  align-items: stretch;
+  border-radius: inherit;
+  overflow: hidden;
+}
+:root .apps-glass .apps-glass-banner :is(.trial-banner-days, .trial-banner-upgrade) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.3em;
+  border-radius: 0;
+}
+:root .apps-glass .apps-glass-banner :is(.trial-banner-text, .trial-banner-sep) { align-self: center; }
 /* ===== END FREE TRIAL BAR ===== */
 
 /* ===== APPS PAGE ON PHONES (owner, 2026-11-24): /apps keeps its own phone layout (laptop-view.ts). The shop name stays on one line
@@ -26389,7 +26897,7 @@ body.on-setup .movein-page { width: min(78rem, calc(88vw / 1.15)) !important; }
   :root:root:root:root:root:root:root:root:root:root:root:root .apps-glass .apps-header .apps-gbtn, :root:root:root:root:root:root:root:root:root:root:root:root .apps-glass .apps-header .auth-theme-toggle-button { width: 34px !important; height: 34px !important; }
   :root:root:root:root:root:root:root:root:root:root:root:root .apps-glass .apps-brand { font-size: 14px !important; }
   :root:root:root:root:root:root:root:root:root:root:root:root .apps-glass .apps-shop-name { font-size: 15px !important; }
-  :root:root:root:root:root:root:root:root:root:root:root:root .apps-glass .apps-glass-banner.trial-banner { margin-top: 4px !important; padding-block: 3px !important; min-height: 0 !important; }
+  :root:root:root:root:root:root:root:root:root:root:root:root .apps-glass .apps-glass-banner.trial-banner { margin-top: 4px !important; padding: 0 !important; min-height: 0 !important; }
   :root:root:root:root:root:root:root:root:root:root:root:root .apps-glass .apps-glass-banner .trial-banner-row { font-size: 12px !important; min-height: 0 !important; }
   :root:root:root:root:root:root:root:root:root:root:root:root .apps-glass .apps-glass-banner :is(.trial-banner-days, .trial-banner-upgrade) { padding-block: 3px !important; font-size: 11.5px !important; }
   :root:root:root:root:root:root:root:root:root:root:root:root .apps-glass .apps-grid { --tile-w: min(var(--col), calc(var(--tile-h) * 1.9)); }
@@ -27044,3 +27552,673 @@ html.vp-switching, html.vp-switching body { visibility: hidden !important; }
 :root:not(#dq-h1):not(#dq-h2):not(#dq-h3):not(#dq-h4):not(#dq-h5) .shop-app > header:has(> .app-header-bar) {
   padding-top: 6px !important;
 }
+
+/* Laptop Setup: business fields above one row of features and actions. */
+@media (min-width: 1100px) and (pointer: fine) and (hover: hover) {
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .bsetup:not(.is-compact) { row-gap: 5px !important; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .bsetup:not(.is-compact) .bsetup-profile.is-more {
+    grid-template-columns: minmax(0, 1fr) auto !important;
+    gap: 5px 8px !important;
+  }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .bsetup:not(.is-compact) .bsetup-profile.is-more > .bsetup-profile-grid {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.3fr) minmax(0, .8fr) minmax(0, 1.05fr) minmax(140px, .95fr) !important;
+    align-items: end !important;
+  }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .bsetup:not(.is-compact) .bsetup-profile-grid > .bsetup-documents {
+    grid-area: 1 / 5 !important;
+    padding-inline: 0 !important;
+  }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .bsetup:not(.is-compact) .bsetup-profile > .bsetup-company-actions {
+    grid-area: 3 / 1 !important;
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    gap: 4px !important;
+    align-self: end;
+    padding: 0 !important;
+    border: 0 !important;
+  }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .bsetup:not(.is-compact) .bsetup-profile > .bsetup-save-row { grid-area: 3 / 2 !important; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .bsetup:not(.is-compact) .bsetup-profile > .bsetup-feature-row {
+    grid-area: 2 / 1 / 3 / -1 !important;
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    min-width: 0;
+    gap: 5px !important;
+    align-items: center;
+    padding-top: 0 !important;
+  }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .bsetup:not(.is-compact) .bsetup-feature-checks {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    min-width: 0;
+    flex: 0 0 auto;
+    overflow: visible;
+    gap: 3px !important;
+    padding: 0;
+  }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .bsetup:not(.is-compact) .bsetup-feature-checks .feature-check {
+    flex: 0 0 auto;
+    width: auto !important;
+    min-width: max-content;
+    overflow: visible;
+    min-height: 26px !important;
+    height: auto !important;
+    padding-inline: 3px !important;
+    gap: 3px !important;
+    font-size: 11px !important;
+  }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .bsetup:not(.is-compact) .bsetup-feature-checks .feature-check input { width: 13px !important; height: 13px !important; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .bsetup:not(.is-compact) .bsetup-feature-title { white-space: nowrap; font-size: 12px !important; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .bsetup:not(.is-compact) .bsetup-profile :is(.bsetup-company-actions .bsetup-co-btn, .bsetup-save-row > .bsetup-later) {
+    height: 36px !important;
+    min-height: 36px !important;
+    min-width: 0;
+    padding-inline: 6px !important;
+    gap: 3px !important;
+    font-size: 12px !important;
+    white-space: nowrap;
+  }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .bsetup:not(.is-compact) .bsetup-profile :is(.bsetup-company-actions .bsetup-co-btn, .bsetup-save-row > .bsetup-later) svg {
+    width: 15px !important;
+    height: 15px !important;
+  }
+
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .bsetup:not(.is-compact) .bsetup-profile.is-more {
+    padding-block: 6px !important;
+  }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .bsetup:not(.is-compact) .bsetup-profile.is-more .bsetup-field > span {
+    font-size: 12px !important;
+    line-height: 1.15 !important;
+  }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .bsetup:not(.is-compact) .bsetup-profile.is-more :is(.inventory-input, .type-picker-button, select, .bsetup-doc-upload, .bsetup-doc-count, .bsetup-more-phones) {
+    height: 32px !important;
+    min-height: 32px !important;
+    font-size: 12px !important;
+    padding-block: 0 !important;
+  }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .bsetup:not(.is-compact) > .bsetup-entries {
+    padding-block: 6px !important;
+    gap: 5px !important;
+  }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .bsetup:not(.is-compact) .bsetup-tables > .bsetup-table {
+    display: grid !important;
+    grid-template-rows: auto repeat(5, minmax(33px, 1fr)) !important;
+    gap: 2px !important;
+    padding: 5px 7px !important;
+    overflow: visible !important;
+  }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .bsetup:not(.is-compact) .bsetup-tables .bsetup-table .bsetup-entry.bsetup-entry {
+    min-height: 0 !important;
+    padding-block: 1px !important;
+  }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .bsetup:not(.is-compact) .bsetup-tables .bsetup-entry :is(.bsetup-type, .bsetup-name-input, .bsetup-loc-phone, .bsetup-code, .bsetup-counter, .bsetup-row-btn) {
+    height: min(38px, 100%) !important;
+    min-height: 28px !important;
+    font-size: 12px !important;
+  }
+
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .bsetup:not(.is-compact) .bsetup-help-row > .bsetup-help {
+    position: static;
+    flex: 0 0 auto;
+    align-self: center;
+    gap: 3px;
+    padding: 3px 7px;
+    font-size: 12px;
+    white-space: nowrap;
+    box-shadow: none;
+  }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .bsetup:not(.is-compact) .bsetup-help-row > .bsetup-help svg { width: 14px; height: 14px; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .bsetup:not(.is-compact) .bsetup-title { font-size: clamp(16px, 1.4vw, 21px) !important; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .bsetup:not(.is-compact) .bsetup-profile.is-more .bsetup-type-field > [role="heading"] { font-size: 12px !important; }
+
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .bsetup:not(.is-compact) .bsetup-feature-checks .feature-check > span {
+    min-width: 0;
+    white-space: nowrap !important;
+    overflow-wrap: normal;
+    line-height: 1.1;
+  }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .bsetup:not(.is-compact) .bsetup-feature-checks .feature-check input { flex: 0 0 13px; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .bsetup:not(.is-compact) .bsetup-profile-phone :is(.inventory-input, .bsetup-more-phones) {
+    height: 29px !important;
+    min-height: 29px !important;
+    font-size: 12px !important;
+  }
+  .bsetup:not(.is-compact) .bsetup-help-row {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    grid-column: 1 / -1;
+    min-height: 0;
+  }
+
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .bsetup:not(.is-compact) .bsetup-strip > .bsetup-strip-count {
+    font-size: 11px !important;
+    min-width: 0 !important;
+    line-height: 1.2;
+  }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .bsetup:not(.is-compact) .bsetup-strip :is(.bsetup-strip-usage > span, .bsetup-strip-usage b, .bsetup-plan-card, .bsetup-plan-card-price) {
+    font-size: 11px !important;
+  }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .bsetup:not(.is-compact) .bsetup-strip :is(.bsetup-imp-btn, .bsetup-add-btn) {
+    min-height: 32px !important;
+    height: 32px !important;
+    font-size: 12px !important;
+    padding-inline: 7px !important;
+  }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .bsetup:not(.is-compact) .bsetup-panel-head > * { font-size: 12px !important; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .bsetup:not(.is-compact) .bsetup-tables .bsetup-entry .bsetup-type {
+    font-size: 11px !important;
+    padding-inline-start: 4px !important;
+  }
+
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .bsetup:not(.is-compact) .bsetup-head .bsetup-steps > li {
+    font-size: 12px !important;
+    padding: 3px 6px !important;
+  }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .bsetup:not(.is-compact) .bsetup-head .bsetup-steps > li :is(span, svg) {
+    width: 13px !important;
+    height: 13px !important;
+    font-size: inherit !important;
+  }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .bsetup:not(.is-compact) .bsetup-profile-grid > .bsetup-documents .bsetup-doc-row {
+    width: 100%;
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .bsetup:not(.is-compact) .bsetup-doc-row > .bsetup-doc-upload {
+    flex: 1 1 auto;
+    justify-content: center;
+    white-space: nowrap;
+  }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .bsetup:not(.is-compact) .bsetup-strip :is(.bsetup-strip-count, .bsetup-strip-usage, .bsetup-strip-usage > span, .bsetup-strip-usage b) {
+    font-size: 11px !important;
+    font-weight: 400 !important;
+  }
+
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .bsetup:not(.is-compact) .bsetup-tables.is-two > .bsetup-table {
+    --c-count: 41px;
+    --c-code: 44px;
+    --cols: var(--c-type) minmax(0, 1fr) minmax(89px, .55fr) var(--c-code) var(--c-imp) var(--c-edit) var(--c-del);
+  }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .bsetup:not(.is-compact) .bsetup-tables.is-two > .bsetup-table.has-counters {
+    --cols: var(--c-type) minmax(0, 1fr) var(--c-count) minmax(89px, .55fr) var(--c-code) var(--c-imp) var(--c-edit) var(--c-del);
+  }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .bsetup:not(.is-compact) .bsetup-tables.is-two .bsetup-entry {
+    column-gap: 3px !important;
+    padding-inline: 0 !important;
+  }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .bsetup:not(.is-compact) .bsetup-tables.is-two .bsetup-entry :is(.bsetup-code, .bsetup-loc-phone) {
+    padding-inline: 4px !important;
+  }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .bsetup:not(.is-compact) .bsetup-tables .bsetup-entry textarea.bsetup-name-input {
+    display: block;
+    width: 100%;
+    height: 30px !important;
+    min-height: 30px !important;
+    padding: 2px 4px !important;
+    font-size: 11px !important;
+    line-height: 1.15 !important;
+    white-space: pre-wrap !important;
+    overflow-wrap: anywhere;
+    resize: none;
+  }
+
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .bsetup:not(.is-compact) .bsetup-profile.is-more { gap: 3px 6px !important; }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .bsetup:not(.is-compact) .bsetup-profile :is(.bsetup-company-actions .bsetup-co-btn, .bsetup-save-row > .bsetup-later) {
+    min-height: 29px !important;
+    height: 29px !important;
+  }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .bsetup:not(.is-compact) .bsetup-feature-row .feature-check {
+    min-height: 24px !important;
+    height: 24px !important;
+    margin: 0 !important;
+  }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .bsetup:not(.is-compact) .bsetup-strip :is(.bsetup-imp-btn, .bsetup-import-other, .bsetup-add-btn, .bsetup-history-btn) {
+    min-height: 30px !important;
+    height: 30px !important;
+  }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .bsetup:not(.is-compact) .bsetup-tables .bsetup-entry :is(.bsetup-loc-phone, .bsetup-code, .bsetup-counter, .bsetup-row-btn) {
+    height: 28px !important;
+    min-height: 28px !important;
+  }
+  .bsetup:not(.is-compact) .bsetup-type-display {
+    position: relative;
+    display: grid;
+    min-width: 0;
+    align-items: center;
+    color: var(--bs-field-text, var(--foreground));
+  }
+  .bsetup:not(.is-compact) .bsetup-type-display > span {
+    position: absolute;
+    inset-inline: 5px 17px;
+    z-index: 1;
+    pointer-events: none;
+    font-size: 11px;
+    font-weight: 800;
+    line-height: 1.05;
+    overflow-wrap: normal;
+    white-space: normal !important;
+  }
+  :root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .bsetup:not(.is-compact) .bsetup-type-display select {
+    height: 30px !important;
+    min-height: 30px !important;
+    -webkit-text-fill-color: transparent;
+  }
+  .bsetup:not(.is-compact) .bsetup-type-display :is(option, optgroup) { -webkit-text-fill-color: currentColor; }
+}
+
+/* Keep the entry screens compact on short, pointer-equipped laptops. */
+@media (min-width: 1100px) and (max-height: 640px) and (pointer: fine) and (hover: hover) {
+  :root:root:root:root .plans-page { gap: 5px !important; padding-block: 6px !important; }
+  :root:root:root:root .plans-page > .plans-card-grid { margin-block: 2px !important; }
+  :root:root:root:root .plans-card-grid > div { padding-block: 7px !important; }
+  :root:root:root:root .plans-card-grid ul { gap: 2px !important; }
+  :root:root:root:root .plans-card-grid li { line-height: 1.12 !important; }
+  :root:root:root:root:root:root:root:root:root:root .auth-split-page .auth-card .signup-form-panel { padding-block: 6px !important; }
+  :root:root:root:root:root:root:root:root:root:root .auth-split-page .auth-card :is(.signup-field-input-wrap, .signup-phone-row) {
+    height: 36px !important;
+    min-height: 36px !important;
+  }
+  :root:root:root:root:root:root:root:root:root:root .auth-split-page .auth-card :is(#signup-country-btn, #signup-currency-btn, .auth-btn-social) {
+    height: 36px !important;
+    min-height: 36px !important;
+  }
+  :root:root:root:root .auth-split-page .signup-benefit { padding-block: 4px !important; }
+}
+
+/* Short laptop windows keep the seven location rows above the footer. */
+@media (min-width: 1100px) and (max-height: 560px) and (pointer: fine) and (hover: hover) {
+  :root:not(#dq-setup) .bsetup:not(.is-compact) .bsetup-strip :is(.bsetup-imp-btn, .bsetup-import-other, .bsetup-add-btn, .bsetup-history-btn) {
+    height: 30px !important;
+    min-height: 30px !important;
+    padding-inline: 7px !important;
+  }
+  :root:not(#dq-setup) .bsetup:not(.is-compact) :is(.bsetup-head, .bsetup-profile, .bsetup-entries) {
+    padding-block: 4px !important;
+  }
+  :root:not(#dq-setup) .bsetup:not(.is-compact) .bsetup-tables > .bsetup-table {
+    grid-template-rows: auto repeat(5, minmax(32px, 1fr)) !important;
+    gap: 1px !important;
+    padding-block: 3px !important;
+  }
+  :root:not(#dq-setup) .bsetup:not(.is-compact) .bsetup-type-display > span {
+    white-space: normal !important;
+    line-height: 1.05;
+  }
+}
+
+/* Approved laptop Business Setup arrangement. */
+@media (min-width: 1100px) and (pointer: fine) and (hover: hover) {
+  :root:has(.bsetup.is-laptop-mockup) .bsetup-page { overflow-y: auto !important; }
+  :root:not(#dq-setup) .bsetup.is-laptop-mockup {
+    display: flex !important;
+    flex-direction: column;
+    height: auto !important;
+    min-height: 100% !important;
+    row-gap: 3px !important;
+  }
+  :root:not(#dq-setup) .bsetup.is-laptop-mockup .bsetup-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-weight: 800 !important;
+  }
+  .bsetup.is-laptop-mockup .bsetup-steps > li { flex: none; white-space: nowrap; }
+  .bsetup.is-laptop-mockup .bsetup-title-tool { width: 14px; height: 14px; }
+  .bsetup.is-laptop-mockup > .sample-header-badge { align-self: flex-end; margin-inline-end: 1px; }
+  .bsetup.is-laptop-mockup > .sample-header-badge > summary {
+    list-style: none;
+    font-size: 10px;
+    padding: 1px 5px;
+  }
+  .bsetup.is-laptop-mockup > .sample-header-badge > summary::-webkit-details-marker { display: none; }
+  .bsetup.is-laptop-mockup > .sample-header-badge > summary::before { content: "\25C0"; margin-inline-end: 2px; }
+  :root:not(#dq-setup) .bsetup.is-laptop-mockup .bsetup-profile.is-more {
+    grid-template-columns: minmax(0, 1fr) auto !important;
+    grid-template-rows: auto auto !important;
+    gap: 4px 6px !important;
+    padding-block: 4px !important;
+  }
+  :root:not(#dq-setup) .bsetup.is-laptop-mockup .bsetup-profile.is-more > .bsetup-profile-grid {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 2.5fr) minmax(0, .7fr) minmax(0, 1.12fr) minmax(102px, .8fr) auto !important;
+    gap: 4px 6px !important;
+  }
+  :root:not(#dq-setup) .bsetup.is-laptop-mockup .bsetup-profile-phone:has(.bsetup-extra-phones) {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    grid-template-rows: auto !important;
+    align-items: end;
+    gap: 6px !important;
+  }
+  :root:not(#dq-setup) .bsetup.is-laptop-mockup .bsetup-extra-phones { display: contents !important; }
+  :root:not(#dq-setup) .bsetup.is-laptop-mockup .bsetup-profile-grid > .bsetup-save-row {
+    grid-area: 1 / 6 !important;
+    align-self: end;
+  }
+  :root:not(#dq-setup) .bsetup.is-laptop-mockup .bsetup-profile > .bsetup-feature-row { grid-area: 2 / 1 !important; }
+  :root:not(#dq-setup) .bsetup.is-laptop-mockup .bsetup-profile > .bsetup-company-actions {
+    grid-area: 2 / 2 !important;
+    align-self: center;
+  }
+  :root:not(#dq-setup) .bsetup.is-laptop-mockup .bsetup-profile :is(.bsetup-co-btn, .bsetup-later) {
+    min-height: 28px !important;
+    height: 28px !important;
+    min-width: 0 !important;
+    padding-inline: 6px !important;
+    white-space: nowrap;
+    font-size: 11px !important;
+  }
+  :root:not(#dq-setup) .bsetup.is-laptop-mockup .bsetup-strip { gap: 7px !important; }
+  :root:not(#dq-setup) .bsetup.is-laptop-mockup .bsetup-strip > .bsetup-strip-count {
+    display: inline-block !important;
+    flex: 0 0 auto !important;
+    white-space: nowrap !important;
+  }
+  .bsetup.is-laptop-mockup .bsetup-unnamed-count { color: var(--bs-text); }
+  :root:not(#dq-setup) .bsetup.is-laptop-mockup .bsetup-strip-summary {
+    flex: 1 1 auto !important;
+    justify-content: space-between !important;
+  }
+  :root:not(#dq-setup) .bsetup.is-laptop-mockup .bsetup-strip-plan { margin-inline-start: auto !important; }
+  :root:not(#dq-setup) .bsetup.is-laptop-mockup .bsetup-strip .bsetup-imp-btn {
+    height: 29px !important;
+    min-height: 29px !important;
+    padding-inline: 6px !important;
+  }
+  :root:not(#dq-setup) .bsetup.is-laptop-mockup .bsetup-plan-card { min-height: 25px !important; padding: 2px 5px !important; gap: 3px !important; }
+  :root:not(#dq-setup) .bsetup.is-laptop-mockup .bsetup-tables.is-two > .bsetup-table { --c-imp: 46px; }
+  :root:not(#dq-setup) .bsetup.is-laptop-mockup .bsetup-row-btn.is-import :is(.bsetup-row-btn-icon, .bsetup-row-btn-text) { display: none !important; }
+  :root:not(#dq-setup) .bsetup.is-laptop-mockup .bsetup-row-upload-label { display: inline; font-size: 11px !important; }
+  :root:not(#dq-setup) .bsetup.is-laptop-mockup .bsetup-entry.is-unnamed {
+    border: 1px solid var(--bs-line) !important;
+    border-radius: 7px;
+    padding-inline: 3px !important;
+    background: var(--bs-panel-2);
+  }
+  :root:not(#dq-setup) .bsetup.is-laptop-mockup .bsetup-head :is(.bsetup-place-btn, .bsetup-saved-text) {
+    font-size: 11px !important;
+  }
+  :root:not(#dq-setup) .bsetup.is-laptop-mockup .bsetup-head .bsetup-place-btn {
+    min-height: 26px !important;
+    padding: 2px 6px !important;
+    white-space: nowrap;
+  }
+  :root:not(#dq-setup) .bsetup.is-laptop-mockup .bsetup-head .bsetup-place-btn svg { width: 12px; height: 12px; }
+  :root:not(#dq-setup):not(#dq-setup-type):not(#dq-setup-features) .bsetup.is-laptop-mockup .bsetup-profile :is(.bsetup-phone > span, .bsetup-type-field > [role="heading"], .bsetup-feature-title) {
+    font-family: inherit !important;
+    font-size: 12px !important;
+    font-weight: 600 !important;
+    line-height: 1.15 !important;
+  }
+  .bsetup.is-laptop-mockup .bsetup-type-field > span > small { font-size: .83em !important; }
+  .bsetup.is-laptop-mockup .bsetup-move-from {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+    font-size: 11px;
+  }
+  :root:not(#dq-setup) .bsetup.is-laptop-mockup .bsetup-strip .bsetup-import-row {
+    display: inline-flex !important;
+    flex: 0 0 auto !important;
+    align-items: center;
+    gap: 4px !important;
+  }
+  :root:not(#dq-setup) .bsetup.is-laptop-mockup .bsetup-strip .bsetup-add {
+    display: inline-flex !important;
+    flex: none !important;
+    width: max-content !important;
+    min-width: max-content !important;
+    margin-inline: 2px 6px !important;
+  }
+  :root:not(#dq-setup) .bsetup.is-laptop-mockup .bsetup-strip .bsetup-add-btn {
+    font-size: 12px !important;
+    padding-inline: 7px !important;
+  }
+  :root:not(#dq-setup) .bsetup.is-laptop-mockup .bsetup-plan-card {
+    display: grid !important;
+    grid-template-columns: auto auto;
+    grid-template-areas: "price price" "name info";
+    justify-items: center;
+    line-height: 1.05;
+    white-space: nowrap;
+    flex: 0 0 auto;
+  }
+  .bsetup.is-laptop-mockup .bsetup-plan-card > svg,
+  .bsetup.is-laptop-mockup .bsetup-plan-card-name > small { display: none; }
+  .bsetup.is-laptop-mockup .bsetup-plan-card-price { grid-area: price; }
+  .bsetup.is-laptop-mockup .bsetup-plan-card-name { grid-area: name; }
+  .bsetup.is-laptop-mockup .bsetup-plan-card .bsetup-info { grid-area: info; }
+  :root:not(#dq-setup) .bsetup.is-laptop-mockup > .bsetup-entries {
+    flex: 1 0 auto;
+    align-self: stretch;
+    overflow: visible;
+    grid-template-rows: auto minmax(max-content, 1fr) auto !important;
+  }
+  :root:not(#dq-setup) .bsetup.is-laptop-mockup .bsetup-entries > .bsetup-tables {
+    height: auto !important;
+    align-self: start;
+    align-items: stretch;
+    row-gap: 2px !important;
+    grid-template-rows: auto repeat(5, minmax(32px, auto)) !important;
+  }
+  :root:not(#dq-setup) .bsetup.is-laptop-mockup .bsetup-tables > .bsetup-table {
+    grid-row: 1 / span 6;
+    grid-template-rows: subgrid !important;
+    height: auto !important;
+    align-self: stretch !important;
+  }
+  :root:not(#dq-setup) .bsetup.is-laptop-mockup .bsetup-tables.is-two .bsetup-table {
+    --c-imp: 46px;
+    --c-count: 51px;
+    --c-code: 43px;
+    --cols: var(--c-type) minmax(0, 1fr) minmax(88px, .55fr) var(--c-code) var(--c-imp) var(--c-edit) var(--c-del);
+  }
+  :root:not(#dq-setup) .bsetup.is-laptop-mockup .bsetup-tables.is-two .bsetup-table.has-counters {
+    --cols: var(--c-type) minmax(0, 1fr) var(--c-count) minmax(88px, .55fr) var(--c-code) var(--c-imp) var(--c-edit) var(--c-del);
+  }
+  :root:not(#dq-setup) .bsetup.is-laptop-mockup .bsetup-tables.is-two :is(.bsetup-entry.bsetup-entry, .bsetup-panel-head) {
+    column-gap: 4px !important;
+  }
+  .bsetup.is-laptop-mockup .bsetup-entry > [role="cell"] { align-self: center; }
+  .bsetup.is-laptop-mockup textarea.bsetup-name-input {
+    align-content: center;
+    text-align: start;
+  }
+  :root:not(#dq-setup) .bsetup.is-laptop-mockup .bsetup-cell-counters {
+    position: relative;
+    padding-inline-end: 4px;
+  }
+  .bsetup.is-laptop-mockup .bsetup-cell-counters:has(> select)::after {
+    content: "";
+    position: absolute;
+    inset-inline-end: 11px;
+    inset-block-start: 50%;
+    width: 5px;
+    height: 5px;
+    border: solid currentColor;
+    border-width: 0 1px 1px 0;
+    transform: translateY(-70%) rotate(45deg);
+    pointer-events: none;
+  }
+  :root:not(#dq-setup) .bsetup.is-laptop-mockup .bsetup-cell-counters .bsetup-counter {
+    min-width: 0 !important;
+    width: 100% !important;
+    padding-inline: 5px 15px !important;
+  }
+  :root:not(#dq-setup) .bsetup.is-laptop-mockup .bsetup-cell-counters select.bsetup-counter {
+    appearance: none !important;
+    background-image: none !important;
+    text-overflow: clip;
+  }
+  :root:not(#dq-setup) .bsetup.is-laptop-mockup .bsetup-entry.is-unnamed { padding-inline: 0 !important; }
+  .bsetup.is-laptop-mockup .bsetup-help-row {
+    justify-content: center;
+    border: 1px solid var(--bs-line);
+    border-radius: 8px;
+    margin-block-start: 2px;
+    padding: 4px;
+  }
+}
+
+/* Laptop Setup: shared five-row tracks, compact limits, and a two-row Save. */
+@media (min-width: 1100px) and (pointer: fine) and (hover: hover) {
+  :root:not(#dq-setup) .bsetup.is-laptop-mockup .bsetup-profile.is-more {
+    grid-template-columns: minmax(0, 1fr) auto auto !important;
+  }
+  :root:not(#dq-setup) .bsetup.is-laptop-mockup .bsetup-profile.is-more > .bsetup-profile-grid {
+    grid-area: 1 / 1 / 2 / 3 !important;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 2.5fr) minmax(0, .7fr) minmax(0, 1.12fr) minmax(102px, .8fr) !important;
+  }
+  :root:not(#dq-setup) .bsetup.is-laptop-mockup .bsetup-profile > .bsetup-save-row {
+    grid-area: 1 / 3 / 3 / 4 !important;
+    align-self: stretch !important;
+    margin: 0 !important;
+  }
+  :root:not(#dq-setup) .bsetup.is-laptop-mockup .bsetup-profile > .bsetup-save-row > .bsetup-later {
+    height: 100% !important;
+    min-height: 0 !important;
+  }
+  :root:not(#dq-setup) .bsetup.is-laptop-mockup .bsetup-strip .bsetup-add {
+    margin-inline: 2px 10px !important;
+  }
+  :root:not(#dq-setup) .bsetup.is-laptop-mockup .bsetup-strip .bsetup-strip-summary {
+    min-width: 0 !important;
+    gap: 6px !important;
+  }
+  :root:not(#dq-setup) .bsetup.is-laptop-mockup .bsetup-strip .bsetup-strip-usage {
+    grid-template-columns: max-content max-content max-content !important;
+    gap: 2px 5px !important;
+    flex: 0 0 auto !important;
+  }
+  :root:not(#dq-setup) .bsetup.is-laptop-mockup .bsetup-strip .bsetup-strip-usage > span,
+  :root:not(#dq-setup) .bsetup.is-laptop-mockup .bsetup-strip .bsetup-strip-usage > span b {
+    font-size: 12px !important;
+    line-height: 1.2 !important;
+  }
+  :root:not(#dq-setup) .bsetup.is-laptop-mockup .bsetup-strip-usage > span:nth-child(2),
+  :root:not(#dq-setup) .bsetup.is-laptop-mockup .bsetup-strip-usage > span:nth-child(3) {
+    border-inline-start: 1px solid var(--bs-line);
+    padding-inline-start: 5px !important;
+  }
+  :root:not(#dq-setup) .bsetup.is-laptop-mockup .bsetup-entries > .bsetup-tables {
+    height: 100% !important;
+    align-self: stretch !important;
+    grid-template-rows: auto repeat(5, minmax(32px, 1fr)) !important;
+  }
+}
+
+/* ===== INVENTORY OVERVIEW: ONE-LINE ROWS, TIGHT GAPS, FULL TAB BAR (owner, 2026-12-01; Inventory only) =====
+   Recent Stock In / Stock Out: every movement is one line (Product takes the spare width, so Date & Time and Reference sit further
+   right; long names end in … with the full name in the tooltip), Quantity is right-aligned, and each list shows five rows and scrolls
+   for more. Stock needs attention takes all the height left. The gaps between the KPI row, the Stock In/Out row and Stock needs
+   attention are small. The tab bar is exactly the header's width, so Configuration ends, rounded, in line with Out of Stock. */
+:root:root:root:not(#dq-dash) .shop-app.inventory-app > .inventory-nav-wrap {
+  box-sizing: border-box !important;
+  width: auto !important;
+  max-width: calc(100% - 1.5em) !important;
+  align-self: stretch;
+}
+:root:root:root:not(#dq-dash) .shop-app.inventory-app > .inventory-nav-wrap > .app-menu-tabs:not(.inventory-tabs-sub) {
+  box-sizing: border-box !important;
+  width: 100% !important;
+  max-width: 100% !important;
+}
+:root:root:root:not(#dq-dash) .shop-app.inventory-app .inv-overview { gap: 5px !important; }
+:root:root:root:not(#dq-dash) .shop-app.inventory-app .inv-overview > .inv-activity { gap: 5px !important; }
+:root:root:root:not(#dq-dash) .shop-app.inventory-app .inv-movement-table :is(th, td) {
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  overflow-wrap: normal !important;
+  vertical-align: middle !important;
+  height: 21px;
+  box-sizing: border-box;
+}
+:root:root:root:not(#dq-dash) .shop-app.inventory-app .inv-movement-table :is(th, td):nth-child(1) { width: 3.4em !important; }
+:root:root:root:not(#dq-dash) .shop-app.inventory-app .inv-movement-table :is(th, td):nth-child(2) { width: auto !important; }
+:root:root:root:not(#dq-dash) .shop-app.inventory-app .inv-movement-table :is(th, td):nth-child(3) { width: 8.8em !important; }
+:root:root:root:not(#dq-dash) .shop-app.inventory-app .inv-movement-table :is(th, td):nth-child(4) { width: 9em !important; }
+:root:root:root:not(#dq-dash) .shop-app.inventory-app .inv-movement-table :is(th, td):last-child {
+  width: 6.4em !important;
+  text-align: end !important;
+  padding-inline-end: 8px !important;
+  font-variant-numeric: tabular-nums;
+}
+/* Five rows in view (plus the sticky heading); more scroll inside the list. */
+:root:root:root:not(#dq-dash) .shop-app.inventory-app .inv-overview > .inv-activity {
+  flex: none !important;
+  max-height: none !important;
+}
+:root:root:root:not(#dq-dash) .shop-app.inventory-app .inv-overview > .inv-activity .inv-overview-table-scroll {
+  max-height: calc(6 * 21px + 2px) !important;
+  overflow-y: auto !important;
+}
+:root:root:root:not(#dq-dash) .shop-app.inventory-app .inv-overview > .app-overview-featured {
+  flex: 1 1 0 !important;
+  min-height: 8rem !important;
+}
+/* Closer still (2026-12-01): the same small gap as between the header and the menu bar. */
+:root:root:root:not(#dq-dash) .shop-app.inventory-app .inv-overview,
+:root:root:root:not(#dq-dash) .shop-app.inventory-app .inv-overview > .inv-activity { gap: 3px !important; }
+:root:root:root:not(#dq-dash) .shop-app.inventory-app.fit-screen > .inventory-content:has(> .inv-overview) { padding-top: 2px !important; }
+/* Stock needs attention in two columns: a clear line between them. */
+:root:root:root:not(#dq-dash) .shop-app.inventory-app .inv-attention-columns:not(:has(> :only-child)) {
+  column-gap: 0 !important;
+}
+:root:root:root:not(#dq-dash) .shop-app.inventory-app .inv-attention-columns > .inv-attention-table + .inv-attention-table {
+  border-inline-start: 2px solid rgb(148 163 184 / 0.6);
+  padding-inline-start: 8px;
+  margin-inline-start: 8px;
+}
+:root:root:root:not(.dark) .shop-app.inventory-app .inv-attention-columns > .inv-attention-table + .inv-attention-table {
+  border-inline-start-color: rgb(15 42 79 / 0.45);
+}
+/* ===== END INVENTORY OVERVIEW: ONE-LINE ROWS ===== */
+
+/* All Products (Inventory › Products & Stock): the Stock column is centred, heading and badge (owner, 2026-12-01). */
+:root:root:root .shop-app .pw-table :is(th, td).pw-c-stock { text-align: center !important; }
+:root:root:root .shop-app .pw-table th.pw-c-stock :is(button, .pw-sort, span) { justify-content: center !important; margin-inline: auto !important; }
+:root:root:root .shop-app .pw-table td.pw-c-stock > .pw-stock { margin-inline: auto !important; justify-content: center !important; }
+/* All Products: Stock Status filter beside the count, and the Stock badge opens Stock by Location (owner, 2026-12-01). */
+.inventory-app .pw-list-controls .pw-stock-filter {
+  height: 1.9em; padding: 0 1.6em 0 .55em; border-radius: 999px; font: inherit; font-weight: 700; font-size: 1em;
+  border: 1px solid var(--lg-rim); background-color: var(--input-bg); color: var(--input-text, inherit); cursor: pointer; flex: none;
+}
+.inventory-app .pw-table button.pw-stock-open { font: inherit; cursor: pointer; display: inline-flex; align-items: center; }
+.inventory-app .pw-table button.pw-stock-open:hover { filter: brightness(1.15); text-decoration: underline; text-underline-offset: 2px; }
+.inventory-app .pw-table button.pw-stock-open:focus-visible { outline: 2px solid var(--input-focus); outline-offset: 1px; }
+.pw-stock-locations .pw-loc-table { width: 100%; }
+.pw-stock-locations .pw-loc-table :is(th, td) { padding: .35em .5em; text-align: start; }
+.pw-stock-locations .pw-loc-table :is(th, td).is-end { text-align: end; font-variant-numeric: tabular-nums; }
+.pw-stock-locations .pw-loc-table tfoot th { border-top: 2px solid var(--lg-rim); }
+/* All Products on laptops (owner, 2026-12-01): the table uses the panel's full height. The space kept for ShopBot moves from under
+   the panel to the end of the list, so more rows show at once and, scrolled to the end, the last row's buttons sit clear of ShopBot.
+   The filter is as compact as the count beside it. */
+@media (min-width: 1100px) and (pointer: fine) and (hover: hover) {
+  :root:root:root:not(#dq-dash) body .inventory-app[data-products-stock] .pw-table-card { padding-bottom: 3px !important; }
+  :root:root:root:not(#dq-dash) body .inventory-app[data-products-stock] .pw-table-scroll { padding-bottom: 48px; scroll-padding-bottom: 48px; }
+  :root:root:root:not(#dq-dash) .inventory-app[data-products-stock] .pw-list-controls .pw-stock-filter {
+    font-size: inherit !important; height: 1.75em !important; min-height: 0 !important; padding-block: 0 !important; line-height: 1 !important; width: auto !important;
+  }
+  :root:root:root:not(#dq-dash) .inventory-app[data-products-stock] .pw-table tbody td { padding-block: 1px !important; }
+}
+.pw-stock-locations .pw-loc-head { display: flex; align-items: flex-start; justify-content: space-between; gap: .75em; margin-bottom: .5em; }
+.pw-stock-locations .pw-loc-head h2 { display: flex; flex-direction: column; gap: .1em; margin: 0; font-size: 1.25em; font-weight: 800; line-height: 1.2; min-width: 0; }
+.pw-stock-locations .pw-loc-head h2 small { font-size: .8em; font-weight: 600; opacity: .85; overflow-wrap: anywhere; }
+.pw-stock-locations .pw-loc-head .pw-btn { flex: none; width: 2.2em; height: 2.2em; padding: 0; display: grid; place-items: center; }
+:root:root .pw-stock-locations .pw-loc-table :is(th, td) { padding: .4em .6em !important; line-height: 1.25 !important; }
+
+/* ===== ONE MONEY LOOK (owner, 2026-12-01; money-format.ts, MoneyAmount) =====
+   Modelled on All Products' price columns: the amount at its normal size, a small slightly lowered marker after it for KSh and
+   currency codes (900 KSh), a small marker right before it for symbols ($900). These win over older per-screen marker rules. */
+:root:root:root:root:not(#dq-dash):not(#dq-mk):not(#dq-money) :is(.ksh-amount, .dash-money) > small.money-marker {
+  display: inline-block !important; position: static !important;
+  font-size: .58em !important; font-weight: 700 !important; line-height: 1 !important;
+  transform: translateY(.23em); opacity: .9;
+}
+:root:root:root:root:not(#dq-dash):not(#dq-mk):not(#dq-money) :is(.ksh-amount, .dash-money) > small.money-marker.is-after { margin: 0 0 0 .18em !important; }
+:root:root:root:root:not(#dq-dash):not(#dq-mk):not(#dq-money) :is(.ksh-amount, .dash-money) > small.money-marker.is-before { margin: 0 .04em 0 0 !important; transform: translateY(-.05em); }
+:root:root:root:root:not(#dq-dash):not(#dq-mk):not(#dq-money) .dash-money.is-suffix,
+:root:root:root:root:not(#dq-dash):not(#dq-mk):not(#dq-money) .dash-money.is-prefix { white-space: nowrap; }
+/* ===== END ONE MONEY LOOK ===== */

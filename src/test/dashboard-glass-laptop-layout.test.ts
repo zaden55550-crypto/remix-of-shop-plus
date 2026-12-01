@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const css = readFileSync("src/routes/dashboard-glass-laptop.css", "utf8");
+const reference = readFileSync("src/routes/dashboard-laptop-reference.css", "utf8");
 
 describe("laptop glass dashboard layout", () => {
   it("places balances and totals before the action shortcuts", () => {
@@ -19,7 +20,7 @@ describe("laptop glass dashboard layout", () => {
     expect(css).toContain(".dash-edge-arrow { display:inline-block;");
     const dashboard = readFileSync("src/routes/dashboard.tsx", "utf8");
     expect(dashboard).toContain('className="dash-edge-label">{tr("ERP trial")}');
-    expect(dashboard).toContain('className="dash-edge-label">{tr("Sample")}');
+    expect(readFileSync("src/components/shopbook/global-application-header.tsx", "utf8")).toContain("<SampleHeaderBadge />");
     expect(css).not.toContain('content:"Sample Shop"');
     expect(css).toContain('margin-left:-.5em !important');
     expect(css).toContain("flex-direction:row !important; justify-content:space-between !important");
@@ -29,8 +30,18 @@ describe("laptop glass dashboard layout", () => {
     expect(css).toContain("height:calc(var(--d-fs) * 3.6) !important");
     expect(css).toContain(".dash-stock-rows a:nth-child(-n+2) > span:not(.dash-money)");
     expect(css).toContain('.dash-glass-alert[href*="ATTENTION"] > span:nth-child(2) { font-size:1.1em; font-weight:800; }');
-    expect(css).toContain("background:var(--lg-sheen), var(--lg-fill) !important;");
-    expect(css).toContain("box-shadow:var(--lg-shadow); color:var(--d-text) !important;");
+  });
+  it("uses orange edge handles and reserves space for either reveal", () => {
+    expect(css).toContain("background:var(--account-edge-orange) !important;");
+    expect(reference).toContain(":has(> .dash-edge-row):has(> .dash-reveals) {");
+    expect(reference).toContain("background: var(--account-reveal-fill) !important;");
+    expect(reference).toContain(".dash-sample-row { grid-column:2; }");
+  });
+  it("keeps the laptop payment total outside the scrolling rows", () => {
+    const dashboard = readFileSync("src/routes/dashboard.tsx", "utf8");
+    expect(dashboard).toMatch(/<\/table>\s*<\/div>\s*\{laptopDefault && <footer className="dash-pay-list-total dash-pay-footer">/);
+    expect(reference).toContain("grid-template-columns: 46% 34% 20%");
+    expect(reference).not.toContain("max-height: calc(11 * var(--dash-pay-row-height))");
   });
   it("uses theme-aware blue glass and bold inline balance totals without changing tile sizing", () => {
     expect(css).toContain("linear-gradient(180deg,#2a668c,#18496b 48%,#0a2b48)");

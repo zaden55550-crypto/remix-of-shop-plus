@@ -1,5 +1,6 @@
 // Dashboard refinements (owner's reference design, 2026-11-26): the announcement ticker and the one Recent Transactions section
 // (tabs Recent Transactions · Sales · Purchases · Cash Moves, one row per transaction, and a Share menu). Read-only over real records.
+import { currencyMarker, formatMoney, wholeAmount } from "@/lib/money-format";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
@@ -144,7 +145,7 @@ export function RecentTransactions({ s, moves, cur, tr, shop, phone, country, st
   const half = Math.ceil(rows.length / cols);
   const columns = cols === 2 ? [rows.slice(0, half), rows.slice(half)].filter((c) => c.length) : [rows];
 
-  const money = (n: number) => `${n < 0 ? "-" : ""}${cur} ${Math.round(Math.abs(n)).toLocaleString()}`;
+  const money = (n: number) => formatMoney(n, cur);
   const head = [tr("Type"), tr("Reference"), tr("Details"), tr("Shop"), tr("Payment"), tr("Amount"), tr("Date & Time")];
   const table = rows.map((r) => [tr(r.type), r.ref, r.details, r.shopName, r.method, money(r.amount), when(r.at)]);
   const title = `${shop} · ${tr(tab)}`;
@@ -230,7 +231,7 @@ export function RecentTransactions({ s, moves, cur, tr, shop, phone, country, st
               <DashboardFitCell className="dash-tx-details" text={r.details} />
               <DashboardFitCell className="dash-tx-shop" text={r.shopName} />
               <DashboardFitCell className={cn("dash-tx-method", `is-${r.methodKey}`)} text={r.method} />
-              <span role="cell" className={cn("dash-tx-amount", r.amount < 0 ? "is-out" : "is-in")}><span className="dash-money" data-currency={cur} aria-label={money(r.amount)}><small>{cur}</small><span className="dash-money-full">{r.amount < 0 && <span className="dash-tx-minus">-</span>}{Math.round(Math.abs(r.amount)).toLocaleString()}</span></span></span>
+              <span role="cell" className={cn("dash-tx-amount", r.amount < 0 ? "is-out" : "is-in")}><span className={cn("dash-money", currencyMarker(cur).before ? "is-prefix" : "is-suffix")} data-currency={currencyMarker(cur).text} aria-label={money(r.amount)}>{currencyMarker(cur).before && <small className="money-marker is-before">{currencyMarker(cur).text}</small>}<span className="dash-money-full">{r.amount < 0 && <span className="dash-tx-minus">-</span>}{wholeAmount(Math.abs(r.amount))}</span>{!currencyMarker(cur).before && <small className="money-marker is-after">{currencyMarker(cur).text}</small>}</span></span>
               <span role="cell" className="dash-tx-when"><span className="dash-when-full">{when(r.at)}</span><span className="dash-when-short">{whenShort(r.at)}</span></span>
             </>;
             return r.sale

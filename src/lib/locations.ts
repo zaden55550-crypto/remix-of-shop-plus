@@ -113,22 +113,23 @@ export const saveLocation = (input: LocationInput) => commit((s, c) => {
   return record;
 });
 
-/** A shop's counters within the plan: Basic 1, Growth up to 10 across all shops, Business up to 10 at each shop. Only a rise is
- *  checked, so after a smaller plan a shop keeps the counters it has (they show as over) and can still be edited or lowered. */
+/** Check increases while preserving existing allocations and allowing reductions. */
 function checkCounters(s: ErpState, old: Location | undefined, wanted: number | undefined) {
-  const before = Math.max(1, old?.counters ?? 1);
-  if (wanted === undefined) return old?.type === "shop" ? before : 1;
-  if (!Number.isInteger(wanted) || wanted < 1 || wanted > MAX_COUNTERS) throw new ErpError("Enter a number of counters from 1");
-  if (wanted <= before) return wanted;
-  const limit = counterLimit(store.get());
+  const account = store.get();
+  const businessCap = account?.plan === "business" || account?.plan === "trial";
+  const before = businessCap && old?.type !== "shop" ? 0 : Math.max(1, old?.counters ?? 1);
+  const next = wanted ?? (old?.type === "shop" ? before : 1);
+  if (!Number.isInteger(next) || next < 1 || (wanted !== undefined && next > MAX_COUNTERS && next > before)) throw new ErpError("Enter a number of counters from 1");
+  if (next <= before || (businessCap && old?.active === false)) return next;
+  const limit = counterLimit(account);
   if (limit.perShop) {
-    if (wanted > limit.max) throw new ErpError(`Your plan allows up to ${limit.max} counters at each shop`);
+    if (next > limit.max) throw new ErpError(`Your plan allows up to ${limit.max} counters at each shop`);
   } else {
     const others = s.locations.filter((l) => l.id !== old?.id && l.type === "shop" && l.active !== false).reduce((n, l) => n + Math.max(1, l.counters ?? 1), 0);
     const mainCounted = s.locations.some((l) => l.id === MAIN_LOCATION) || old?.id === MAIN_LOCATION ? 0 : 1;
-    if (others + mainCounted + wanted > limit.max) throw new ErpError(limit.max === 1 ? "Your plan allows 1 counter. Upgrade your plan to add counters" : `Your plan allows up to ${limit.max} counters in total`);
+    if (others + mainCounted + next > limit.max) throw new ErpError(limit.max === 1 ? "Your plan allows 1 counter. Upgrade your plan to add counters" : `Your plan allows up to ${limit.max} counters in total`);
   }
-  return wanted;
+  return next;
 }
 
 /** Archiving frees a slot and keeps the record. Bringing one back takes a free slot, and the last active location must stay. */

@@ -4,7 +4,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Camera, Mic, ScanLine } from "lucide-react";
 import { toast } from "sonner";
 import { ShopButton } from "@/components/ui/shop-button";
-import { Scanner } from "@/components/shopbook/product-search";
+import { Scanner, useBusinessErp } from "@/components/shopbook/product-search";
+import { GlassPage } from "@/components/shopbook/glass-page";
+import { countLabel } from "@/lib/catalog";
+import { parseQty } from "@/lib/qty-parse";
+import { scopeToShop } from "@/lib/shop-scope";
 import { useLanguage } from "@/hooks/use-language";
 import * as erp from "@/lib/erp";
 import { listLocations, MAIN_LOCATION } from "@/lib/locations";
@@ -78,29 +82,143 @@ export function AlertsPanel({ s, money }: { s: erp.ErpState; money: Money }) {
 }
 
 /* ---------- Stock count by phone ---------- */
-export function StockCount({ s }: { s: erp.ErpState }) {
+export function StockCount() {
   const { tr } = useLanguage();
-  const [counted, setCounted] = useState<Record<string, string>>({});
-  const [q, setQ] = useState(""), [scan, setScan] = useState(false);
-  const found = q.trim() ? erp.searchProducts(s, q).slice(0, 6) : [];
-  const addCode = (code: string) => { const p = erp.findByCode(s, code); setScan(false); if (!p) { toast.error(tr("Barcode not found")); return; } setCounted((c) => ({ ...c, [p.id]: String((Number(c[p.id]) || 0) + 1) })); toast.success(p.name); };
-  const lines = Object.entries(counted).map(([id, v]) => ({ p: s.products.find((x) => x.id === id)!, n: Number(v) })).filter((x) => x.p);
-  const apply = () => { try { erp.runErpTransaction(() => { for (const l of lines) if (Number.isFinite(l.n) && l.n !== l.p.qty) erp.adjustStock(l.p.id, l.n, "Stock count"); }); toast.success(tr("Stock updated from the count")); setCounted({}); } catch (e) { fail(tr, e); } };
+  const businessState = useBusinessErp();
+  const shopId = erp.activeShop(businessState);
+  const businessId = erp.activeBusiness(businessState);
+  const shops = listLocations(businessState).filter((location) => location.type === "shop" && location.active !== false);
+  const shop = shops.find((location) => location.id === shopId);
+  const s = useMemo(() => scopeToShop(businessState, shopId), [businessState, shopId]);
+
   return <div className="tools-panel">
     <h3>{tr("Stock count")}</h3>
-    <p className="settings-note">{tr("Walk the shelves: scan each item (each scan adds one) or search and type the number counted. Apply records the differences as adjustments.")}</p>
+    <label className="inventory-field">
+      <span>{tr("Shop")}</span>
+      <select className="inventory-input" value={shop?.id ?? ""} disabled={!!store.get()?.staff} onChange={(event) => erp.selectShop(event.target.value)}>
+        {!shop && <option value="" disabled>{tr("Choose a shop")}</option>}
+        {shops.map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}
+      </select>
+    </label>
+    {shop && <StockCountDraft key={JSON.stringify([businessId, shopId])} s={s} shop={shop} businessId={businessId} />}
+  </div>;
+}
+
+function StockCountDraft({ s, shop, businessId }: {
+  s: erp.ErpState;
+  shop: erp.Location;
+  businessId: string;
+}) {
+  const { tr } = useLanguage();
+  const [counted, setCounted] = useState<Record<string, string>>({});
+  const [q, setQ] = useState("");
+  const [scan, setScan] = useState(false);
+  const [review, setReview] = useState<{ p: erp.Product; expected: number; actual: number; difference: number }[] | null>(null);
+  const found = q.trim() ? erp.searchProducts(s, q).slice(0, 6) : [];
+  const lines = Object.entries(counted).map(([id, raw]) => {
+    const p = s.products.find((product) => product.id === id && !product.archived);
+    const parsed = raw.includes("-") ? null : parseQty(raw);
+    const rounded = parsed === null ? null : erp.roundQty(parsed);
+    const actual = rounded !== null && Number.isFinite(rounded) &&
+      !(erp.isWholeUnit(p?.unit, s.units) && !Number.isInteger(rounded)) ? rounded : null;
+    return { id, p, raw, actual, difference: p && actual !== null ? erp.roundQty(actual - p.qty) : null };
+  });
+  const editCount = (id: string, value: string) => setCounted((current) => ({ ...current, [id]: value }));
+  const addCode = (code: string) => {
+    setScan(false);
+    const p = erp.findByCode(s, code);
+    if (!p) { toast.error(tr("Barcode not found")); return; }
+    const line = lines.find((item) => item.id === p.id);
+    if (line?.raw.trim() && line.actual === null) {
+      toast.error(tr("Enter a valid count before adding another scan"));
+      return;
+    }
+    editCount(p.id, String(erp.roundQty((line?.actual ?? 0) + 1)));
+    toast.success(p.name);
+  };
+  const startReview = () => {
+    const rows = lines.flatMap(({ p, actual, difference }) =>
+      p && actual !== null && difference !== null ? [{ p, expected: p.qty, actual, difference }] : [],
+    );
+    if (rows.length !== lines.length) { toast.error(tr("Enter a valid count for each product")); return; }
+    setReview(rows);
+  };
+  const apply = () => {
+    if (!review?.some((line) => line.difference !== 0)) return;
+    try {
+      erp.runErpTransaction(() => {
+        const current = erp.load();
+        if (erp.activeBusiness(current) !== businessId || erp.activeShop(current) !== shop.id ||
+          (shop.id !== MAIN_LOCATION && !current.locations.some((location) => location.id === shop.id && location.active !== false && location.type === "shop"))) {
+          throw new erp.ErpError("The active shop changed. Review the count again.");
+        }
+        const carried = erp.carriedAt(current, shop.id);
+        if (review.some(({ p, expected }) => {
+          const currentProduct = current.products.find((product) => product.id === p.id);
+          return !currentProduct || !carried.has(p.id) || !erp.atBusiness(currentProduct, businessId) ||
+            currentProduct.archived || currentProduct.unit !== p.unit ||
+            erp.shopStock(current, currentProduct, shop.id) !== expected;
+        })) {
+          throw new erp.ErpError("Stock changed after review. Check the latest expected quantities and review again.");
+        }
+        for (const { p, actual, difference } of review) {
+          if (difference !== 0) erp.adjustStock(p.id, actual, "Stock count");
+        }
+      });
+      setCounted({});
+      toast.success(tr("Stock updated from the count"));
+    } catch (error) { fail(tr, error); }
+    setReview(null);
+  };
+  const headers = <thead><tr>
+    <th scope="col">{tr("Product")}</th><th scope="col">{tr("Expected")}</th>
+    <th scope="col">{tr("Counted")}</th><th scope="col">{tr("Difference")}</th>
+  </tr></thead>;
+  const differenceLabel = (difference: number, unit: string | undefined) =>
+    `${difference > 0 ? "+" : difference < 0 ? "-" : ""}${countLabel(s, Math.abs(difference), unit)}`;
+
+  return <>
+    <p className="settings-note">{tr("Scan each item or enter its counted quantity. Review the differences before posting adjustments.")}</p>
     <div className="tools-row">
       <ShopButton onClick={() => setScan(true)}><ScanLine aria-hidden /> {tr("Scan")}</ShopButton>
       <input className="inventory-input" placeholder={tr("Search products")} value={q} onChange={(e) => setQ(e.target.value)} />
     </div>
-    {found.length > 0 && <ul className="tools-list">{found.map((p) => <li key={p.id}><span><b>{p.name}</b><small>{tr("On record")}: {p.qty}</small></span><ShopButton variant="outline" onClick={() => { setCounted({ ...counted, [p.id]: counted[p.id] ?? "" }); setQ(""); }}>{tr("Count")}</ShopButton></li>)}</ul>}
-    {lines.length > 0 && <><ul className="tools-list">{lines.map(({ p }) => <li key={p.id}>
-      <span><b>{p.name}</b><small>{tr("On record")}: {p.qty}</small></span>
-      <input className="inventory-input tools-small" inputMode="decimal" aria-label={`${tr("Counted")} · ${p.name}`} value={counted[p.id] ?? ""} onChange={(e) => setCounted({ ...counted, [p.id]: e.target.value })} />
-      <b className={Number(counted[p.id]) === p.qty ? "tools-ok" : "tools-diff"}>{counted[p.id] === "" ? "" : `${Number(counted[p.id]) - p.qty >= 0 ? "+" : ""}${Math.round((Number(counted[p.id]) - p.qty) * 1000) / 1000}`}</b>
-    </li>)}</ul><ShopButton onClick={apply}>{tr("Apply count")}</ShopButton></>}
+    {found.length > 0 && <ul className="tools-list">{found.map((p) => <li key={p.id}>
+      <span><b>{p.name}</b><small>{tr("Expected")}: {countLabel(s, p.qty, p.unit)}</small></span>
+      <ShopButton variant="outline" onClick={() => { editCount(p.id, counted[p.id] ?? ""); setQ(""); }}>{tr("Count")}</ShopButton>
+    </li>)}</ul>}
+    {lines.length > 0 && <>
+      <div className="pm-table-wrap">
+        <table className="pm-table" aria-label={tr("Stock count")}>{headers}<tbody>{lines.map(({ id, p, raw, actual, difference }) => <tr key={id}>
+          <td>{p?.name ?? tr("Product unavailable")}</td>
+          <td>{p ? countLabel(s, p.qty, p.unit) : "—"}</td>
+          <td><input className="inventory-input tools-small" inputMode="decimal" aria-label={`${tr("Counted")} · ${p?.name ?? id}`} aria-invalid={!!raw.trim() && actual === null} value={raw} onChange={(e) => editCount(id, e.target.value)} /></td>
+          <td>{difference === null ? "—" : differenceLabel(difference, p?.unit)}</td>
+        </tr>)}</tbody></table>
+      </div>
+      <div className="tools-row">
+        <ShopButton onClick={startReview}>{tr("Review count")}</ShopButton>
+        <ShopButton variant="outline" onClick={() => setCounted({})}>{tr("Clear count")}</ShopButton>
+      </div>
+    </>}
+    {review && <GlassPage label={tr("Review stock count")} onClose={() => setReview(null)}>
+      <div className="grid min-w-0 gap-3">
+        <h3>{tr("Review stock count")} · {shop.name}</h3>
+        {!review.some((line) => line.difference !== 0) && <p>{tr("All counts match the expected stock.")}</p>}
+        <div className="pm-table-wrap">
+          <table className="pm-table" aria-label={tr("Reviewed quantities")}>{headers}<tbody>{review.map(({ p, expected, actual, difference }) => <tr key={p.id}>
+            <td>{p.name}</td><td>{countLabel(s, expected, p.unit)}</td>
+            <td>{countLabel(s, actual, p.unit)}</td><td>{differenceLabel(difference, p.unit)}</td>
+          </tr>)}</tbody></table>
+        </div>
+        <div className="tools-row">
+          <ShopButton variant="outline" onClick={() => setReview(null)}>{tr("Back to count")}</ShopButton>
+          <ShopButton disabled={!review.some((line) => line.difference !== 0)} onClick={apply}>{tr("Post adjustments")}</ShopButton>
+        </div>
+      </div>
+    </GlassPage>}
     {scan && <Scanner onCode={addCode} onClose={() => setScan(false)} tr={tr} />}
-  </div>;
+  </>;
 }
 
 /* ---------- Reorder suggestions ---------- */

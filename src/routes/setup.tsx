@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { SUPPORT } from "@/lib/i18n";
 import { MessageCircle } from "lucide-react";
-import { History, Camera, ChevronDown, CircleCheck, Crown, FileText, ImagePlus, Info, MoreHorizontal, Paperclip, Pencil, Phone, Plus, Save, ShieldCheck, SlidersHorizontal, Trash2, Upload, UserPlus, Users } from "lucide-react";
+import { History, Hammer, Camera, ChevronDown, CircleCheck, Crown, FileText, ImagePlus, Info, MoreHorizontal, Paperclip, Pencil, Phone, Plus, Save, ShieldCheck, SlidersHorizontal, Trash2, Upload, UserPlus, Users } from "lucide-react";
 import { toast } from "sonner";
 import { ShopButton } from "@/components/ui/shop-button";
 import { GlassNotice } from "@/components/shopbook/plan-loss";
@@ -20,10 +20,11 @@ import { PEOPLE_SECTIONS, PeoplePanel } from "@/components/shopbook/people-acces
 import { useErp } from "@/components/shopbook/product-search";
 import { useLanguage } from "@/hooks/use-language";
 import * as erp from "@/lib/erp";
-import { TYPE_LABEL, fitDraftToPlan, activateSetup, draftTypes, countTypes, liveRows, loginSummary, newKey, readDraft, rowsFromRecords, saveDraft, setupPlan, suggestCode, validate, type SetupDraft, type SetupProblem, type SetupRow, type SetupUser } from "@/lib/business-setup";
+import { TYPE_LABEL, fitDraftToPlan, activateSetup, businessCounterProblem, laptopLocationPanels, setupCounterCount, draftTypes, countTypes, liveRows, loginSummary, newKey, readDraft, rowsFromRecords, saveDraft, setupPlan, suggestCode, validate, type SetupDraft, type SetupProblem, type SetupRow, type SetupUser } from "@/lib/business-setup";
 import { GENERAL_TRADE, INDUSTRIES, businessTypeByName, isIndustryFamilyId, type IndustryFamilyId } from "@/lib/industry-config";
 import { FeatureChecks, IndustrySelect, TypePicker } from "@/components/shopbook/type-picker";
 import { GlassPage } from "@/components/shopbook/glass-page";
+import { SampleHeaderBadge } from "@/components/shopbook/try-and-tour";
 import { ReadyButton, ReadyToSell } from "@/components/shopbook/ready-to-sell";
 import { MoveInPanel } from "@/components/shopbook/move-in-panel";
 import { moneyFor } from "@/components/shopbook/selling";
@@ -34,6 +35,7 @@ import { PrintPreview } from "@/components/shopbook/print";
 import { DOC_MAX_BYTES, DOC_MAX_COUNT, backupDocument, deleteDocument, formatSize, listCloudDocuments, openDocument, putDocument, removeDocumentCopy } from "@/lib/doc-store";
 import { rolePreview } from "@/lib/role-preview";
 import { currentFeatures, placeName, sellingPlaceName, type Features } from "@/lib/trade-features";
+import { setupTypeFeatures } from "@/lib/business-setup";
 import { listLocations, MAIN_LOCATION, saveLocation } from "@/lib/locations";
 import { NeedsConnection, sendSetupInvitation, stageOf, type InviteStage } from "@/lib/setup-invite";
 import { friendly } from "@/lib/people-cloud";
@@ -116,6 +118,7 @@ function SetupScreen({ acct, onDone }: { acct: Account; onDone: () => void }) {
     // A name made up from a Google or Apple account is left empty here, so the owner types the real one.
     return { owner: acct.businessId, businessName: acct.autoName ? "" : acct.shopName ?? "", businessType, otherType: "", extraBusinessTypes, industryFamilyId, phone: localPhone(acct.phone, acct.country), phone2: localPhone(acct.phone2, acct.country), phone3: localPhone(acct.phone3, acct.country), taxPin: readSettings().taxPin, businessDocuments: acct.businessDocuments ?? [], rows, users: [] };
   });
+  const [initialTypes] = useState(() => draftTypes(d));
   const [problems, setProblems] = useState<SetupProblem[]>([]);
   // Came in with Google or Apple: say what is still needed and put the cursor in Business Name (owner, 2026-11-25).
   useEffect(() => {
@@ -132,6 +135,16 @@ function SetupScreen({ acct, onDone }: { acct: Account; onDone: () => void }) {
   // Phones and iPads (the laptop view shrunk to a small screen, laptop-view.ts) get a tidier Setup (owner, 2026-11-24): the company
   // buttons go under More, the feature ticks under one Business Features button in the strip, and the header is shorter.
   const compact = useSmallScreen();
+  const [laptopNames, setLaptopNames] = useState(false);
+  useEffect(() => {
+    const media = window.matchMedia?.("(min-width: 1100px) and (pointer: fine) and (hover: hover)");
+    if (!media) return;
+    const update = () => setLaptopNames(media.matches);
+    update();
+    media.addEventListener?.("change", update);
+    return () => media.removeEventListener?.("change", update);
+  }, []);
+  const laptopSetup = laptopNames && !compact;
   const [pop, setPop] = useState<"more" | "features" | null>(null);
   useEffect(() => {
     if (!pop) return;
@@ -174,15 +187,17 @@ function SetupScreen({ acct, onDone }: { acct: Account; onDone: () => void }) {
   // Auto-save: every change is kept on this device about a second later, quietly ("Saved just now" beside Save). Photos too big
   // for the device's storage are left out of the saved copy and stay on the page until Activate.
   const [savedAt, setSavedAt] = useState<number | null>(null), [, tick] = useState(0);
+  const counterProblem = plan.id === "business" ? businessCounterProblem(d.rows, rowsFromRecords(s), plan.counters) : undefined;
   const firstDraft = useRef(true);
   useEffect(() => {
     if (firstDraft.current) { firstDraft.current = false; return; }
+    if (counterProblem) return;
     const t = window.setTimeout(() => {
       try { saveDraft(d); setSavedAt(Date.now()); }
       catch { try { saveDraft({ ...d, rows: d.rows.map(({ photos: _p, logo: _l, ...r }) => r) }); setSavedAt(Date.now()); } catch { /* the Save button says so */ } }
     }, 1200);
     return () => window.clearTimeout(t);
-  }, [d]);
+  }, [d, counterProblem]);
   useEffect(() => { if (!savedAt) return; const t = window.setInterval(() => tick((n) => n + 1), 30_000); return () => window.clearInterval(t); }, [savedAt]);
   const savedText = savedAt == null ? "" : Date.now() - savedAt < 60_000 ? tr("Saved just now") : tr("Saved {x} min ago", String(Math.floor((Date.now() - savedAt) / 60_000)));
   // The business logo (no longer asked on Create Account): tap the header mark to add or change it. Saved on the account at once.
@@ -243,7 +258,8 @@ function SetupScreen({ acct, onDone }: { acct: Account; onDone: () => void }) {
   const setupFamily = selectedIndustry as IndustryFamilyId | undefined;
   // The chosen types, main first (a legacy "Other" label is kept as typed); the feature ticks start from them.
   const chosenTypes = [...new Set([d.businessType === "Other" ? d.otherType.trim() : d.businessType, ...d.extraBusinessTypes].filter(Boolean))];
-  const features: Features = { ...currentFeatures(draftTypes(d)), ...(d.features ?? {}) };
+  const featureDraft = setupTypeFeatures(initialTypes, draftTypes(d), d.features ?? {});
+  const features: Features = { ...currentFeatures(draftTypes(d)), ...featureDraft };
   shopWord = sellingPlaceName(draftTypes(d));
   shopTypes = draftTypes(d);
   typeChosen = chosenTypes.length > 0;
@@ -337,6 +353,7 @@ function SetupScreen({ acct, onDone }: { acct: Account; onDone: () => void }) {
     if (!features.counters) return 0;
     if (r.type !== "shop") return 1;
     if (plan.countersPerShop) return plan.counters;
+    if (plan.id === "business") return Math.max(1, setupCounterCount(r), setupCounterCount(r) + plan.counters - countersUsed);
     const others = live.filter((x) => x.type === "shop" && x.key !== r.key).reduce((n, x) => n + Math.max(1, x.counters ?? 1), 0);
     return Math.max(1, plan.counters - others);
   };
@@ -399,17 +416,20 @@ function SetupScreen({ acct, onDone }: { acct: Account; onDone: () => void }) {
   // Manage Access opens over this page (the same People & Access panels as Settings); nothing navigates away.
   const openAccess = (section = "Users & Login Accounts", locationId: string | null = null) => { setManaging(null); setAccessSiteId(locationId); setAccess(section); };
   const saveLater = () => {
-    try { saveDraft(d); toast.success(tr("Setup saved on this device. Continue any time.")); }
+    if (counterProblem) { toast.error(tr(counterProblem)); return; }
+    try { saveDraft({ ...d, features: featureDraft }); toast.success(tr("Setup saved on this device. Continue any time.")); }
     catch {
       // Photos can be larger than the device lets a draft keep: save the rest, and keep the photos on this page until activation.
-      try { saveDraft({ ...d, rows: d.rows.map(({ photos: _p, logo: _l, ...r }) => r) }); toast.success(tr("Setup saved on this device. Photos are kept only until you leave this page.")); }
+      try { saveDraft({ ...d, features: featureDraft, rows: d.rows.map(({ photos: _p, logo: _l, ...r }) => r) }); toast.success(tr("Setup saved on this device. Photos are kept only until you leave this page.")); }
       catch { toast.error(tr("This device has no room to save the setup")); }
     }
   };
   /** Activate first checks every field (the first problem is focused), then shows a short summary to confirm; only "Activate now"
    *  saves locations, people and the account in one go. Success is said only after it saved. */
   const activate = () => {
-    if (activating || !check()) return;
+    if (activating) return;
+    if (counterProblem) { toast.error(tr(counterProblem)); return; }
+    if (!check()) return;
     setConfirmActivate(true);
   };
   const activateNow = () => {
@@ -417,7 +437,7 @@ function SetupScreen({ acct, onDone }: { acct: Account; onDone: () => void }) {
     setConfirmActivate(false);
     setActivating(true);
     try {
-      activateSetup(d);
+      activateSetup({ ...d, features: featureDraft });
       applyCountryDefaults(place.country || acct.country);
       toast.success(tr("Your business is set up"));
       // Straight to the apps (owner, 2026-11-24: the quick add-a-product / sell-it walkthrough is gone).
@@ -448,9 +468,9 @@ function SetupScreen({ acct, onDone }: { acct: Account; onDone: () => void }) {
   const shownSlots = filledSlots.length ? filledSlots : tableSlots.slice(0, 1);
   // Two glass panels, Locations 1–5 and 6–10 (owner, 2026-11-23): every place the plan allows, real ones filled in, free ones ready to use.
   // Only real locations (owner, 2026-11-23): one shop fills the page alone; more than five split into two columns. No empty rows.
-  const panels = shownSlots.length <= 5 ? [shownSlots] : [shownSlots.slice(0, 5), shownSlots.slice(5, 10)];
+  const panels = laptopSetup ? laptopLocationPanels(tableSlots.map(({ r }) => r)) : shownSlots.length <= 5 ? [shownSlots] : [shownSlots.slice(0, 5), shownSlots.slice(5, 10)];
   // Counters are shared out from the plan's total (Business 20): how many are given to shops so far.
-  const countersUsed = live.filter((x) => x.type === "shop").reduce((n, x) => n + Math.max(1, x.counters ?? 1), 0);
+  const countersUsed = live.reduce((total, row) => total + (plan.id === "business" ? setupCounterCount(row) : row.type === "shop" ? Math.max(1, row.counters ?? 1) : 0), 0);
   const links = live.filter(isStorage).map((w) => ({ w, shops: live.filter((r) => r.type === "shop" && r.connected?.includes(w.key)) })).filter((x) => x.shops.length);
   const placeName = (k: string) => { const r = live.find((x) => x.key === k); return r ? r.name || r.code : ""; };
   const savedPlaceName = (id: string) => live.find((r) => r.savedId === id)?.name || records.find((l) => l.id === id)?.name || "";
@@ -465,14 +485,14 @@ function SetupScreen({ acct, onDone }: { acct: Account; onDone: () => void }) {
   const [moveIn, setMoveIn] = useState<{ files?: File[] | undefined } | null>(null);
   const [dragging, setDragging] = useState(false);
   const hasFiles = (e: React.DragEvent) => [...e.dataTransfer.types].includes("Files");
-  return <div className={cn("bsetup", compact && "is-compact")}
+  const setupAddUser = <button type="button" className={`bsetup-co-btn is-add${loginFull ? " is-full" : ""}`} title={loginFull ? tr(SLOTS_FULL) : undefined} onClick={addUser}><UserPlus aria-hidden /> {tr("Add User")}</button>;
+  const setupSave = <ShopButton variant="outline" className="bsetup-later" disabled={activating} onClick={saveLater}><Save aria-hidden /> {tr("Save")}</ShopButton>;
+  return <div className={cn("bsetup", compact && "is-compact", laptopSetup && "is-laptop-mockup")}
     onDragOver={(e) => { if (!hasFiles(e) || moveIn) return; e.preventDefault(); setDragging(true); }}
     onDragLeave={(e) => { if (e.currentTarget === e.target) setDragging(false); }}
     onDrop={(e) => { if (!hasFiles(e) || moveIn) return; e.preventDefault(); setDragging(false); const list = [...e.dataTransfer.files]; if (list.length) setMoveIn({ files: list }); }}>
     {dragging && <div className="bsetup-dropping" onDragLeave={() => setDragging(false)}><Upload aria-hidden /><b>{tr("Drop to bring your business over")}</b><small>{tr("Excel, CSV or zip from Odoo, QuickBooks, Zoho, Loyverse, Sage or any spreadsheet")}</small></div>}
     {moveIn && <GlassPage label={tr("Bring your business over")} onClose={() => setMoveIn(null)}><MoveInPanel tr={tr} files={moveIn.files} onClose={() => setMoveIn(null)} /></GlassPage>}
-    {/* Help is one tap away (owner, 2026-11-25). */}
-    <a data-plain="1" className="bsetup-help" href={`https://wa.me/${SUPPORT.whatsapp}?text=${encodeURIComponent(tr("Hello DataQuill Solutions, I need help with Business Setup."))}`} target="_blank" rel="noopener noreferrer" title={tr("Need help? WhatsApp us")}><MessageCircle aria-hidden /> <span>{tr("Need help?")}</span></a>
     <header className="bsetup-head">
       {/* Left: the business's own logo from Create Account (or the DataQuill mark), the title, and the country and currency given at
           sign-up. Middle: where this page sits in getting started. Right: what Activate does, then Activate. */}
@@ -482,16 +502,16 @@ function SetupScreen({ acct, onDone }: { acct: Account; onDone: () => void }) {
           <span className="bsetup-head-logo-edit" aria-hidden><Camera /></span>
         </button>
         <input ref={logoFile} hidden type="file" accept="image/*" onChange={(e) => { pickHeadLogo(e.target.files?.[0]); e.target.value = ""; }} />
-        <h1 className="bsetup-title">{tr("Business Setup")}</h1>
+        <h1 className="bsetup-title">{laptopSetup && <Hammer aria-hidden className="bsetup-title-tool" />}{tr("Business Setup")}</h1>
         <span className="bsetup-head-sub">
         <button type="button" className="bsetup-head-meta bsetup-place-btn" title={tr("Change country and currency")} onClick={() => setPlaceOpen(true)}>{[countryName, currencyShown].filter(Boolean).join(" · ") || tr("Country & currency")} <Pencil aria-hidden /></button>
         {savedText && (compact ? <span className="bsetup-saved is-icon" role="status" title={savedText} aria-label={savedText}><Save aria-hidden /></span> : <span className="bsetup-saved" role="status"><span className="bsetup-saved-text">{savedText}</span></span>)}
         </span>
       </div>
       {!compact && <ol className="bsetup-steps" aria-label={tr("Getting started")}>
-        <li className="is-done" title={tr("Create Account")}><CircleCheck aria-hidden /> {tr("Account")}</li>
-        <li className="is-done" title={tr("Choose plan")}><CircleCheck aria-hidden /> {tr("Plan")}</li>
-        <li className="is-now" aria-current="step" title={tr("Business Setup")}><span>3</span> {tr("Setup")}</li>
+        <li className="is-done" title={tr("Create Account")}><CircleCheck aria-hidden /> {laptopSetup && "1 "}{tr("Account")}</li>
+        <li className={cn((!laptopSetup || acct.plan) && "is-done")} title={tr("Choose plan")}>{(!laptopSetup || acct.plan) && <CircleCheck aria-hidden />} {laptopSetup && "2 "}{tr("Plan")}</li>
+        <li className="is-now" aria-current="step" title={tr("Business Setup")}>{laptopSetup ? `3 ${tr("Setup")}` : <><span>3</span> {tr("Setup")}</>}</li>
         <li><span>4</span> {tr("Activate")}</li>
       </ol>}
       <div className="bsetup-head-actions">
@@ -509,6 +529,7 @@ function SetupScreen({ acct, onDone }: { acct: Account; onDone: () => void }) {
         <span style={{ width: `${Math.round((readyCount / ready.length) * 100)}%` }} />
       </div>
     </header>
+    <SampleHeaderBadge />
 
     {/* Always fully open (owner, 2026-11-23): documents, features and every company button show; there is no Less/More. */}
     <section className="bsetup-toprow bsetup-profile is-more" aria-label={tr("Business details")}>
@@ -520,18 +541,18 @@ function SetupScreen({ acct, onDone }: { acct: Account; onDone: () => void }) {
           <label className="bsetup-field bsetup-phone"><span>{tr("Primary phone")}</span>
             <input id="bsetup-phone" className="inventory-input" inputMode="tel" autoComplete="tel" value={d.phone ?? ""} aria-invalid={!!problem(undefined, "phone")} onChange={(e) => set({ phone: e.target.value })} placeholder="+254 7XX XXX XXX" />
           </label>
-          {morePhones ? <div className="bsetup-extra-phones">
+          {morePhones || laptopSetup ? <div className="bsetup-extra-phones">
             <label className="bsetup-field bsetup-phone2"><span>{tr("Second phone")}</span><input id="bsetup-phone2" className="inventory-input" inputMode="tel" value={d.phone2 ?? ""} aria-invalid={!!problem(undefined, "phone2")} onChange={(e) => set({ phone2: e.target.value })} placeholder={tr("Optional")} /></label>
             <label className="bsetup-field bsetup-phone3"><span>{tr("Third phone")}</span><input id="bsetup-phone3" className="inventory-input" inputMode="tel" value={d.phone3 ?? ""} aria-invalid={!!problem(undefined, "phone3")} onChange={(e) => set({ phone3: e.target.value })} placeholder={tr("Optional")} /></label>
           </div> : !compact && <button type="button" className="bsetup-link-btn bsetup-more-phones" onClick={() => setMorePhones(true)}><Plus aria-hidden /> {tr("Add phone")}</button>}
         </div>
-        <label className="bsetup-field"><span>{tr("Industry")} <i aria-hidden>*</i></span>
+        <label className="bsetup-field bsetup-industry-field"><span>{tr("Industry")} <i aria-hidden>*</i></span>
           <IndustrySelect id="bsetup-industry" value={selectedIndustry} keep={isIndustryFamilyId(acct.industryFamilyId) ? acct.industryFamilyId : undefined} onChange={(id) => {
             if (!isIndustryFamilyId(id) || id === selectedIndustry) return;
             set({ industryFamilyId: id, businessType: "", otherType: "", extraBusinessTypes: [] });
           }} />
         </label>
-        <div className="bsetup-field"><span>{tr("Business Type")}{selectedIndustry === "trade" ? <small> ({tr("Optional")})</small> : <i aria-hidden> *</i>}</span>
+        <div className="bsetup-field bsetup-type-field"><span role="heading" aria-level={2}>{tr("Business Type")}{selectedIndustry === "trade" ? <small> ({tr("Optional")})</small> : <i aria-hidden> *</i>}</span>
           {!chosenTypes.length && <span className="bsetup-arrow-hint" role="note" title={tr("Choose your business type here")}><b aria-hidden>↓</b> {tr("Choose here")}</span>}
           <TypePicker id="bsetup-business-type" emptyLabel={tr("Choose business type")} industry={selectedIndustry} value={chosenTypes} invalid={!!problem(undefined, "businessType")}
             onChange={(types) => set({ businessType: types[0] ?? "", otherType: "", extraBusinessTypes: types.slice(1) })} />
@@ -544,7 +565,7 @@ function SetupScreen({ acct, onDone }: { acct: Account; onDone: () => void }) {
             {!!d.businessDocuments?.length && <button type="button" className="bsetup-doc-count" title={tr("See uploaded documents")} onClick={() => setDocsOpen(true)}><FileText aria-hidden /> {d.businessDocuments.length}</button>}
           </div>
         </div>
-        {compact ? <span className="bsetup-pop-wrap bsetup-more-wrap">
+        {compact && <span className="bsetup-pop-wrap bsetup-more-wrap">
           <button type="button" className="bsetup-co-btn is-more" aria-haspopup="menu" aria-expanded={pop === "more"} onClick={() => setPop(pop === "more" ? null : "more")}><MoreHorizontal aria-hidden /> {tr("More")} <ChevronDown aria-hidden /></button>
           {pop === "more" && <span className="bsetup-import-menu bsetup-more-menu" role="menu">
             {!morePhones && <button type="button" role="menuitem" onClick={() => { setPop(null); setMorePhones(true); }}><Phone aria-hidden /><span><b>{tr("Add phone")}</b><small>{tr("A second or third phone number for the business")}</small></span></button>}
@@ -553,17 +574,17 @@ function SetupScreen({ acct, onDone }: { acct: Account; onDone: () => void }) {
             <button type="button" role="menuitem" onClick={() => { setPop(null); setManaging("company"); }}><Users aria-hidden /><span><b>{tr("Manage Users")}</b><small>{tr("Everyone added to this business")}</small></span></button>
             <button type="button" role="menuitem" onClick={() => { setPop(null); openAccess(); }}><ShieldCheck aria-hidden /><span><b>{tr("Manage Access")}</b><small>{tr("Roles, permissions and invitations")}</small></span></button>
           </span>}
-        </span> : <div className="bsetup-company-actions" role="group" aria-label={tr("Company-wide actions")}>
-          <button type="button" className={`bsetup-co-btn is-add${loginFull ? " is-full" : ""}`} title={loginFull ? tr(SLOTS_FULL) : undefined} onClick={addUser}><UserPlus aria-hidden /> {tr("Add User")}</button>
+        </span>}
+      </div>
+      {!compact && selectedIndustry === "trade" && <div className="bsetup-feature-row"><span className="bsetup-feature-title" role="heading" aria-level={2}>{tr("Business Features")}</span><FeatureChecks className="bsetup-feature-checks" types={chosenTypes} value={features} onChange={(p) => set({ features: { ...(d.features ?? {}), ...p } })} /></div>}
+      {!compact && <div className="bsetup-company-actions" role="group" aria-label={tr("Company-wide actions")}>
+          {!laptopSetup && setupAddUser}
           <button type="button" className="bsetup-co-btn is-owner" onClick={() => setOwnerInfo(true)}><Pencil aria-hidden /> {tr("Edit Owner")}</button>
           <button type="button" className="bsetup-co-btn is-users" onClick={() => setManaging("company")}><Users aria-hidden /> {tr("Manage Users")}</button>
           <button type="button" className="bsetup-co-btn is-access" title={tr("Set role templates and individual employee permissions, review invitations, reset access and suspend or reactivate logins. Business Setup and Settings use the same employee and permission records.")} onClick={() => openAccess()}><ShieldCheck aria-hidden /> {tr("Manage Access")}</button>
+          {laptopSetup && setupAddUser}
         </div>}
-      </div>
-      {!compact && selectedIndustry === "trade" && <div className="bsetup-feature-row"><span>{tr("Business Features")}</span><FeatureChecks className="bsetup-feature-checks" types={chosenTypes} value={features} onChange={(p) => set({ features: { ...(d.features ?? {}), ...p } })} /></div>}
-      {!compact && <div className="bsetup-save-row">
-        <ShopButton variant="outline" className="bsetup-later" disabled={activating} onClick={saveLater}><Save /> {tr("Save")}</ShopButton>
-      </div>}
+      {!compact && <div className="bsetup-save-row">{setupSave}</div>}
     </section>
     {readyOpen && <GlassPage label={tr("Ready to sell")} onClose={() => { setReadyOpen(false); setReadyStart(undefined); }}><ReadyToSell s={s} start={readyStart} onClose={() => { setReadyOpen(false); setReadyStart(undefined); }} /></GlassPage>}
     {historyOpen && <GlassPage label={tr("Setup history")} onClose={() => setHistoryOpen(false)}>
@@ -590,6 +611,7 @@ function SetupScreen({ acct, onDone }: { acct: Account; onDone: () => void }) {
       <header className="bsetup-strip">
         {/* Import's three choices sit on the strip itself, beside Add Shop / Add Warehouse (owner, 2026-11-24, every screen size). */}
         <span className="bsetup-import-row" role="group" aria-label={tr("Import")}>
+          {laptopSetup && <span className="bsetup-move-from">{tr("Move from")} <span aria-hidden>&rarr;</span></span>}
           <button type="button" className="bsetup-import-other bsetup-imp-btn" title={tr("Bring products, customers, suppliers and balances from Odoo, QuickBooks, Zoho, Loyverse or Excel")} onClick={() => setMoveIn({})}><Upload aria-hidden /> {tr("From another system")}</button>
           <button type="button" className="bsetup-import-other bsetup-imp-btn" disabled={full} title={full ? tr("All your plan's locations are in use") : tr("Add many shops and warehouses from a CSV or Excel sheet (Type, Name, Phone, Number, Address)")} onClick={() => sheetInput.current?.click()}><FileText aria-hidden /> {tr("Spreadsheet")}</button>
           <button type="button" className="bsetup-import-other bsetup-imp-btn is-history" title={tr("Who changed what in setup")} onClick={() => setHistoryOpen(true)}><History aria-hidden /> {tr("History")}</button>
@@ -603,35 +625,51 @@ function SetupScreen({ acct, onDone }: { acct: Account; onDone: () => void }) {
         </span>}
         {/* Named and unfinished shops apart (owner, 2026-11-24): a shop row with a blank name (or only the placeholder text) is unfinished.
             Display only; Sites and remaining still count every location row. */}
-        <span className="bsetup-strip-count" role="status">{namedLocations} {tr(namedLocations === 1 ? "named location" : "named locations")}{notNamed > 0 && <> · {notNamed} {tr("not named")}</>}{stores > 0 && <> · {stores} {tr(stores === 1 ? "warehouse" : "warehouses")}</>}{untypedRows > 0 && <> · {untypedRows} {tr("without a type")}</>}</span>
+        <span className="bsetup-strip-count" role="status">
+          {namedLocations} {tr(namedLocations === 1 ? "named location" : "named locations")}
+          {laptopSetup ? (notNamed > 0 && <span className="bsetup-unnamed-count"> · {notNamed} {tr(notNamed === 1 ? "unnamed location" : "unnamed locations")}</span>) : <>
+            {notNamed > 0 && <> ? {notNamed} {tr("not named")}</>}{stores > 0 && <> ? {stores} {tr(stores === 1 ? "warehouse" : "warehouses")}</>}{untypedRows > 0 && <> ? {untypedRows} {tr("without a type")}</>}
+          </>}
+        </span>
         <input ref={sheetInput} hidden type="file" accept=".csv,.xlsx,.xls" onChange={(e) => { void addFromSheet(e.target.files); e.target.value = ""; }} />
         {/* Only when the panel has no Add tile of its own (5 or 10 locations shown), so the two never repeat each other. */}
         {!full && <span className="bsetup-add">
           <button type="button" className="bsetup-add-btn is-location" onClick={addLocation}><Plus aria-hidden /> {tr("Add location")}</button></span>}
         <span className="bsetup-strip-summary" role="group" aria-label={tr("Plan Usage & Summary")}>
         <span className={cn("bsetup-strip-usage", (live.length > plan.locations || logins.used > logins.total) && "has-problem")}>
-          <span>{tr("Accounts")} <b>{logins.used}/{logins.total}</b></span><span>{tr("Managers")} <b>{logins.usedManagers}/{logins.managers}</b></span><span>{tr("Staff")} <b>{logins.usedStaff}/{logins.staff}</b></span><span>{tr("Sites")} <b>{live.length}/{plan.locations}</b></span><span>{tr("Counters")} <b>{countersUsed}/{plan.countersPerShop ? `${plan.counters} ${tr("each")}` : plan.counters}</b></span><span><b>{Math.max(0, plan.locations - live.length)}</b> {tr("remaining")}</span>
+          <span>{tr("Accounts")} <b>{logins.used}/{logins.total}</b></span><span>{tr("Managers")} <b>{logins.usedManagers}/{logins.managers}</b></span><span>{tr("Staff")} <b>{logins.usedStaff}/{logins.staff}</b></span><span>{tr("Sites")} <b>{live.length}/{plan.locations}</b></span><span>{tr("Counters")} <b>{countersUsed}/{plan.countersPerShop ? `${plan.counters} ${tr("each")}` : plan.counters}</b></span><span>{plan.id === "business" ? <><b>{Math.max(0, plan.counters - countersUsed)}</b> {tr("counter slots left")}</> : <><b>{Math.max(0, plan.locations - live.length)}</b> {tr("remaining")}</>}</span>
         </span>
-        <span className="bsetup-strip-plan bsetup-plan-card"><Crown aria-hidden /><span className="bsetup-plan-card-name"><small>{trial ? tr("Free trial") : tr("Your plan")}</small><b>{plan.name}</b></span><b className="bsetup-plan-card-price">${price.amount}{tr(price.period === "year" ? "/yr" : "/mo")}</b><button type="button" className="bsetup-info" aria-label={tr("How plan limits work")} title={tr("How plan limits work")} onClick={() => setInfo(true)}><Info /></button></span>
+        <span className="bsetup-strip-plan bsetup-plan-card"><Crown aria-hidden /><span className="bsetup-plan-card-name">{!trial && <small>{tr("Your plan")}</small>}<b>{plan.name}</b></span><b className="bsetup-plan-card-price">${price.amount}{tr(price.period === "year" ? "/yr" : "/mo")}</b><button type="button" className="bsetup-info" aria-label={tr("How plan limits work")} title={tr("How plan limits work")} onClick={() => setInfo(true)}><Info /></button></span>
         </span>
         {compact && <ShopButton variant="outline" className="bsetup-later bsetup-strip-save" disabled={activating} onClick={saveLater}><Save /> {tr("Save")}</ShopButton>}
       </header>
       {/* Locations 1-5, and 6-10 beside them once there are more than five (the second panel also shows the plan's free places). */}
       <div className={cn("bsetup-tables", panels.length > 1 && "is-two")}>
-      {panels.map((group, gi) => <div key={gi} className={cn("bsetup-table", features.counters && "has-counters")} role="table" aria-label={`${tr("Locations")} ${gi * 5 + 1}-${gi * 5 + 5}`}>
-          <div className="bsetup-panel-head" role="row"><b role="columnheader">{panels.length === 1 ? tr("Locations") : `${tr("Locations")} ${gi * 5 + 1}–${gi * 5 + group.length}`}</b>{features.counters && <span role="columnheader" className="is-counters">{tr("Counters")}</span>}<span role="columnheader" className="is-phone">{tr("Phone")}</span><span role="columnheader" className="is-code">{tr("No.")}</span></div>
-          {group.map(({ n, r }) => r ? <LocationEntryRow key={r.key} r={r} n={n} tr={tr} nameProblem={problem(r.key, "name")} codeProblem={problem(r.key, "code")} phoneProblem={problem(r.key, "phone")} placeholder={suggestedCode(r)} counterMax={counterMax(r)} showCounters={features.counters} onCounters={(value) => setRow(r.key, { counters: value })} canImport={!!r.savedId} onImport={() => setImporting({ kind: "Products", at: r.savedId })} canRemove={r.savedId !== MAIN_LOCATION && live.length > 1} selected={editingRow?.key === r.key} onType={(type) => changeType(r, type)} onPlace={(type) => (r.type === "shop" ? setRow(r.key, { placeType: type || undefined, untyped: undefined }) : changeType(r, "shop", type || undefined))} onName={(name) => setRow(r.key, { name })} onPhone={(phone) => setRow(r.key, { phone })} onCode={(code) => setRow(r.key, { code })} onEdit={() => setEditingRow({ key: r.key })} onRemove={() => removeRow(r)} />
-            : <LocationEntryRow key={`slot-${n}`} n={n} tr={tr} showCounters={features.counters} onType={(type) => addRowAt(n, type as "shop" | "store")} onPlace={(type) => addRowAt(n, "shop", type)} />)}
-          {group.length < 5 && (gi === panels.length - 1) && <div className="bsetup-add-slot" style={{ gridRow: `span ${5 - group.length}` }}>
+      {panels.map((group, gi) => {
+        const first = gi * 5 + 1;
+        const last = first + (laptopSetup ? 4 : group.length - 1);
+        const renderRow = ({ n, r }: (typeof group)[number]) => r ? <LocationEntryRow key={r.key} r={r} n={n} tr={tr} wrapName={laptopSetup} nameProblem={problem(r.key, "name")} codeProblem={problem(r.key, "code")} phoneProblem={problem(r.key, "phone")} placeholder={suggestedCode(r)} counterMax={counterMax(r)} showCounters={features.counters} onCounters={(value) => setRow(r.key, { counters: value })} canImport={!!r.savedId} onImport={() => setImporting({ kind: "Products", at: r.savedId })} canRemove={r.savedId !== MAIN_LOCATION && live.length > 1} selected={editingRow?.key === r.key} onType={(type) => changeType(r, type)} onPlace={(type) => (r.type === "shop" ? setRow(r.key, { placeType: type || undefined, untyped: undefined }) : changeType(r, "shop", type || undefined))} onName={(name) => setRow(r.key, { name })} onPhone={(phone) => setRow(r.key, { phone })} onCode={(code) => setRow(r.key, { code })} onEdit={() => setEditingRow({ key: r.key })} onRemove={() => removeRow(r)} />
+            : laptopSetup ? <div key={n} className="bsetup-vacant-slot" aria-hidden="true" /> : <LocationEntryRow key={`slot-${n}`} n={n} tr={tr} showCounters={features.counters} onType={(type) => addRowAt(n, type as "shop" | "store")} onPlace={(type) => addRowAt(n, "shop", type)} />;
+        const showHint = !laptopSetup && group.length < 5 && gi === panels.length - 1;
+        const hint = <div className="bsetup-add-slot" style={{ gridRow: `span ${5 - group.length}` }}>
             {full ? <span>{tr("All your plan's locations are in use")}</span> : <>
               <span className="bsetup-add-slot-hint"><b aria-hidden>↑</b> {tr("Use + Add location at the top to add another place")}</span>
               <small>{Math.max(0, plan.locations - live.length)} {tr("remaining")}</small></>}
-          </div>}
-        </div>)}
+          </div>;
+        const tableClass = cn("bsetup-table", features.counters && "has-counters");
+        return <div key={gi} className={tableClass} role="table" aria-label={`${tr("Locations")} ${first}-${first + 4}`}>
+          <div className="bsetup-panel-head" role="row"><b role="columnheader">{panels.length === 1 ? tr("Locations") : `${tr("Locations")} ${first}–${last}`}</b>{features.counters && <span role="columnheader" className="is-counters">{tr("Counters")}</span>}<span role="columnheader" className="is-phone">{tr("Phone")}</span><span role="columnheader" className="is-code">{tr("No.")}</span></div>
+          {group.map(renderRow)}
+          {showHint && hint}
+        </div>;
+      })}
       </div>
       {problems.filter((p) => p.key && (p.field === "type" || p.field === "name" || p.field === "code" || p.field === "phone")).slice(0, 3).map((p) => <p key={p.key! + p.field} role="alert" className="bsetup-problem">{tr("Entry")} {live.find((r) => r.key === p.key)?.slotNumber ?? live.findIndex((r) => r.key === p.key) + 1}: {tr(p.message)}</p>)}
       {userProblems.slice(0, 2).map((p) => <p key={p.message} role="alert" className="bsetup-problem">{tr(p.message)}</p>)}
       {links.length > 0 && <p className="bsetup-links" title={links.map(({ w, shops }) => `${w.name || w.code} → ${shops.map((x) => x.name || x.code).join(", ")}`).join(" · ")}>{links.map(({ w, shops }) => `${w.name || w.code} → ${shops.map((x) => x.name || x.code).join(", ")}`).join(" · ")} · {tr("Authorized inventory visibility")}</p>}
+      <footer className="bsetup-help-row">
+        <a data-plain="1" className="bsetup-help" href={`https://wa.me/${SUPPORT.whatsapp}?text=${encodeURIComponent(tr("Hello DataQuill Solutions, I need help with Business Setup."))}`} target="_blank" rel="noopener noreferrer" title={tr("Need help? WhatsApp us")}><MessageCircle aria-hidden /> <span>{tr("Need help?")}</span></a>
+      </footer>
     </section>
 
     {confirmRemove && <GlassNotice title={confirmRemove.rows.length === 1 ? `${tr("Delete")} · ${confirmRemove.rows[0]?.name || confirmRemove.rows[0]?.code || tr("Location")}` : tr("Remove saved locations?")} onClose={() => setConfirmRemove(null)}>
@@ -776,21 +814,20 @@ function LegacyEntryRow({ r, n, tr, nameProblem, codeProblem, phoneProblem, onPh
 
 type LocationEntryProps = {
   r?: SetupRow | undefined; n: number; tr: Tr; nameProblem?: string | undefined; codeProblem?: string | undefined; phoneProblem?: string | undefined; logo?: string | undefined; placeholder?: string | undefined;
-  counterMax?: number | undefined; showCounters?: boolean | undefined; canImport?: boolean | undefined; canRemove?: boolean | undefined; selected?: boolean | undefined;
+  wrapName?: boolean; counterMax?: number | undefined; showCounters?: boolean | undefined; canImport?: boolean | undefined; canRemove?: boolean | undefined; selected?: boolean | undefined;
   onType: (t: erp.LocationType) => void; onPlace: (type: string) => void; onName?: (name: string) => void; onPhone?: (phone: string) => void; onCode?: (code: string) => void;
   onViewLogo?: (() => void) | undefined; onCounters?: (n: number) => void; onImport?: (() => void) | undefined; onEdit?: (() => void) | undefined; onManageUsers?: (() => void) | undefined; onManageAccess?: (() => void) | undefined; onAssignUsers?: (() => void) | undefined; onRemove?: (() => void) | undefined;
 };
-function LocationEntryRow({ r, n, tr, nameProblem, codeProblem, phoneProblem, placeholder, counterMax = 0, showCounters: countersOn = false, canImport = false, canRemove = false, selected = false, onType, onPlace, onName, onPhone, onCode, onCounters, onImport, onEdit, onRemove }: LocationEntryProps) {
+function LocationEntryRow({ r, n, tr, wrapName, nameProblem, codeProblem, phoneProblem, placeholder, counterMax = 0, showCounters: countersOn = false, canImport = false, canRemove = false, selected = false, onType, onPlace, onName, onPhone, onCode, onCounters, onImport, onEdit, onRemove }: LocationEntryProps) {
   const label = r ? placeOf(r) : shopWord;
   const title = r ? r.name || `${tr(label)} ${n}` : `${tr("Location")} ${n}`;
   const { own: choices, other: otherChoices } = shopChoices();
   const value = r && !r.untyped ? r.type === "shop" ? `shop:${placeTypeOf(r) ?? ""}` : r.type : "";
   const hasCounters = !!r && !r.untyped && r.type === "shop" && counterMax > 0;
   const counters = r?.counters ?? 1;
+  const unnamed = wrapName && r && !realName(r);
   const pickType = (v: string) => { if (v.startsWith("shop:")) onPlace(v.slice(5)); else if (v) onType(v as erp.LocationType); };
-  return <div className={cn("bsetup-entry", r && `is-${r.type}`, !r && "is-empty-slot", selected && "is-selected", (nameProblem || codeProblem || phoneProblem) && "has-problem")} role="row">
-    <span className="bsetup-rownum" role="cell" aria-label={`${tr("Row")} ${n}`}>{n}</span>
-    <select id={r ? `bsetup-type-${r.key}` : undefined} className={cn("inventory-input bsetup-type", r?.untyped && "is-untyped")} role="cell" aria-label={`${tr("Type")} · ${title}`} title={r && !r.untyped ? tr(label) : tr("Choose Shop or Warehouse")} value={value} onChange={(e) => pickType(e.target.value)}>
+  const typeSelect = <select id={r ? `bsetup-type-${r.key}` : undefined} className={cn("inventory-input bsetup-type", r?.untyped && "is-untyped")} role={wrapName ? undefined : "cell"} aria-label={`${tr("Type")} · ${title}`} title={r && !r.untyped ? tr(label) : tr("Choose Shop or Warehouse")} value={value} onChange={(e) => pickType(e.target.value)}>
       {!r && <option value="">{tr("Type")}</option>}
       {r?.untyped && <option value="" disabled>{tr("Choose a place")}</option>}
       {!typeChosen && r?.type === "shop" && !r.untyped && <option value={value}>{tr(label)}</option>}
@@ -798,12 +835,20 @@ function LocationEntryRow({ r, n, tr, nameProblem, codeProblem, phoneProblem, pl
       {choices.map((c) => <option key={c.value} value={c.value}>{tr(c.label)}</option>)}{otherChoices.length > 0 && <optgroup label={tr("Other shop types")}>{otherChoices.map((c) => <option key={c.value} value={c.value}>{tr(c.label)}</option>)}</optgroup>}
       <option value="store">{tr("Warehouse")}</option>
       {r?.type === "warehouse" && <option value="warehouse">{`${tr("Warehouse")} (${tr("older")})`}</option>}
-    </select>
-    <span className="bsetup-cell-name" role="cell">{r ? <input id={`bsetup-name-${r.key}`} className="inventory-input bsetup-name-input" required aria-label={`${tr(`${label} Name`)} ${n}`} aria-invalid={!!nameProblem} title={nameProblem ? tr(nameProblem) : r.name || undefined} value={r.name} placeholder={tr(r.untyped ? "Location name" : r.type === "shop" ? "e.g. Kariakor Branch" : "e.g. Industrial Area Warehouse")} onChange={(e) => onName?.(e.target.value)} /> : <span className="bsetup-ghost">{tr("Location name")}</span>}</span>
+    </select>;
+  return <div className={cn("bsetup-entry", r && `is-${r.type}`, !r && "is-empty-slot", selected && "is-selected", unnamed && "is-unnamed", (nameProblem || codeProblem || phoneProblem) && "has-problem")} role="row">
+    <span className="bsetup-rownum" role="cell" aria-label={`${tr("Row")} ${n}`}>{n}</span>
+    {wrapName ? <span className="bsetup-type-display" role="cell">
+      <span aria-hidden>{tr(r?.untyped ? "Choose a place" : label)}</span>
+      {typeSelect}
+    </span> : typeSelect}
+    <span className="bsetup-cell-name" role="cell">{r ? (wrapName
+      ? <textarea rows={2} id={`bsetup-name-${r.key}`} className="inventory-input bsetup-name-input" required aria-label={`${tr(`${label} Name`)} ${n}`} aria-invalid={!!nameProblem} title={nameProblem ? tr(nameProblem) : undefined} value={r.name} placeholder={tr(unnamed ? "Unnamed location" : r.untyped ? "Location name" : r.type === "shop" ? "e.g. Kariakor Branch" : "e.g. Industrial Area Warehouse")} onChange={(e) => onName?.(e.target.value.replace(/[\r\n]+/g, " "))} />
+      : <input id={`bsetup-name-${r.key}`} className="inventory-input bsetup-name-input" required aria-label={`${tr(`${label} Name`)} ${n}`} aria-invalid={!!nameProblem} title={nameProblem ? tr(nameProblem) : r.name || undefined} value={r.name} placeholder={tr(r.untyped ? "Location name" : r.type === "shop" ? "e.g. Kariakor Branch" : "e.g. Industrial Area Warehouse")} onChange={(e) => onName?.(e.target.value)} />) : <span className="bsetup-ghost">{tr("Location name")}</span>}</span>
     {countersOn && <span className="bsetup-cell-counters" role="cell">{hasCounters ? <select className="bsetup-counter" aria-label={`${tr("Counters")} · ${title}`} title={`${tr("Counters")} (≤ ${counterMax})`} value={counters} onChange={(e) => onCounters?.(Number(e.target.value))}>{Array.from({ length: Math.max(counterMax, counters) }, (_, i) => i + 1).map((x) => <option key={x} value={x} disabled={x > counterMax}>{x}</option>)}</select> : <span className="bsetup-counter is-none" aria-label={tr("No counters")}>–</span>}</span>}
     <span className="bsetup-cell-phone" role="cell">{r ? <input id={`bsetup-phone-${r.key}`} type="tel" inputMode="tel" autoComplete="off" className="inventory-input bsetup-loc-phone" aria-label={`${tr("Phone")} · ${title} (${tr("Optional")})`} aria-invalid={!!phoneProblem} title={phoneProblem ? tr(phoneProblem) : tr("This location's phone, printed on its receipts. Empty: the business number.")} value={r.phone ?? ""} placeholder={tr("Phone")} onChange={(e) => onPhone?.(e.target.value)} /> : <span className="bsetup-ghost">{tr("Phone")}</span>}</span>
     <span className="bsetup-cell-code" role="cell">{r ? <input id={`bsetup-code-${r.key}`} className="inventory-input bsetup-code" aria-label={`${tr(`${label} No.`)} ${n} (${tr("Optional")})`} aria-invalid={!!codeProblem} title={codeProblem ? tr(codeProblem) : r.code || `${placeholder ?? ""} · ${tr("given on activation if left empty")}`} value={r.code} placeholder={placeholder} onChange={(e) => onCode?.(e.target.value.toUpperCase())} /> : <span className="bsetup-ghost">{tr("Number")}</span>}</span>
-    <span className="bsetup-cell-upload" role="cell"><button type="button" className="bsetup-row-btn is-import" disabled={!r || !canImport} aria-label={`${tr("Import Data")} · ${title}`} title={r && canImport ? tr("Upload products for this location") : tr("Upload products here after Activate")} onClick={onImport}><Upload aria-hidden className="bsetup-row-btn-icon" /><span className="bsetup-row-btn-text">{tr("Import Data")}</span></button></span>
+    <span className="bsetup-cell-upload" role="cell"><button type="button" className="bsetup-row-btn is-import" disabled={!r || !canImport} aria-label={`${tr("Import Data")} · ${title}`} title={r && canImport ? tr("Upload products for this location") : tr("Upload products here after Activate")} onClick={onImport}><Upload aria-hidden className="bsetup-row-btn-icon" /><span className="bsetup-row-btn-text">{tr("Import Data")}</span>{wrapName && <span className="bsetup-row-upload-label" aria-hidden>{tr("Upload")}</span>}</button></span>
     <span className="bsetup-cell-edit" role="cell"><button type="button" className="bsetup-row-btn is-edit" disabled={!r} aria-label={`${tr("Edit")} · ${title}`} title={tr("Logo, details, counters, stock visibility, users and access for this location")} onClick={onEdit}><Pencil aria-hidden className="bsetup-row-btn-icon" /><span className="bsetup-row-btn-text">{tr("Edit")}</span></button></span>
     <span className="bsetup-cell-delete" role="cell"><button type="button" className="bsetup-row-btn is-delete" disabled={!r || !canRemove} aria-label={`${tr("Delete")} · ${title}`} title={r && !canRemove ? tr("The first location stays. Rename it or change its type.") : `${tr("Delete")} · ${title}`} onClick={onRemove}><Trash2 aria-hidden className="bsetup-row-btn-icon" /><span className="bsetup-row-btn-text">{tr("Delete")}</span></button></span>
   </div>;

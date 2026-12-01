@@ -15,13 +15,13 @@ describe("read-only reconciliation", () => {
     const close = vi.fn();
     render(<Reconciliation accounts={[{method:"cash",name:"Cash",amount:315000},{method:"bank",name:"Bank",amount:100}]} currency="KSh" tr={(x) => x} onClose={close} />);
     fireEvent.change(screen.getByLabelText("Verified actual balance"), {target:{value:"316000"}});
-    expect(screen.getByRole("status").textContent).toContain("KSh 1,000");
+    expect(screen.getByRole("status").textContent).toContain("1,000 KSh");
     expect(screen.getByRole("status").textContent).toContain("Extra");
     expect(screen.getByText("Comparison only. No adjustment is posted.")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Account"), {target:{value:"bank"}});
     expect((screen.getByLabelText("Verified actual balance") as HTMLInputElement).value).toBe("");
     fireEvent.change(screen.getByLabelText("Verified actual balance"), {target:{value:"75"}});
-    expect(screen.getByRole("status").textContent).toContain("KSh -25 · Short");
+    expect(screen.getByRole("status").textContent).toContain("-25 KSh · Short");
     fireEvent.click(screen.getByRole("button", {name:"Reconcile Account"}));
     expect(screen.getByText("Comparison complete")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", {name:"Close"}));
@@ -35,7 +35,7 @@ describe("dashboard money pages", () => {
     const accounts = [{ method: "cash", name: "Cash", amount: 1000 }, { method: "bank", name: "Bank", amount: 500 }];
     const { rerender } = render(<CashClosing expected={1000} closed={false} currency="KSh" tr={(x) => x} onClose={close} onSave={saveCash} />);
     fireEvent.change(screen.getByLabelText("Actual cash"), { target: { value: "900" } });
-    expect(screen.getByRole("status").textContent).toContain("KSh -100");
+    expect(screen.getByRole("status").textContent).toContain("-100 KSh");
     expect((screen.getByRole("button", { name: "Confirm Cash Closing" }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(screen.getByLabelText("Reason"), { target: { value: "Short" } });
     fireEvent.click(screen.getByRole("button", { name: "Confirm Cash Closing" }));

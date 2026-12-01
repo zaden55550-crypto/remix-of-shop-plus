@@ -136,6 +136,24 @@ describe("Sales by payment method doughnut", () => {
     } finally { window.matchMedia = previous; }
   });
 
+  it("keeps the sample edge available without an active trial", async () => {
+    const previous = window.matchMedia;
+    window.matchMedia = vi.fn((query: string) => ({ matches: query.includes("pointer: fine"), addEventListener: () => {}, removeEventListener: () => {} })) as unknown as typeof window.matchMedia;
+    try {
+      signIn();
+      const account = JSON.parse(localStorage.getItem("shopbook.account")!);
+      localStorage.setItem("shopbook.account", JSON.stringify({ ...account, demo: true }));
+      const { container } = render(<Dashboard />);
+      const sample = await screen.findByRole("button", { name: "Show sample shop information" });
+      expect(screen.queryByRole("button", { name: "Show ERP Trial" })).toBeNull();
+      expect(container.querySelector(".dash-edge-row")?.contains(sample)).toBe(true);
+      fireEvent.click(sample);
+      expect(screen.getByRole("region", { name: "Sample shop" }).textContent).toContain("Nothing here is real");
+      fireEvent.click(screen.getByRole("button", { name: "Hide sample shop information" }));
+      expect(container.querySelector(".dash-reveals")).toBeNull();
+    } finally { window.matchMedia = previous; }
+  });
+
   it("keeps the compact payment layout without the laptop header strip", async () => {
     const width = window.screen.width, height = window.screen.height, ua = window.navigator.userAgent;
     Object.defineProperty(window.screen, "width", { configurable: true, value: 430 });

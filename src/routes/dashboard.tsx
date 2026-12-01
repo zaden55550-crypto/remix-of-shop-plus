@@ -3,6 +3,8 @@ import type { ViewSearch } from "@/lib/deep-link";
 import { GlobalApplicationHeader } from "@/components/shopbook/global-application-header";
 import { MoneyAmount, moneyAmountLabel } from "@/components/shopbook/money-amount";
 import { DashboardFitCell } from "@/components/shopbook/dashboard-fit-cell";
+import { DocHead, PrintPreview } from "@/components/shopbook/print";
+import { createPortal } from "react-dom";
 import { CurvedSliceLabel, donutLabelStyle } from "@/components/shopbook/dashboard-donut-label";
 import { KPI_COLOR } from "@/components/shopbook/kpi";
 import { Component, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
@@ -22,6 +24,7 @@ import {
   ChevronRight,
   ChevronUp,
   Info,
+  Printer,
   Coins,
   CreditCard,
   Landmark,
@@ -45,11 +48,11 @@ import { readSettings, DEFAULT_SETTINGS } from "@/lib/settings-config";
 import { activeCounter, activeShop, atShop, cashSession, cashUp, MAIN_LOCATION, methodLabel, namedAccounts, payLines, selectShop, empty, stockStatus, type Method, type Sale, type ErpState } from "@/lib/erp";
 import { floatBalances, floatDeposit, floatTransfer, totalMoney } from "@/lib/finance";
 import { store, trialDaysLeft } from "@/lib/shopbook";
+import { leaveSampleShop } from "@/lib/sample-shop";
 import { tillCashier } from "@/lib/till-cashier";
 import { ERP_KEY } from "@/lib/outbox";
 import { cn } from "@/lib/utils";
 import { TrialBanner } from "@/components/shopbook/trial-banner";
-import { inSampleShop, leaveSampleShop } from "@/lib/sample-shop";
 import { SetupChecklist } from "@/components/shopbook/setup-checklist";
 import { ALERT_GO, businessAlerts, dashboardView } from "@/lib/dashboard";
 import { cardFigure, toCurrencySymbol } from "@/lib/exact-amount";
@@ -176,7 +179,7 @@ function KpiFigures({ value, curr, chip, inline }: { value: number; curr: string
 /** Laptop-only trial tab; the regular banner stays mounted on smaller devices and for trial notices. */
 function DashboardTrialTab({ open, onToggle }: { open: boolean; onToggle: () => void }) {
   const { tr } = useLanguage();
-  return <div className="dash-trial-edge"><button type="button" className="dash-trial-edge-tab" onClick={onToggle} aria-label={tr(open ? "Hide ERP Trial" : "Show ERP Trial")} aria-expanded={open} aria-controls="dash-trial-row"><span className="dash-edge-label">{tr("ERP trial")}</span><span className="dash-edge-arrow" aria-hidden="true">{open ? "‹" : "›"}</span></button></div>;
+  return <div className="dash-trial-edge"><button type="button" className="dash-trial-edge-tab account-edge-handle" onClick={onToggle} aria-label={tr(open ? "Hide ERP Trial" : "Show ERP Trial")} aria-expanded={open} aria-controls="dash-trial-row"><span className="dash-edge-label">{tr("ERP trial")}</span><span className="dash-edge-arrow" aria-hidden="true">{open ? "‹" : "›"}</span></button></div>;
 }
 
 const PAY_COLOR: Record<string, string> = { cash: "#22c55e", mpesa: "#2563eb", bank: "#a855f7", credit: "#facc15" };
@@ -335,6 +338,7 @@ export default function Dashboard() {
   const [showAlerts, setShowAlerts] = useState(false);
   const [showApprovals, setShowApprovals] = useState(false);
   const [showPayments, setShowPayments] = useState(false);
+  const [printPayments, setPrintPayments] = useState(false);
   const [showTrial, setShowTrial] = useState(false);
   const [showSample, setShowSample] = useState(false);
   const [showReconciliation, setShowReconciliation] = useState(false);
@@ -406,8 +410,8 @@ export default function Dashboard() {
   // Four indicators, two by two. POS cash-up and sync problems surface in Actionable Alerts when they need attention.
   const attention: { go?: Go; press?: () => void; label: string; icon: LucideIcon; color: string; value: string; exact?: string; state: "ok" | "warn" | "bad" }[] = [
     { go: GO.lowStock, label: tr("Low Stock"), icon: PackageOpen, color: KPI_COLOR.warn, value: `${v.lowStock} ${tr("Items")}`, state: v.lowStock > 0 ? "warn" : "ok" },
-    { go: GO.payables, label: tr("Payables"), icon: Building2, color: KPI_COLOR.bad, value: `${cur} ${compactFmt(v.payables.amount)}`, exact: exactFmt(cur, v.payables.amount), state: v.payables.amount > 0 ? "bad" : "ok" },
-    { go: GO.receivables, label: tr("Receivables"), icon: Users, color: KPI_COLOR.good, value: `${cur} ${compactFmt(v.receivables.amount)}`, exact: exactFmt(cur, v.receivables.amount), state: v.receivables.amount > 0 ? "warn" : "ok" },
+    { go: GO.payables, label: tr("Payables"), icon: Building2, color: KPI_COLOR.bad, value: moneyAmountLabel(cur, compactFmt(v.payables.amount)), exact: exactFmt(cur, v.payables.amount), state: v.payables.amount > 0 ? "bad" : "ok" },
+    { go: GO.receivables, label: tr("Receivables"), icon: Users, color: KPI_COLOR.good, value: moneyAmountLabel(cur, compactFmt(v.receivables.amount)), exact: exactFmt(cur, v.receivables.amount), state: v.receivables.amount > 0 ? "warn" : "ok" },
     { label: tr("Approvals"), icon: CheckSquare, color: KPI_COLOR.profit, value: `${reviews.length} ${tr("Pending")}`, state: reviews.length ? "warn" : "ok", press: () => setShowApprovals(true) },
   ];
   // Each payment method by the business's own name; Credit is what is still owed, so it reads "Unpaid (credit)" in its own last row.
@@ -424,7 +428,7 @@ export default function Dashboard() {
 
 
   return (
-    <div ref={screenRef} data-fitted="" data-trial-open={showTrial ? "true" : undefined} data-compact-expanded={(laptopDefault && showSample) ? "true" : undefined} className={cn("dashboard-screen relative min-h-screen w-full text-foreground pb-20 font-sans select-none antialiased bg-background bg-[radial-gradient(ellipse_80%_50%_at_50%_-10%,rgba(56,189,248,0.08),transparent_70%),radial-gradient(ellipse_60%_40%_at_100%_100%,rgba(16,185,129,0.05),transparent_70%)] dark:bg-[radial-gradient(ellipse_80%_50%_at_50%_-10%,rgba(56,189,248,0.10),transparent_70%),radial-gradient(ellipse_60%_40%_at_100%_100%,rgba(16,185,129,0.07),transparent_70%)] bg-fixed", compact && "is-compact-dashboard", laptopReference && "is-laptop-reference")}>
+    <div ref={screenRef} data-fitted="" data-trial-open={showTrial ? "true" : undefined} className={cn("dashboard-screen relative min-h-screen w-full text-foreground pb-20 font-sans select-none antialiased bg-background bg-[radial-gradient(ellipse_80%_50%_at_50%_-10%,rgba(56,189,248,0.08),transparent_70%),radial-gradient(ellipse_60%_40%_at_100%_100%,rgba(16,185,129,0.05),transparent_70%)] dark:bg-[radial-gradient(ellipse_80%_50%_at_50%_-10%,rgba(56,189,248,0.10),transparent_70%),radial-gradient(ellipse_60%_40%_at_100%_100%,rgba(16,185,129,0.07),transparent_70%)] bg-fixed", compact && "is-compact-dashboard", laptopReference && "is-laptop-reference")}>
       {/* 1. HEADER: the one shared application header; the Dashboard adds its period picker */}
       <header className="sticky top-0 z-40">
         <GlobalApplicationHeader
@@ -467,13 +471,13 @@ export default function Dashboard() {
           </Link>
         </div>
 
-        {laptopEdgeTabs && (account.plan === "trial" && daysLeft > 0 || inSampleShop()) && <div className="dash-edge-row">
+        {laptopEdgeTabs && ((account.plan === "trial" && daysLeft > 0) || account.demo) && <div className="dash-edge-row">
           {account.plan === "trial" && daysLeft > 0 && <DashboardTrialTab open={showTrial} onToggle={() => setShowTrial((open) => !open)} />}
-          {inSampleShop() && <button type="button" className="dash-sample-edge" aria-label={tr(showSample ? "Hide sample shop information" : "Show sample shop information")} aria-expanded={showSample} aria-controls="dash-sample-row" onClick={() => setShowSample((open) => !open)}><span className="dash-edge-arrow" aria-hidden="true">{showSample ? "›" : "‹"}</span><span className="dash-edge-label">{tr("Sample")}</span></button>}
+          {account.demo && <button type="button" className="dash-trial-edge-tab dash-sample-handle account-edge-handle" aria-label={tr(showSample ? "Hide sample shop information" : "Show sample shop information")} aria-expanded={showSample} aria-controls="dash-sample-row" onClick={() => setShowSample((open) => !open)}><span className="dash-edge-arrow" aria-hidden="true">{showSample ? "›" : "‹"}</span><span className="dash-edge-label">{tr("Sample")}</span></button>}
         </div>}
-        {laptopDefault && (showTrial || showSample) && <div className="dash-reveals">
-          {account.plan === "trial" && daysLeft > 0 && showTrial && <div id="dash-trial-row" className="dash-trial-row" role="region" aria-label={tr("ERP Trial")}><strong>{tr("ERP Trial")}</strong><strong>{daysLeft} {tr(daysLeft === 1 ? "day left" : "days left")}</strong><Link to="/plans">{tr("Explore Plans")} →</Link></div>}
-          {inSampleShop() && showSample && <div id="dash-sample-row" className="dash-sample-row" role="region" aria-label={tr("Sample shop")}><button type="button" className="dash-sample-exit" onClick={() => { leaveSampleShop(); window.location.replace("/"); }}>{tr("Exit")}</button><button type="button" onClick={() => { leaveSampleShop(); window.location.replace("/signup"); }}>{tr("Create my business")}</button><strong>{tr("This is a sample business")} · {tr("Nothing here is real")}</strong></div>}
+        {laptopDefault && (showTrial || (laptopEdgeTabs && showSample && account.demo)) && <div className="dash-reveals">
+          {account.plan === "trial" && daysLeft > 0 && showTrial && <div id="dash-trial-row" className="dash-trial-row account-edge-reveal" role="region" aria-label={tr("ERP Trial")}><strong>{tr("ERP Trial")}</strong><strong>{daysLeft} {tr(daysLeft === 1 ? "day left" : "days left")}</strong><Link to="/plans">{tr("Explore Plans")} →</Link></div>}
+          {laptopEdgeTabs && showSample && account.demo && <div id="dash-sample-row" className="dash-sample-row account-edge-reveal" role="region" aria-label={tr("Sample shop")}><strong>{tr("This is a sample business")} · {tr("Nothing here is real")}</strong><button type="button" onClick={() => { leaveSampleShop(); window.location.replace("/signup"); }}>{tr("Create my business")}</button><button type="button" onClick={() => { leaveSampleShop(); window.location.replace("/"); }}>{tr("Exit")}</button></div>}
         </div>}
 
         {phoneDashboard && <div className="dash-phone-layout">
@@ -616,7 +620,11 @@ export default function Dashboard() {
                   </tbody>
                 </table>
                 </div>
-                {laptopDefault && paymentListTotal}
+                {laptopDefault && <footer className="dash-pay-list-total dash-pay-footer">
+                  <strong>{tr("Total")} {laptopEdgeTabs && <button type="button" className="dash-pay-print" aria-label={tr("Print payment methods")} title={tr("Print payment methods")} onClick={() => setPrintPayments(true)}><Printer aria-hidden /></button>}</strong>
+                  <MoneyAmount className="dash-payment-total-amount" currency={cur} digits={Math.round(v.payTotal).toLocaleString()} />
+                  <strong>{v.payTotal > 0 ? "100%" : "0%"}</strong>
+                </footer>}
               </div>
             </div>
             <div className="dash-pay-totals">
@@ -690,6 +698,16 @@ export default function Dashboard() {
       {/* 14. SHOPBOT: shared floating icon + right-docked panel (same as every app) */}
 
       {showApprovals && <GlassPage label={tr("Approvals")} onClose={() => setShowApprovals(false)} narrow><div className="dash-popup-content"><h2>{tr("Approvals")}</h2><p>{tr("Open a row to see the sale, the return or the cash-up. Nothing is changed from here.")}</p><ReviewList items={reviews} tr={tr} /><button type="button" onClick={() => setShowApprovals(false)}>{tr("Close")}</button></div></GlassPage>}
+      {printPayments && createPortal(<PrintPreview title="Sales by Payment Method" onClose={() => setPrintPayments(false)}>
+        <DocHead shop={account.shopName || ""} title={tr("Sales by Payment Method")} />
+        <table className="pm-print dash-payment-print w-full">
+          <thead><tr><th scope="col">{tr("Payment Method")}</th><th scope="col">{tr("Amount")}</th><th scope="col">{tr("Share")}</th></tr></thead>
+          <tbody>
+            {payRows.map((p) => <tr key={p.method}><td>{p.name}</td><td><MoneyAmount currency={cur} digits={Math.round(p.amount).toLocaleString()} /></td><td>{p.pct.toFixed(1)}%</td></tr>)}
+            <tr className="font-bold"><td>{tr("Total")}</td><td><MoneyAmount currency={cur} digits={Math.round(v.payTotal).toLocaleString()} /></td><td>{v.payTotal > 0 ? "100%" : "0%"}</td></tr>
+          </tbody>
+        </table>
+      </PrintPreview>, document.body)}
       {showPayments && <GlassPage label={tr("Payments")} onClose={() => setShowPayments(false)} narrow><div className="dash-popup-content"><h2>{tr("Payments")}</h2><p>{tr("These amounts are how the sale was marked. A bank or M-Pesa confirmation appears here only after that provider accepts the payment.")}</p><table className="dash-pay-desk"><thead><tr><th>{tr("Payment Method")}</th><th>{tr("Recorded")}</th><th>{tr("Not confirmed")}</th></tr></thead><tbody>{payRows.map((p) => <tr key={p.method}><td>{p.name}</td><td>{exactFmt(cur, p.amount)}</td><td>{p.method === "credit" ? tr("Credit") : tr("Not confirmed")}</td></tr>)}</tbody></table><button type="button" onClick={() => setShowPayments(false)}>{tr("Close")}</button></div></GlassPage>}
       {showReconciliation && <Reconciliation accounts={v.working.accounts} currency={cur} tr={tr} compact={laptopEdgeTabs} shop={account.shopName || ""} onClose={() => setShowReconciliation(false)} />}
       {showCash && <CashClosing compact={laptopEdgeTabs} expected={cashSession(cashState).expected} opening={cashSession(cashState).opening} initialShop={cashShop} shop={account.shopName || ""} shops={staff ? [] : cashState.locations.filter((l) => l.active !== false && (l.type === "shop" || l.type === "store")).map((l) => { const session = cashSession(cashState, activeCounter(cashState, l.id), l.id); return { id: l.id, name: l.name, opening: session.opening, expected: session.expected, closed: tillClosedToday(cashState, undefined, l.id) }; })} closed={tillClosedToday(s)} currency={cur} tr={tr} onClose={() => setShowCash(false)} onPickShop={(id) => { if (id !== activeShop(s)) selectShop(id); }} onSave={(counted, note) => cashUp(counted, note)} />}

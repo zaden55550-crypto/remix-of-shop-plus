@@ -175,16 +175,15 @@
   :root:not(#dq-dash) .dashboard-screen:not(.is-compact-dashboard) .dash-sample-edge,
   :root:not(#dq-dash) body:has(.dashboard-screen:not(.is-compact-dashboard)) .dash-trial-edge-tab {
     position:static; transform:none; display:flex; align-items:center; justify-content:center; gap:.3em !important;
-    width:auto !important; min-width:24px !important; height:15px !important; padding:0 .4em !important;
+    width:auto !important; min-width:24px !important; height:var(--account-edge-height, 15px) !important; padding:0 .4em !important;
     border:1px solid var(--lg-rim); border-radius:999px;
-    background:var(--lg-sheen), var(--lg-fill) !important;
-    box-shadow:var(--lg-shadow); color:var(--d-text) !important;
-    font:800 10px/1 "Times New Roman",serif !important; white-space:nowrap; cursor:pointer;
+    background:var(--account-edge-orange) !important;
+    box-shadow:var(--lg-shadow); color:var(--account-edge-ink) !important;
+    font:var(--account-edge-font, 800 10px/1 "Times New Roman", serif) !important; white-space:nowrap; cursor:pointer;
   }
   :root:not(#dq-dash) .dashboard-screen:not(.is-compact-dashboard) .dash-trial-edge-tab { flex-direction:row; }
   :root:not(#dq-dash) .dashboard-screen:not(.is-compact-dashboard) .dash-sample-edge { order:0; margin-inline-start:auto; }
-  :root:not(#dq-dash) .dashboard-screen:not(.is-compact-dashboard) .dash-edge-arrow { display:inline-block; font-size:12px; line-height:1; }
-  :root:not(.dark):not(#dq-dash) .dashboard-screen:not(.is-compact-dashboard) :is(.dash-trial-edge-tab,.dash-sample-edge) { color:#102b48 !important; }
+  :root:not(#dq-dash) .dashboard-screen:not(.is-compact-dashboard) .dash-edge-arrow { display:inline-block; font-size:var(--account-edge-arrow-size, 12px); line-height:1; }
   :root:not(#dq-dash) .dashboard-screen:not(.is-compact-dashboard) :is(.dash-trial-edge-tab,.dash-sample-edge):focus-visible { outline:3px solid #67e8f9; outline-offset:2px; }
   :root:not(#dq-dash) .dashboard-screen:not(.is-compact-dashboard) .dash-wb-foot > :is(.dash-wb-net,.dash-wb-shortcut,.dash-wb-footer-link) { min-height:2.65em !important; font-size:1.04em !important; }
   :root:not(.dark):not(#dq-dash) .dashboard-screen:not(.is-compact-dashboard) .dash-wb-footer-link .dash-money small { color:#ffe66d !important; -webkit-text-fill-color:#ffe66d !important; opacity:1 !important; }

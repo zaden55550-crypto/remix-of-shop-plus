@@ -1,7 +1,7 @@
 // Business / Shop Setup: plan limits, location numbers, the login allowance and the all-or-nothing activation.
 import { beforeEach, describe, expect, it } from "vitest";
 import * as erp from "@/lib/erp";
-import { activateSetup, countTypes, loginSummary, readDraft, resize, rowsFromRecords, saveDraft, setupPlan, suggestCode, validate, type SetupDraft, type SetupRow } from "@/lib/business-setup";
+import { activateSetup, countTypes, fitDraftToPlan, laptopLocationPanels, loginSummary, readDraft, resize, rowsFromRecords, saveDraft, setupPlan, setupTypeFeatures, suggestCode, validate, type SetupDraft, type SetupRow } from "@/lib/business-setup";
 import { listLocations, locationUsage, saveLocation } from "@/lib/locations";
 import { store } from "@/lib/shopbook";
 import { BUSINESS_TYPES as APPROVED_BUSINESS_TYPES, INDUSTRIES, validateIndustryCatalogue } from "@/lib/industry-config";
@@ -15,7 +15,64 @@ const draft = (rows: SetupRow[], extra: Partial<SetupDraft> = {}): SetupDraft =>
 
 beforeEach(() => localStorage.clear());
 
+describe("laptop locations and Business counter capacity", () => {
+  it.each([9, 10])("places %i location rows in two five-slot panels", (count) => {
+    const rows = Array.from({ length: count }, (_, index) => row(String(index + 1), "shop", index === 7 ? "" : `Shop ${index + 1}`, ""));
+    const [left, right] = laptopLocationPanels(rows);
+    expect(left?.map(({ r }) => r)).toEqual(rows.slice(0, 5));
+    expect(right?.map(({ n }) => n)).toEqual([6, 7, 8, 9, 10]);
+    expect(right?.[2]?.r?.name).toBe("");
+    expect(right?.[4]?.r).toBe(rows[9]);
+  });
+
+  it("saves 19 and 20 counters, rejects 21, and leaves sites and logins independent", () => {
+    account("business");
+    const [main] = rowsFromRecords(erp.load());
+    const update = (counters: number) => activateSetup(draft([{ ...main!, counters }]));
+    update(19);
+    expect(rowsFromRecords(erp.load())[0]?.counters).toBe(19);
+    expect(loginSummary("business", [], [], []).staff).toBe(20);
+    update(20);
+    expect(rowsFromRecords(erp.load())[0]?.counters).toBe(20);
+    expect(() => update(21)).toThrow(/20 counters in total/);
+    expect(() => saveLocation({ name: "New shop", type: "shop" })).toThrow(/20 counters in total/);
+    expect(locationUsage(erp.load()).available).toBe(9);
+    expect(rowsFromRecords(erp.load())[0]?.counters).toBe(20);
+    update(19);
+    expect(rowsFromRecords(erp.load())[0]?.counters).toBe(19);
+  });
+
+  it("preserves legacy saved allocations above the cap and allows a partial reduction", () => {
+    account("business");
+    const [main] = rowsFromRecords(erp.load());
+    const location = saveLocation({ id: main!.savedId!, name: "Main shop", type: "shop", counters: 20 });
+    erp.commit((state) => { state.locations.find((entry) => entry.id === location.id)!.counters = 22; });
+    const loaded = draft(rowsFromRecords(erp.load()));
+    expect(fitDraftToPlan(loaded, setupPlan(store.get())).rows[0]?.counters).toBe(22);
+    activateSetup(loaded);
+    expect(rowsFromRecords(erp.load())[0]?.counters).toBe(22);
+    activateSetup(draft([{ ...loaded.rows[0]!, counters: 21 }]));
+    expect(rowsFromRecords(erp.load())[0]?.counters).toBe(21);
+  });
+});
+
 describe("approved industry catalogue", () => {
+  it.each([
+    ["Supermarket", { counters: true, priceLevels: true }],
+    ["Pharmacy", { prescriptions: true }],
+    ["Wholesale Business", { counters: true, priceLevels: true }],
+    ["Electronics Shop", { serials: true }],
+    ["Mobile Phones & Accessories", { serials: true }],
+    ["Gas / LPG Dealer", { gas: true }],
+    ["Butchery", { breakdown: true }],
+  ])("uses the existing %s feature preset", (type, expected) => {
+    expect(setupTypeFeatures([], [type], {})).toEqual(expected);
+    expect(setupTypeFeatures([type], [type], {})).toEqual({});
+  });
+  it("keeps explicit draft choices and ignores unknown types", () => {
+    expect(setupTypeFeatures([], ["Pharmacy", "Unknown"], { prescriptions: false, serials: true }))
+      .toEqual({ prescriptions: false, serials: true });
+  });
   it("supplies all approved industries and business types", () => {
     expect(INDUSTRIES).toHaveLength(8);
     expect(APPROVED_BUSINESS_TYPES).toHaveLength(111);
