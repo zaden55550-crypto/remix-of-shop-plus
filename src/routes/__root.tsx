@@ -8,6 +8,7 @@ import { SampleShopBar } from "@/components/shopbook/try-and-tour";
 import { OnePageFit } from "@/components/shopbook/one-page-fit";
 import { IdleLogout } from "@/components/shopbook/idle-logout";
 import { applyLaptopView } from "@/lib/laptop-view";
+import { followCanvas } from "@/lib/canvas-frame";
 import {
   Outlet,
   Link,
@@ -148,10 +149,15 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   errorComponent: ErrorComponent,
 });
 
+const CANVAS_HIDE = `try{if(window.name!=="dq-canvas"&&innerWidth<1100&&matchMedia("(pointer: fine)").matches&&!matchMedia("(pointer: coarse)").matches){var d=document.documentElement;d.style.visibility="hidden";setTimeout(function(){d.style.visibility=""},3000)}}catch(e){}`;
+
 function RootShell({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className="dark">
       <head>
+        {/* A narrow desktop window draws the app in a 1280px frame (src/client.tsx): hidden until that is decided, so the stacked
+            phone design never flashes first. Shown again by the client start, or after 3 s whatever happens. */}
+        <script dangerouslySetInnerHTML={{ __html: CANVAS_HIDE }} />
         <HeadContent />
       </head>
       <body>
@@ -169,6 +175,8 @@ function RootComponent() {
   // The account pages have a size floor (prefs.ts), so the zoom is worked out again whenever the page changes.
   const pathname = useRouterState({ select: (st) => st.location.pathname });
   useEffect(() => { applyUiSize(); }, [pathname]);
+  // The 1280px frame for narrow desktop windows follows page changes (src/lib/canvas-frame.ts).
+  useEffect(() => { followCanvas(pathname); }, [pathname]);
   // Phones and iPads show the laptop layout, shrunk to the screen (laptop-view.ts); re-checked when the device turns.
   useBeforePaint(() => {
     // A phone changing between an app and Applications must not be sized until its width has finished changing.

@@ -7,7 +7,12 @@ const OWN_PHONE_DESIGN = ["/", "/signup", "/terms", "/privacy", "/welcome"];
 export const PHONE_LAPTOP_WIDTH = 900;
 const isPhone = () => Math.min(window.screen.width, window.screen.height) < 600;
 
-function previousLayout() {
+/** The window name of the 1280px frame a narrow desktop window draws the app in (canvas-frame.ts). */
+export const CANVAS_NAME = "dq-canvas";
+/** True inside that frame: the page is already 1280px wide, so it is laid out like a phone drawing the laptop layout. */
+export const insideCanvas = () => typeof window !== "undefined" && window.name === CANVAS_NAME && window.parent !== window;
+
+export function previousLayout() {
   try { return typeof window !== "undefined" && localStorage.getItem(PREVIOUS_LAYOUT_KEY) === "1"; }
   catch { return false; }
 }
@@ -58,6 +63,13 @@ export function applyLaptopView(pathname: string) {
     if (preview === "previous") localStorage.setItem(PREVIOUS_LAYOUT_KEY, "1");
     if (preview === "laptop") localStorage.removeItem(PREVIOUS_LAYOUT_KEY);
   } catch { /* the browser may block storage */ }
+  if (insideCanvas()) {
+    // The frame is already the laptop width and its viewport setting is ignored: only the classes change.
+    const html = document.documentElement;
+    for (const c of ["previous-device-layout", "phone-device", "laptop-view", "vp-switching"]) html.classList.remove(c);
+    html.classList.add("scaled-laptop-layout", "laptop-layout", "in-canvas");
+    return false;
+  }
   const on = laptopViewWanted(pathname);
   // The scale is given exactly (screen width / layout width), so a phone applies it at once instead of zooming in steps.
   const previous = previousLayout();
