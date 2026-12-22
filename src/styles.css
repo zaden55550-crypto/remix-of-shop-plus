@@ -28853,3 +28853,18 @@ html.scaled-laptop-layout .turn-sideways button { padding: 10px 22px; font-size:
 /* ShopBot on the Apps page is smaller (owner, 2026-12-22). `scale` leaves `transform`, used for carrying it, alone. */
 body:has(.apps-glass) > .shopbot-fab { scale: .72; transform-origin: bottom right; }
 /* ===== END INVENTORY ONE-ROW TOOLBARS ===== */
+
+/* ===== PHONE SCREENS STAY PUT (owner, 2026-12-22; fill-screen.ts dockLists) =====
+   Phones and tablets drawing the laptop layout: the page never scrolls as a whole. Long lists are capped by dockLists and scroll
+   inside their own glass card with their column headings pinned; the KPI cards stay at the top of the content area when the rest
+   still has to scroll. Laptops are unchanged. */
+html.scaled-laptop-layout [data-docked] { overflow-y: auto !important; overscroll-behavior: contain; scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
+html.scaled-laptop-layout [data-docked] thead { position: sticky; top: 0; z-index: 2; background-color: color-mix(in oklab, var(--background) 94%, transparent); }
+html.scaled-laptop-layout body { overscroll-behavior: none; }
+html.scaled-laptop-layout .fit-screen .inventory-content { overscroll-behavior: contain; }
+html.scaled-laptop-layout:not(#dq-dash) .fit-screen .inventory-content .kpi-row:not(.glass-card .kpi-row, [role="dialog"] .kpi-row) {
+  position: sticky !important; top: 0; z-index: 6;
+  background-color: color-mix(in oklab, var(--background) 92%, transparent);
+  box-shadow: 0 6px 10px -6px color-mix(in oklab, var(--background) 92%, transparent);
+}
+/* ===== END PHONE SCREENS STAY PUT ===== */

@@ -20,7 +20,13 @@ function overflowOf(box: HTMLElement) {
     over = Math.max(over, e.scrollHeight - e.clientHeight);
   }
   // The whole document scrolling counts too (a page whose body grew past the screen).
-  if (box.matches(PAGES)) over = Math.max(over, document.documentElement.scrollHeight - document.documentElement.clientHeight);
+  if (box.matches(PAGES)) {
+    over = Math.max(over, document.documentElement.scrollHeight - document.documentElement.clientHeight);
+    // A row of the page's own grid whose content runs out of it (Plans on a phone held sideways: the feature lists ran out of
+    // their cards and over the links below), even though the page box itself has nothing below its bottom edge.
+    for (const row of box.children) if (row instanceof HTMLElement && row.clientHeight > 40 && getComputedStyle(row).position !== "fixed")
+      over = Math.max(over, row.scrollHeight - row.clientHeight);
+  }
   // A window taller than the screen makes its backdrop scroll instead of itself.
   const host = box.closest("[role=dialog]")?.parentElement;
   if (host && host !== document.body) over = Math.max(over, host.scrollHeight - host.clientHeight);
