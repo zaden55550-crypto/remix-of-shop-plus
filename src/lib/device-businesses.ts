@@ -8,7 +8,7 @@ const ACCOUNT = "shopbook.account";
 /** Keys that belong to the business on this device (records, account, settings, sessions, online sign-in). */
 const ours = (k: string) => k.startsWith("shopbook") || k.startsWith("sb-");
 /** Device preferences, not business data: they stay for whoever uses the device. */
-const DEVICE_KEYS = new Set(["shopbook.deviceId", "shopbook.language", "shopbook.uiSize", "shopbook.textSize", "shopbook.theme", "shopbook.phoneLayout", "shopbook.rotateHint", "shopbook.shopbotSpot", "shopbook.planCurrency", "shopbook.hintsSeen"]);
+const DEVICE_KEYS = new Set(["shopbook.deviceId", "shopbook.language", "shopbook.uiSize", "shopbook.textSize", "shopbook.theme", "shopbook.phoneLayout", "shopbook.previousLayout", "shopbook.rotateHint", "shopbook.shopbotSpot", "shopbook.planCurrency", "shopbook.hintsSeen"]);
 const isBusinessKey = (k: string) => ours(k) && !DEVICE_KEYS.has(k);
 
 type Saved = { name: string; email: string; savedAt: number; keys: Record<string, string> };

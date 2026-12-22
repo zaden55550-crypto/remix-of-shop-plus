@@ -1,5 +1,4 @@
-// First-time hints (owner, 2026-11-23): the first time each main screen opens, one short tip explains it; "Got it" hides it for good
-// on this device. Mounted once in __root, so every screen gets it without changes.
+// First-time tips are shown once per screen and dismiss themselves after a few seconds.
 import { useEffect, useState } from "react";
 import { useLocation } from "@tanstack/react-router";
 import { Lightbulb, X } from "lucide-react";
@@ -21,6 +20,10 @@ export const HINTS: Record<string, string> = {
 };
 const KEY = "shopbook.hintsSeen";
 const seen = (): string[] => { try { return JSON.parse(localStorage.getItem(KEY) || "[]"); } catch { return []; } };
+export const HINT_DURATION_MS = 4500;
+function rememberHint(page: string) {
+  try { localStorage.setItem(KEY, JSON.stringify([...new Set([...seen(), page])])); } catch { /* storage is optional */ }
+}
 
 export function FirstTimeHint() {
   const { tr } = useLanguage();
@@ -29,9 +32,16 @@ export function FirstTimeHint() {
   const [show, setShow] = useState<string | null>(null);
   const { onClick: _tap, ...drag } = useDraggable("shopbook.dashboardHintSpot", () => {}, true);
   // Read after mount (device storage is never read during the first render); only for a signed-in owner or employee.
-  useEffect(() => { setShow(HINTS[page] && store.signedIn() && !seen().includes(page) ? page : null); }, [page]);
-  if (!show) return null;
-  const done = () => { try { localStorage.setItem(KEY, JSON.stringify([...new Set([...seen(), show])])); } catch { /* shown again next time */ } setShow(null); };
+  useEffect(() => {
+    const saved = seen();
+    const showPage = HINTS[page] && store.signedIn() && !saved.includes(page);
+    setShow(showPage ? page : null);
+    if (!showPage) return;
+    const timer = window.setTimeout(() => { rememberHint(page); setShow(null); }, HINT_DURATION_MS);
+    return () => window.clearTimeout(timer);
+  }, [page]);
+  if (!show || show !== page) return null;
+  const done = () => { rememberHint(show); setShow(null); };
   const dashboard = show === "dashboard";
   return <div className={dashboard ? "first-hint is-dashboard-hint" : "first-hint"} role="status"
     data-moved={dashboard && drag.style ? "true" : undefined}

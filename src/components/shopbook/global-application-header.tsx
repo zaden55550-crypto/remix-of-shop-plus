@@ -1,11 +1,13 @@
 // The one application header: every one of the 13 apps renders this component, so changing it changes them all.
 // < Apps | Online — SHOP NAME / app name — notifications · theme · calendar · profile. Styles: the dash-header block in styles.css.
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { X } from "lucide-react";
 import { Type, Bell, Building2, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, Info, LayoutGrid, MapPin, Moon, Settings as SettingsIcon, Store, Sun, Users } from "lucide-react";
 import { APPS } from "@/lib/shopbook";
 import { ConnectionStatus } from "@/components/shopbook/connection-status";
-import { businessView, shopView, useErp } from "@/components/shopbook/product-search";
+import { useBusinessErp, useErp, useShopErp } from "@/components/shopbook/product-search";
 import { useTheme } from "@/components/shopbook/ui";
 import { useLanguage } from "@/hooks/use-language";
 import { cachedAnnouncements, dismissedIds, visibleAnnouncements, type Announcement } from "@/lib/announcements";
@@ -19,7 +21,7 @@ import { store, trialDaysLeft } from "@/lib/shopbook";
 import { inSampleShop, leaveSampleShop } from "@/lib/sample-shop";
 import { SampleHeaderBadge } from "@/components/shopbook/try-and-tour";
 import { ANALYTICS_PERIODS, type HeaderPeriod } from "@/lib/period";
-import { setTextSize, usePrefs } from "@/lib/prefs";
+import { setTextSize, TEXT_SIZES, usePrefs } from "@/lib/prefs";
 import { cn } from "@/lib/utils";
 
 const POPOVER = "absolute end-0 top-full mt-1.5 z-50 rounded-xl border border-border/60 dark:border-white/10 backdrop-blur-xl shadow-2xl dark:shadow-[inset_0_1px_1px_rgba(255,255,255,0.12)]";
@@ -40,15 +42,26 @@ export function NotificationBell({ s, open, setOpen, launcher = false, badges = 
     { count: badges["purchases"] ?? 0, label: APP_BADGE_LABEL.purchases, to: "/purchases", search: { menu: "Orders & Invoices", sub: "Purchase Orders" } },
   ] as const;
   const label = count ? `${tr("Notifications")}: ${count}` : tr("Notifications");
-  return (
-    <div className="dash-bell-wrap relative">
-      <button type="button" onClick={() => setOpen(!open)} className={launcher ? "apps-gbtn apps-bell cursor-pointer relative" : "dash-hbtn dash-round dash-bell"} title={label} aria-label={label} aria-expanded={open}>
-        <Bell aria-hidden="true" />
-        {count > 0 && <span className="dash-bell-count">{count}</span>}
-      </button>
-      {open && (
-        <div className={cn(POPOVER, "dash-bell-pop bg-popover/95")}>
-          <div className="dash-bell-title">{tr("Notifications")}</div>
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [drawer, setDrawer] = useState(false);
+  useEffect(() => {
+    if (!launcher || !window.matchMedia) return;
+    const media = window.matchMedia("(min-width: 1100px)");
+    const update = () => setDrawer(media.matches && document.documentElement.matches(".laptop-layout:not(.scaled-laptop-layout)"));
+    update();
+    window.addEventListener("resize", update);
+    return () => window.removeEventListener("resize", update);
+  }, [launcher]);
+  const host = open && drawer ? trigger.current?.closest(".apps-glass") : null;
+  const close = () => {
+    setOpen(false);
+    trigger.current?.focus();
+  };
+  const panel = open && (
+        <div className={cn(!host && POPOVER, "dash-bell-pop bg-popover/95")}>
+          <div className="dash-bell-title">{tr("Notifications")}
+            {host && <button type="button" autoFocus aria-label={tr("Close")} onClick={close}><X size={18} /></button>}
+          </div>
           {notices.map((n) => (
             <div key={n.id} className="dash-bell-row">
               <Info />
@@ -63,13 +76,45 @@ export function NotificationBell({ s, open, setOpen, launcher = false, badges = 
           {alerts.map((a) => (
             <Link key={a.id} to={a.go.to} search={a.go.search} className="dash-bell-row" onClick={() => setOpen(false)}>
               <i className={`is-${a.tone}`} />
-              <span>{a.title}{a.action && <small className="dash-alert-action">{a.action}</small>}</span>
+              <span data-fit-text={host ? "true" : undefined}>{a.title}{a.action && <small className="dash-alert-action">{a.action}</small>}</span>
               <ChevronRight className="rtl:rotate-180" />
             </Link>
           ))}
           {!count && !alerts.length && !notices.length && <div className="dash-bell-none">{tr("No urgent alerts right now")}</div>}
         </div>
-      )}
+  );
+  return (
+    <div className="dash-bell-wrap relative">
+      <button ref={trigger} type="button" onClick={() => setOpen(!open)} className={launcher ? "apps-gbtn apps-bell cursor-pointer relative" : "dash-hbtn dash-round dash-bell"} title={label} aria-label={label} aria-expanded={open}>
+        <Bell aria-hidden="true" />
+        {count > 0 && <span className="dash-bell-count">{count}</span>}
+      </button>
+      {host ? createPortal(
+        <div id="apps-notifications" className="apps-notification-drawer dash-bell-wrap" onClick={e => {
+          if (e.target === e.currentTarget) close();
+        }} onKeyDown={e => { if (e.key === "Escape") close(); }}>
+          {panel}
+        </div>, host
+      ) : panel}
+    </div>
+  );
+}
+
+function BusinessChoices({ grouped, children }: { grouped: boolean; children: ReactNode }) {
+  const { tr } = useLanguage();
+  const [expanded, setExpanded] = useState(false);
+  const id = useId();
+  if (!grouped) return <>{children}</>;
+  return (
+    <div>
+      <button type="button" className={MENU_ROW} aria-expanded={expanded} aria-controls={id} onClick={() => setExpanded(!expanded)}>
+        <Building2 className="h-3.5 w-3.5 text-emerald-500" />
+        <span className="flex-1">{tr("Manage businesses")}</span>
+        <ChevronDown aria-hidden className={cn("h-4 w-4", expanded && "rotate-180")} />
+      </button>
+      <div id={id} hidden={!expanded} className="max-h-[28vh] overflow-y-auto ps-2">
+        {expanded && children}
+      </div>
     </div>
   );
 }
@@ -106,6 +151,9 @@ export function GlobalApplicationHeader({
   const nav = useNavigate();
   const { tr } = useLanguage();
   const { textSize } = usePrefs();
+  const sizeIndex = TEXT_SIZES.indexOf(textSize);
+  const [appsExpanded, setAppsExpanded] = useState(true);
+  const gridId = useId();
   const { dark, toggle } = useTheme();
   const [calOpen, setCalOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -115,8 +163,8 @@ export function GlobalApplicationHeader({
   const [sample, setSample] = useState(false);
   useEffect(() => { if (compactDashboard) setSample(inSampleShop()); }, [compactDashboard]);
   const whole = useErp();
-  const businessState = businessView(whole);
-  const shopState = shopView(businessState);
+  const businessState = useBusinessErp();
+  const shopState = useShopErp();
   // An owner with several businesses chooses which one they are working in. An employee's login decides theirs, so they get no choice.
   const businesses = store.get()?.staff ? [] : listBusinesses(whole);
   const activeBiz = activeBusiness(whole);
@@ -131,6 +179,11 @@ export function GlobalApplicationHeader({
   const bizName = businesses.find((b) => b.id === activeBiz)?.name || shop;
   const initials = name.trim().split(/\s+/).map((w) => w[0]).filter(Boolean).slice(0, 2).join("").toUpperCase();
   const inventoryHeader = moduleFirst && title === "Inventory";
+  const appMenu = APPS.some((app) => app.id !== "settings" && app.name === title);
+  const groupBusinesses = !store.get()?.staff && appMenu;
+  const avatarShops = shops.length > 1
+    ? [{ id: null, name: tr("All Shops") }, ...shops]
+    : groupBusinesses ? shops : [];
   const go = (to: string) => { setMenuOpen(false); nav({ to }); };
 
   return (
@@ -264,7 +317,7 @@ export function GlobalApplicationHeader({
           <div className="relative">
             <button
               type="button"
-              onClick={() => { setMenuOpen(!menuOpen); setCalOpen(false); setBellOpen(false); }}
+              onClick={() => { setAppsExpanded(true); setMenuOpen(!menuOpen); setCalOpen(false); setBellOpen(false); }}
               className="dash-hbtn dash-round dash-avatar"
               title={name}
               aria-label={tr("Shop Menu")}
@@ -273,7 +326,7 @@ export function GlobalApplicationHeader({
               {initials}
             </button>
             {menuOpen && (
-              <div className={cn(POPOVER, "w-56 bg-popover/90 p-2 space-y-1")}>
+              <div className={cn(POPOVER, "avatar-menu-surface w-56 bg-popover/90 p-2 space-y-1", appMenu && "max-h-[85dvh] overflow-y-auto")}>
                 <div className="px-2 py-1 border-b border-border/60 mb-1">
                   <div className="text-xs font-bold text-foreground truncate">{bizName}</div>
                   <div className="text-[11px] text-muted-foreground flex items-center justify-between mt-0.5">
@@ -281,31 +334,38 @@ export function GlobalApplicationHeader({
                     <Link to="/plans" className="text-primary hover:underline font-semibold">{tr("Manage")}</Link>
                   </div>
                 </div>
-                {/* One business at a time: records are never shown mixed, so there is no "all businesses" choice. */}
-                {businesses.length > 1 && businesses.map((b) => (
-                  <button key={b.id} type="button" onClick={() => { setMenuOpen(false); selectBusiness(b.id); }} className={cn(MENU_ROW, activeBiz === b.id && "font-bold")} aria-pressed={activeBiz === b.id}>
-                    <Building2 className="h-3.5 w-3.5 text-muted-foreground" />
-                    <span className="min-w-0 flex-1 truncate">{b.name}</span>
-                    {activeBiz === b.id && <Check className="h-3.5 w-3.5" />}
-                  </button>
-                ))}
-                {!store.get()?.staff && (
-                  <Link to="/businesses" onClick={() => setMenuOpen(false)} className={MENU_ROW}>
-                    <Building2 className="h-3.5 w-3.5 text-emerald-500" />
-                    <span className="min-w-0 flex-1 truncate">{tr("Manage businesses")}</span>
-                  </Link>
-                )}
-                {shops.length > 1 && [{ id: null as string | null, name: tr("All Shops") }, ...shops].map((l) => (
-                  <button key={l.id ?? "all"} type="button" onClick={() => { setMenuOpen(false); selectShop(l.id); }} className={cn(MENU_ROW, chosen === l.id && "font-bold")} aria-pressed={chosen === l.id}>
-                    <MapPin className="h-3.5 w-3.5 text-muted-foreground" />
-                    <span className="min-w-0 flex-1 truncate">{l.name}</span>
-                    {chosen === l.id && <Check className="h-3.5 w-3.5" />}
-                  </button>
-                ))}
+                <BusinessChoices grouped={groupBusinesses}>
+                  {/* One business at a time: records are never shown mixed, so there is no "all businesses" choice. */}
+                  {businesses.length > 1 && businesses.map((b) => (
+                    <button key={b.id} type="button" onClick={() => { setMenuOpen(false); selectBusiness(b.id); }} className={cn(MENU_ROW, activeBiz === b.id && "font-bold")} aria-pressed={activeBiz === b.id}>
+                      <Building2 className="h-3.5 w-3.5 text-muted-foreground" />
+                      <span className="min-w-0 flex-1 truncate">{b.name}</span>
+                      {activeBiz === b.id && <Check className="h-3.5 w-3.5" />}
+                    </button>
+                  ))}
+                  {!store.get()?.staff && (
+                    <Link to="/businesses" onClick={() => setMenuOpen(false)} className={MENU_ROW}>
+                      <Building2 className="h-3.5 w-3.5 text-emerald-500" />
+                      <span className="min-w-0 flex-1 truncate">{tr(groupBusinesses ? "All Businesses" : "Manage businesses")}</span>
+                    </Link>
+                  )}
+                  {avatarShops.map((l) => (
+                    <button key={l.id ?? "all"} type="button" onClick={() => { setMenuOpen(false); selectShop(l.id); }} className={cn(MENU_ROW, chosen === l.id && "font-bold")} aria-pressed={chosen === l.id}>
+                      <MapPin className="h-3.5 w-3.5 text-muted-foreground" />
+                      <span className="min-w-0 flex-1 truncate">{l.name}</span>
+                      {chosen === l.id && <Check className="h-3.5 w-3.5" />}
+                    </button>
+                  ))}
+                </BusinessChoices>
                 {/* Go straight to another app without going back to the Apps page (owner, 2026-11-26). */}
                 <div className="app-switch" role="group" aria-label={tr("Go to another app")}>
-                  <div className="app-switch-title">{tr("Go to another app")}</div>
-                  <div className="app-switch-grid">
+                  {appMenu ? (
+                    <button type="button" className={cn(MENU_ROW, "justify-between font-bold")} aria-expanded={appsExpanded} aria-controls={gridId} onClick={() => setAppsExpanded(open => !open)}>
+                      {tr("Go to another app")}
+                      <ChevronDown aria-hidden className={cn("h-4 w-4", !appsExpanded && "rotate-180")} />
+                    </button>
+                  ) : <div className="app-switch-title">{tr("Go to another app")}</div>}
+                  <div id={gridId} className="app-switch-grid" style={appMenu && !appsExpanded ? { display: "none" } : undefined}>
                     {APPS.filter((a) => a.name !== title).map((a) => (
                       <button key={a.id} type="button" className="app-switch-btn" title={tr(a.name)} onClick={() => go(`/${a.id}`)}>
                         <img src={a.iconDark} alt="" /><span>{tr(a.name)}</span>
@@ -323,10 +383,23 @@ export function GlobalApplicationHeader({
                     {tr(m)}
                   </button>
                 ))}
-                <button type="button" aria-pressed={textSize === "extra-large"} onClick={() => { setTextSize(textSize === "extra-large" ? "large" : "extra-large"); setMenuOpen(false); }} className={MENU_ROW}>
+                {appMenu ? (
+                  <div className="grid grid-cols-2 gap-1">
+                    {([-1, 1] as const).map(step => {
+                      const next = TEXT_SIZES[sizeIndex + step];
+                      return (
+                        <button key={step} type="button" disabled={!next} onClick={() => next && setTextSize(next)}
+                          className={cn(MENU_ROW, "avatar-size-button justify-center gap-1 px-1 font-bold", step < 0 ? "is-smaller" : "is-larger")}>
+                          <Type aria-hidden className={step < 0 ? "size-3" : "size-4"} />
+                          {tr(step < 0 ? "Smaller Text" : "Larger Text")}
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : <button type="button" aria-pressed={textSize === "extra-large"} onClick={() => { setTextSize(textSize === "extra-large" ? "large" : "extra-large"); setMenuOpen(false); }} className={MENU_ROW}>
                   <Type className="h-3.5 w-3.5 text-muted-foreground" />
                   <span>{tr("Larger Text")}</span>
-                </button>
+                </button>}
                 {!store.get()?.staff && <button type="button" onClick={() => go("/setup")} className={MENU_ROW}>
                   <Store className="h-3.5 w-3.5 text-emerald-500" />
                   <span>{tr("Business Setup")}</span>

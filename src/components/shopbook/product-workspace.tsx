@@ -192,12 +192,50 @@ function ProductDetails({ p, s, tr, money, onBack }: Base & { p: erp.Product; on
           <p>{p.variants.map((v) => `${v.name}: ${v.qty}`).join(" · ")}</p>
         </div>
       )}
+      {p.variantGroupId && <div className="pw-card pw-desc">
+        <span>{tr("Variants / Sizes")}</span>
+        <div className="overflow-auto max-h-60">
+          <table className="inv-history-table">
+            <thead><tr>{["Product", "Barcode", "Selling Price", "Current Stock"].map(k => <th key={k}>{tr(k)}</th>)}</tr></thead>
+            <tbody>{s.products.filter(other => other.variantGroupId === p.variantGroupId && !other.archived).map(other =>
+              <tr key={other.id} className={other.id === p.id ? "bg-emerald-500/15" : undefined}>
+                <td>{other.name}</td><td>{other.barcode || "—"}</td>
+                <td>{money(other.sell)}</td><td>{countLabel(s, other.qty, other.unit)}</td>
+              </tr>)}</tbody>
+          </table>
+        </div>
+      </div>}
       {attributeText(s, p) && <div className="pw-card pw-desc"><span>{tr("Attributes")}</span><p>{attributeText(s, p)}</p></div>}
       <div className="pw-foot"><span /><button type="button" className="pw-btn" onClick={onBack}>{tr("Close")}</button></div>
     </div>
   );
 }
 
+
+function SplitVariantStock({ p, tr, cancel, done }: { p: erp.Product; tr: Tr; cancel: () => void; done: () => void }) {
+  const [counts, setCounts] = useState<Record<string, string>>({});
+  const variants = p.variants ?? [];
+  const rows = variants.map(v => ({ id: v.id, qty: counts[v.id]?.trim() ? Number(counts[v.id]) : NaN }));
+  const total = erp.roundQty(rows.reduce((sum, row) => sum + (row.qty || 0), 0));
+  const valid = rows.every(row => Number.isFinite(row.qty) && row.qty >= 0) && total === p.qty;
+  return <GlassPage narrow label={tr("Split stock")} onClose={cancel}>
+    <div className="inventory-box grid gap-3">
+      <h2>{tr("Split stock")} · {p.name}</h2>
+      <p>{tr("Count each variant. Confirming archives the original product and moves its stock to new barcodes. History is kept.")}</p>
+      {variants.map(v => <PwField key={v.id} label={v.name}>
+        <input className="inventory-input" type="number" min="0" step="any" value={counts[v.id] ?? ""}
+          onChange={e => setCounts({ ...counts, [v.id]: e.target.value })} />
+      </PwField>)}
+      <strong>{tr("Current Stock")} · {total} / {p.qty} {p.unit}</strong>
+      <div className="flex justify-end gap-2">
+        <button type="button" className="pw-btn" onClick={cancel}>{tr("Cancel")}</button>
+        <button type="button" className="pw-btn is-primary" disabled={!valid} onClick={() => {
+          if (attempt(() => erp.splitVariantStock(p.id, rows), tr("Saved"))) done();
+        }}>{tr("Confirm")}</button>
+      </div>
+    </div>
+  </GlassPage>;
+}
 
 // ---------- Edit Product (one page, three rows) ----------
 function ProductEdit({ p, s, tr, money, onBack }: Base & { p: erp.Product; onBack: () => void }) {
@@ -217,6 +255,7 @@ function ProductEdit({ p, s, tr, money, onBack }: Base & { p: erp.Product; onBac
   const [ws, setWs] = useState(() => wholesaleDraft(p));
   const wsStart = useMemo(() => wholesaleDraft(p), [p.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const [ask, setAsk] = useState(false);
+  const [split, setSplit] = useState(false);
   const admin = erp.isAdmin();
   // With all shops showing, the price above is the main shop's and each other shop may have its own. Inside one shop, the price above is that shop's.
   const real = erp.load(), otherShops = !erp.selectedShop(real) && !store.get()?.staff ? real.locations.filter((l) => l.id !== erp.MAIN_LOCATION && l.type === "shop" && l.active !== false) : [];
@@ -278,6 +317,11 @@ function ProductEdit({ p, s, tr, money, onBack }: Base & { p: erp.Product; onBac
       {(activeAttributes(s).length > 0 || Object.keys(f.attributes).length > 0) && <AttributePicker s={s} value={f.attributes} onChange={(attributes) => setF({ ...f, attributes })} tr={tr} />}
       <ImageChooser value={f.image} onChange={(image) => setF({ ...f, image })} tr={tr} />
       <p className="pw-note">{tr("Quantity changes only through Stock In, Stock Out, Adjustments, sales and purchases.")}</p>
+      {admin && !store.get()?.staff && !p.archived && !!p.variants?.length && (
+        <button type="button" className="pw-btn" disabled={dirty}
+          onClick={() => setSplit(true)}>{tr("Split stock")}</button>
+      )}
+      {split && <SplitVariantStock p={p} tr={tr} cancel={() => setSplit(false)} done={onBack} />}
       <div className="pw-foot">
         {p.archived
           ? <button type="button" className="pw-btn" onClick={() => { if (attempt(() => erp.restoreProduct(p.id), tr("Product restored"))) onBack(); }}>{tr("Restore Product")}</button>
@@ -506,6 +550,22 @@ export function ProductWorkspace({ s, tr, money, currency, priceDigits, shop, in
           />
           <button type="button" className="pw-btn pw-tool pw-scan-add" onClick={() => setScanningBarcode(true)} aria-label={tr("Scan barcode")} title={tr("Scan barcode")}><ScanLine /><span>{tr("Scan barcode")}</span></button>
         </div>
+        {/* One row (owner, 2026-12-22): search and scan · product count · All / Low / Out of Stock · Add Product, Import, Share. */}
+        <div className="pw-list-controls pw-toolbar-filters">
+          <span className="pw-count" aria-live="polite">{`${filtered.length} ${tr("products")}`}</span>
+          {/* Stock Status (owner, 2026-12-01): the same LOW/OUT rules and reorder levels as the rest of Inventory; works with search. */}
+          {/* Side-by-side buttons instead of a drop-down (owner, 2026-12-21). */}
+          <div className="pw-stock-filter" role="group" aria-label={tr("Stock Status")}>
+            {([
+              ["all", "All Stock"],
+              ["LOW", "Low Stock"],
+              ["OUT", "Out of Stock"],
+              ...(!["all", "LOW", "OUT"].includes(status) ? [[status, status === "ARCHIVED" ? "Archived" : status === "ATTENTION" ? "Needs attention" : "In Stock"]] : []),
+            ] as [string, string][]).map(([value, label]) => (
+              <button key={value} type="button" className={`pw-stock-chip${status === value ? " is-on" : ""}`} aria-pressed={status === value} onClick={() => { setStatus(value); setPicked(new Set()); }}>{tr(label)}</button>
+            ))}
+          </div>
+        </div>
         <button type="button" className="pw-btn is-primary pw-add" onClick={onAdd} aria-label={tr("Add Product")}><Plus /><span>{tr("Add Product")}</span></button>
         <button type="button" className="pw-btn pw-tool pw-import" onClick={() => setView({ k: "import" })} aria-label={tr("Import")} title={tr("Import")}><Upload /><span>{tr("Import")}</span></button>
         <button type="button" className="pw-btn pw-tool pw-export" onClick={() => setExporting(true)} aria-label={tr("Share")} title={tr("Share")}><Share2 /><span>{tr("Share")}</span></button>
@@ -513,16 +573,6 @@ export function ProductWorkspace({ s, tr, money, currency, priceDigits, shop, in
       {scanningBarcode && <Scanner tr={tr} onClose={() => setScanningBarcode(false)} onCode={(code) => { setScanningBarcode(false); if (erp.findByCode(s, code)) setQ(code); else onUnknown(code); }} />}
 
       <div className="inventory-box dash-panel pw-table-card">
-        <div className="pw-list-controls">
-          <span className="pw-count" aria-live="polite">{filtered.length ? `${tr("Showing")} 1–${filtered.length} ${tr("of")} ${filtered.length} ${tr("products")}` : `0 ${tr("products")}`}</span>
-          {/* Stock Status (owner, 2026-12-01): the same LOW/OUT rules and reorder levels as the rest of Inventory; works with search. */}
-          <select className="pw-stock-filter" value={status} onChange={(e) => { setStatus(e.target.value); setPicked(new Set()); }} aria-label={tr("Stock Status")} title={tr("Stock Status")}>
-            <option value="all">{tr("All Stock")}</option>
-            <option value="LOW">{tr("Low Stock")}</option>
-            <option value="OUT">{tr("Out of Stock")}</option>
-            {!["all", "LOW", "OUT"].includes(status) && <option value={status}>{tr(status === "ARCHIVED" ? "Archived" : status === "ATTENTION" ? "Needs attention" : "In Stock")}</option>}
-          </select>
-        </div>
         {rows.length ? (
           <div className="pw-table-scroll">
           <table className="pw-table">

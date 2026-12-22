@@ -121,7 +121,7 @@ export function filterForStaff(source: Partial<ErpState>, access: { permissions:
   const take = <K extends keyof ErpState>(keys: K[], allowed: boolean) => { if (allowed) for (const k of keys) out[k] = full[k]; };
   const selling = view("sales") || view("pos");
   take(["products", "categories", "brands", "units", "attributes"], view("inventory") || selling || view("purchases"));
-  take(["movements", "transfers"], view("inventory"));
+  take(["movements", "transfers", "stockReceipts", "stockOuts", "stockAdjustments"], view("inventory"));
   take(["sales", "returns", "customers"], selling);
   take(["suppliers", "purchases", "purchaseReturns", "purchaseOrders", "supplierInvoices"], view("purchases"));
   take(["expenses", "expenseCategories"], view("expenses"));
@@ -147,6 +147,9 @@ export function filterForStaff(source: Partial<ErpState>, access: { permissions:
     out.purchaseReturns = out.purchaseReturns.map((r) => ({ ...r, amount: 0, items: r.items.map((i) => ({ ...i, amount: 0 })) }));
     out.purchaseOrders = out.purchaseOrders.map((o) => ({ ...o, total: 0 }));
     out.supplierInvoices = out.supplierInvoices.map((i) => ({ ...i, amount: 0 }));
+    out.stockReceipts = out.stockReceipts.map((r) => ({ ...r, total: 0, lines: r.lines.map((l) => ({ ...l, cost: 0 })) }));
+    out.stockOuts = out.stockOuts.map((r) => ({ ...r, total: 0, lines: r.lines.map((l) => ({ ...l, cost: 0 })) }));
+    out.stockAdjustments = (out.stockAdjustments ?? []).map((r) => ({ ...r, lines: r.lines.map((l) => ({ ...l, cost: 0 })) }));
   }
   const clean = stripped.size ? stripKeys(out, stripped) : out;
   // Reference counters are not business figures, but they aren't needed on a device that can't record.

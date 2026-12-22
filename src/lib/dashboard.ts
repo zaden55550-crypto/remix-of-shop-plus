@@ -10,6 +10,10 @@ import { cardFigure } from "@/lib/exact-amount";
 import type { ViewSearch } from "@/lib/deep-link";
 
 /** Read-only summary over the shared ERP records. */
+/** Loyalty points taken as payment are not money (owner, 2026-12-05): a payment method named for loyalty points is non-cash.
+ *  It still counts in gross sales, but never in money balances, Working Balance or the payment shares legend. */
+export const nonCashMethod = (s: Pick<ErpState, "moneyAccounts">, m: string) => m !== "credit" && /\b(loyalty|points?)\b/i.test(methodName(m as Method, s as ErpState));
+
 export function dashboardTotals(s: ErpState) {
   const sales = s.sales.reduce((sum, sale) => sum + sale.total, 0)
     - s.returns.reduce((sum, ret) => sum + ret.amount, 0);
@@ -89,7 +93,7 @@ export function dashboardView(s: ErpState, from: number, to: number) {
   const live = moneyMethods(s);
   const used: Method[] = [...moneyMethods(s, true).filter((m) => live.includes(m) || payAmount(byMethod, m) > 0), "credit"];
   const payTotal = r2(used.reduce((t, m) => t + payAmount(byMethod, m), 0));
-  const payments = used.map((m) => ({ method: m, amount: payAmount(byMethod, m), pct: payTotal > 0 ? Math.round((payAmount(byMethod, m) / payTotal) * 1000) / 10 : 0 }));
+  const payments = used.map((m) => ({ method: m, amount: payAmount(byMethod, m), pct: payTotal > 0 ? Math.round((payAmount(byMethod, m) / payTotal) * 1000) / 10 : 0, nonCash: nonCashMethod(s, m) }));
 
   const pos = position(s);
   const fb = floatBalances(s);
@@ -99,8 +103,13 @@ export function dashboardView(s: ErpState, from: number, to: number) {
     returned,
     get charts() { return charts ??= buildCharts(); },
     payments, payTotal,
-    // Every money account, the owner's named ones included; the total is all of them.
-    working: { cash: fb.cash, mpesa: fb.mpesa, bank: fb.bank, accounts: shownAccounts(s, fb).map((m) => ({ method: m, name: methodName(m, s), amount: balanceOf(fb, m) })), total: totalMoney(fb) },
+    // Every money account, the owner's named ones included; the total is all of them. Loyalty points redeemed are not money
+    // (owner, 2026-12-05), so they are left out of the balances and the total; they still count in gross sales above.
+    working: (() => {
+      const kept = shownAccounts(s, fb).filter((m) => !nonCashMethod(s, m));
+      const points = shownAccounts(s, fb).filter((m) => nonCashMethod(s, m)).reduce((t, m) => t + balanceOf(fb, m), 0);
+      return { cash: fb.cash, mpesa: fb.mpesa, bank: fb.bank, accounts: kept.map((m) => ({ method: m, name: methodName(m, s), amount: balanceOf(fb, m) })), total: r2(totalMoney(fb) - points) };
+    })(),
     receivables: { amount: pos.receivables, count: s.customers.filter((c) => c.balance > 0.004).length },
     payables: { amount: pos.payables, count: s.suppliers.filter((x) => x.balance > 0.004).length },
     lowStock: pos.low + pos.out,

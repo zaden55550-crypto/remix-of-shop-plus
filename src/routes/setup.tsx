@@ -2,6 +2,8 @@
 // usage in one compact row; the shop and warehouse entries the plan allows; people; and an optional, collapsed product import.
 // It edits a device-local draft. Save keeps the draft; Activate checks every field and then saves everything at once (src/lib/business-setup.ts).
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { scaledLaptopLayout } from "@/lib/laptop-view";
+import { HINT_DURATION_MS } from "@/components/shopbook/first-time-hint";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { SUPPORT } from "@/lib/i18n";
@@ -123,7 +125,7 @@ function SetupScreen({ acct, onDone }: { acct: Account; onDone: () => void }) {
   // Came in with Google or Apple: say what is still needed and put the cursor in Business Name (owner, 2026-11-25).
   useEffect(() => {
     if (!acct.autoName) return;
-    toast.info(tr("Welcome! Fill in your business name and phone number to finish."), { duration: 8000 });
+    toast.info(tr("Welcome! Fill in your business name and phone number to finish."), { duration: HINT_DURATION_MS });
     window.setTimeout(() => document.getElementById("bsetup-business-name")?.focus(), 400);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -144,7 +146,7 @@ function SetupScreen({ acct, onDone }: { acct: Account; onDone: () => void }) {
     media.addEventListener?.("change", update);
     return () => media.removeEventListener?.("change", update);
   }, []);
-  const laptopSetup = laptopNames && !compact;
+  const laptopSetup = (laptopNames || scaledLaptopLayout()) && !compact;
   const [pop, setPop] = useState<"more" | "features" | null>(null);
   useEffect(() => {
     if (!pop) return;

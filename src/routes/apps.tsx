@@ -1,5 +1,5 @@
-﻿import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+﻿import { createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Building2, ChevronDown, ChevronUp, ChevronRight, HelpCircle, LayoutGrid, Lock, LogOut, MapPin, Store, TrendingUp, UserRound, X } from "lucide-react";
 import { useShopErp } from "@/components/shopbook/product-search";
 import { moneyFor } from "@/components/shopbook/selling";
@@ -19,8 +19,8 @@ import { HelpChat } from "@/components/shopbook/help-chat";
 import { ConnectionStatus } from "@/components/shopbook/connection-status";
 import { AnnouncementBanner } from "@/components/shopbook/announcement-banner";
 import { DownloadRecords } from "@/components/shopbook/plan-loss";
-import { TrialBanner } from "@/components/shopbook/trial-banner";
-import { AppAccountTabs, SampleHeaderBadge } from "@/components/shopbook/try-and-tour";
+import { leaveSampleShop } from "@/lib/sample-shop";
+import { scaledLaptopLayout } from "@/lib/laptop-view";
 import { useLanguage } from "@/hooks/use-language";
 import { type TKey } from "@/lib/i18n";
 import { signOutUnified } from "@/lib/auth-service";
@@ -81,6 +81,7 @@ const TILE_TONE: Record<string, string> = {
 
 function Apps() {
   const nav = useNavigate();
+  const router = useRouter();
   const { t, dir, tr } = useLanguage();
   const { dark } = useTheme();
   const [acct, setAcct] = useState<Account | null>(null);
@@ -102,8 +103,10 @@ function Apps() {
   const [recent, setRecent] = useState<string[]>([]);
   useEffect(() => { setRecent(recentApps()); }, []);
   const [chat, setChat] = useState(false);
+  const [trialOpen, setTrialOpen] = useState(false);
+  const [sampleOpen, setSampleOpen] = useState(false);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const a = store.get();
     if (!a || !store.signedIn()) {
       nav({ to: "/", replace: true });
@@ -127,30 +130,75 @@ function Apps() {
     return () => { window.removeEventListener("shopbook-session", onSession); stop(); };
   }, [nav]);
 
+  const settingsTile = acct && (!acct.staff || allowedApps(acct.staff.permissions).some((id) => id === "settings")) ? SETTINGS_APP : undefined;
+  const preloadIds = acct ? [...shown, ...(settingsTile ? [settingsTile] : [])]
+    .filter((app) => ROUTES[app.id] && canOpen(acct, app.tier)).map((app) => app.id).join(" ") : "";
+  useEffect(() => {
+    if (!preloadIds || !window.requestIdleCallback) return;
+    const routes = preloadIds.split(" ").map((id) => ROUTES[id]);
+    let stopped = false;
+    let idle = 0;
+    const next = () => {
+      const to = routes.shift();
+      if (!to || stopped) return;
+      idle = window.requestIdleCallback(() => {
+        void router.preloadRoute({ to }).then(next, next);
+      });
+    };
+    next();
+    return () => { stopped = true; window.cancelIdleCallback(idle); };
+  }, [preloadIds, router]);
+
   // One screen: html and .app-screen zooms both scale viewport units, so measure the real zoom
   // (drawn size / CSS size) and give the page exactly the visible height below its top.
   const mainRef = useRef<HTMLElement>(null);
   useEffect(() => {
     if (!acct) return;
     const zoomOf = (el: Element) => el.getBoundingClientRect().width / parseFloat(getComputedStyle(el).width) || 1;
+    let frameId = 0;
     const fit = () => {
+      frameId = 0;
       const m = mainRef.current;
       if (!m) return;
-      const top = m.getBoundingClientRect().top + window.scrollY;
+      const root = document.documentElement;
+      const phone = root.classList.contains("scaled-laptop-layout")
+        && Math.min(window.screen.width, window.screen.height) < 600
+        && window.matchMedia("(orientation: portrait)").matches;
+      root.classList.toggle("apps-phone-compact", phone);
+      const viewport = window.visualViewport;
+      const visibleBottom = phone && viewport
+        ? Math.min(window.innerHeight, viewport.offsetTop + viewport.height)
+        : window.innerHeight;
+      // The floating button lives outside this page. Keep its default bottom position above
+      // the visible viewport when mobile browser chrome reduces the visual viewport.
+      if (phone) {
+        const inset = Math.max(0, window.innerHeight - visibleBottom) / zoomOf(document.body);
+        root.style.setProperty("--apps-visible-bottom-inset", `${inset}px`);
+      } else {
+        root.style.removeProperty("--apps-visible-bottom-inset");
+      }
+      const top = m.getBoundingClientRect().top + (phone ? 0 : window.scrollY);
       const bottomPad = parseFloat(getComputedStyle(document.body).paddingBottom) * zoomOf(document.body);
-      m.style.height = `${(window.innerHeight - top - bottomPad) / zoomOf(m)}px`;
+      m.style.height = `${Math.max(0, visibleBottom - top - bottomPad) / zoomOf(m)}px`;
     };
-    const frame = () => requestAnimationFrame(fit);
+    const frame = () => { if (!frameId) frameId = requestAnimationFrame(fit); };
     frame();
     window.addEventListener("resize", frame);
-    return () => window.removeEventListener("resize", frame);
+    window.visualViewport?.addEventListener("resize", frame);
+    window.visualViewport?.addEventListener("scroll", frame);
+    return () => {
+      cancelAnimationFrame(frameId);
+      window.removeEventListener("resize", frame);
+      window.visualViewport?.removeEventListener("resize", frame);
+      window.visualViewport?.removeEventListener("scroll", frame);
+      document.documentElement.classList.remove("apps-phone-compact");
+      document.documentElement.style.removeProperty("--apps-visible-bottom-inset");
+    };
   }, [acct]);
 
   if (!acct) return <main className="app-screen" />;
 
   const days = trialDaysLeft(acct);
-  // The subscription is the owner's; an employee sees Settings only if it was granted.
-  const settingsTile = !acct.staff || allowedApps(acct.staff.permissions).some((id) => id === "settings") ? SETTINGS_APP : undefined;
   const planLabel =
     acct.plan === "trial"
       ? t("fullTrial")
@@ -176,12 +224,17 @@ function Apps() {
 
   const renderApp = (app: (typeof APPS)[number]) => {
     const ok = canOpen(acct, app.tier);
+    const to = ok ? ROUTES[app.id] : undefined;
+    const preload = to ? () => { void router.preloadRoute({ to }).catch(() => {}); } : undefined;
     const badgeLabel = APP_BADGE_LABEL[app.id as keyof typeof APP_BADGE_LABEL] ?? "waiting";
     return (
       <ShopButton
         variant="bare"
         key={app.id}
-        onClick={() => { if (ok && ROUTES[app.id]) { noteAppOpened(app.id); nav({ to: ROUTES[app.id]! }); } else openApp(ok, appName(app.id)); }}
+        onPointerEnter={preload}
+        onPointerDown={preload}
+        onFocus={preload}
+        onClick={() => { if (to) { noteAppOpened(app.id); nav({ to }); } else openApp(ok, appName(app.id)); }}
         className="apps-tile min-w-0 flex-col items-center cursor-pointer"
         style={{ "--tone": TILE_TONE[app.id] ?? "#3b82f6" } as React.CSSProperties}
       >
@@ -306,24 +359,28 @@ function Apps() {
             }}
             className="apps-gbtn apps-gbtn-profile grid shrink-0 place-items-center overflow-hidden cursor-pointer"
           >
-            {acct.logo ? (
-              <img src={acct.logo} alt={acct.shopName} className="h-full w-full object-cover" />
-            ) : (
-              <UserRound className="h-4.5 w-4.5 sm:h-5 sm:w-5 text-primary" />
-            )}
+            <UserRound className="h-4.5 w-4.5 sm:h-5 sm:w-5 text-primary" />
           </button>
         </div>
       </header>
-      <SampleHeaderBadge />
-      <AppAccountTabs />
-
-      <div className="mt-1">
-        <AnnouncementBanner />
+      <div className="apps-account-area">
+        <div className="apps-account-handles">
+          {acct.plan === "trial" && !acct.staff && <button type="button" className="apps-account-handle" aria-expanded={trialOpen} aria-controls="apps-trial-details" onClick={() => setTrialOpen(v => !v)}>{tr("ERP Trial")} {trialOpen ? <ChevronUp aria-hidden /> : <ChevronDown aria-hidden />}</button>}
+          {acct.demo && <button type="button" className="apps-account-handle is-sample" aria-expanded={sampleOpen} aria-controls="apps-sample-details" onClick={() => setSampleOpen(v => !v)}>{tr("Sample")} {sampleOpen ? <ChevronUp aria-hidden /> : <ChevronDown aria-hidden />}</button>}
+        </div>
+        <div className="apps-account-details-row">
+          {acct.plan === "trial" && !acct.staff && <div id="apps-trial-details" className="apps-account-detail is-trial" data-open={trialOpen}>
+            <strong>{tr("ERP Trial")}</strong><span>{tr(days === 1 ? "{x} day left" : "{x} days left", days)}</span><button type="button" onClick={() => nav({ to: "/plans" })}>{tr("Explore Plans")} →</button>
+          </div>}
+          {acct.demo && <div id="apps-sample-details" className="apps-account-detail is-sample" data-open={sampleOpen}>
+            <strong>{tr("Sample business")}</strong>
+            <button type="button" onClick={() => { leaveSampleShop(); window.location.replace("/signup"); }}>{tr("Create my business")}</button>
+            <button type="button" className="apps-sample-exit" onClick={() => { leaveSampleShop(); window.location.replace("/"); }}>{tr("Exit")}</button>
+          </div>}
+        </div>
       </div>
 
-      {acct.plan === "trial" && !acct.staff && (
-        <TrialBanner days={days} className="apps-glass-banner mt-2" />
-      )}
+      <div className="apps-announcements"><AnnouncementBanner /></div>
 
       {/* Today at a glance: tap for the Dashboard. */}
       <button type="button" className="apps-glance" onClick={() => { noteAppOpened("dashboard"); nav({ to: "/dashboard" }); }} aria-label={tr("Today at a glance. Open the Dashboard")}>
@@ -369,7 +426,7 @@ function Apps() {
           }}
         >
           <div
-            className="flex h-full w-full max-w-sm flex-col border-l border-border bg-card p-4 shadow-2xl overflow-y-auto"
+            className="apps-profile-drawer avatar-menu-surface flex h-full w-full max-w-sm flex-col border-l border-border bg-popover/90 p-4 shadow-2xl overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             {/* DRAWER HEADER WITH BUSINESS IDENTITY */}
@@ -402,7 +459,7 @@ function Apps() {
             </div>
 
             {/* 1. SUBSCRIPTION PLAN CARD - ONE SINGLE ROW */}
-            <div className="mt-3 flex items-center justify-between gap-2 rounded-xl bg-muted/60 border border-border/80 px-3 py-2.5 text-xs">
+            <div className="apps-profile-plan mt-3 flex items-center justify-between gap-2 rounded-xl bg-muted/60 border border-border/80 px-3 py-2.5 text-xs">
               <div className="flex items-center gap-2 min-w-0">
                 <span className="text-[11px] sm:text-xs text-muted-foreground uppercase font-bold tracking-wider shrink-0">
                   {t("plan")}
@@ -423,13 +480,14 @@ function Apps() {
             </div>
 
             {/* MENU ITEMS */}
-            <div className="mt-4 flex flex-1 flex-col gap-1.5">
+            <div className="apps-profile-actions mt-4 flex flex-1 flex-col gap-1.5">
               {/* Profile & Shop Details removed (owner, 2026-11-26). */}
 
               {/* 3. MANAGE APPS (SLIDING TOGGLE SWITCH: GREEN/RIGHT FOR ACTIVE, GREY/LEFT FOR DEACTIVATE) */}
               <ShopButton
                 variant="ghost"
                 className="justify-between text-xs font-semibold py-2"
+                aria-expanded={panel === "manageApps"}
                 onClick={() => setPanel(panel === "manageApps" ? null : "manageApps")}
               >
                 <span className="flex items-center gap-2">
@@ -438,7 +496,7 @@ function Apps() {
                 {panel === "manageApps" ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
               </ShopButton>
               {panel === "manageApps" && (
-                <div className="rounded-xl border border-border bg-muted/40 p-2 text-xs space-y-1.5 max-h-60 overflow-y-auto">
+                <div className="apps-management-list rounded-xl border border-border bg-muted/40 p-2 text-xs space-y-1.5 max-h-60 overflow-y-auto">
                   <p className="text-[11px] text-muted-foreground px-1 pb-1">
                     {tr("Toggle modules on or off to customize your business launcher:")}
                   </p>
@@ -488,6 +546,7 @@ function Apps() {
               {!acct.staff && <ShopButton
                 variant="ghost"
                 className="justify-between text-xs font-semibold py-2"
+                aria-expanded={panel === "shops"}
                 onClick={() => setPanel(panel === "shops" ? null : "shops")}
               >
                 <span className="flex items-center gap-2">

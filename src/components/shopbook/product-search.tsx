@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ScanLine, Search, X } from "lucide-react";
 import { ShopButton } from "@/components/ui/shop-button";
 import { store } from "@/lib/shopbook";
@@ -7,6 +7,8 @@ import { scopeToBusiness, scopeToShop } from "@/lib/shop-scope";
 
 type Tr = (t: string) => string;
 export const inputCls = "h-11 w-full rounded-xl border border-border bg-card px-3 text-sm text-foreground outline-none focus:border-primary";
+const serverSnapshot = erp.empty();
+const readServerSnapshot = () => serverSnapshot;
 export function useErp() {
   const [s, set] = useState<erp.ErpState>(() => erp.load());
   useEffect(() => { set(erp.load()); return erp.subscribe(() => set(erp.load())); }, []);
@@ -16,21 +18,37 @@ export function useErp() {
  *  Imports and backups use useErp, which is always everything. `selling`: a till works at one shop, so with all shops
  *  showing it shows the business's default shop (the first business's main shop), where the sale would be recorded. */
 export const businessView = (s: erp.ErpState) => scopeToBusiness(s, erp.activeBusiness(s));
-export const shopView = (s: erp.ErpState, selling = false) => {
+const shopForView = (s: erp.ErpState, selling: boolean) => {
   const another = erp.activeBusiness(s) !== erp.MAIN_BUSINESS;
-  const shop = erp.selectedShop(s) ?? (selling && (another || s.locations.some((l) => l.id !== erp.MAIN_LOCATION)) ? erp.defaultShop(s) : null);
-  return shop && !store.get()?.staff ? scopeToShop(s, shop) : s;
+  return erp.selectedShop(s) ?? (selling && (another || s.locations.some((l) => l.id !== erp.MAIN_LOCATION)) ? erp.defaultShop(s) : null);
 };
+const shopSnapshots = new WeakMap<erp.ErpState, Map<string, erp.ErpState>>();
+export const shopView = (s: erp.ErpState, selling = false) => {
+  const shop = shopForView(s, selling);
+  if (!shop || store.get()?.staff) return s;
+  let views = shopSnapshots.get(s);
+  if (!views) { views = new Map(); shopSnapshots.set(s, views); }
+  const cached = views.get(shop);
+  if (cached) return cached;
+  const view = scopeToShop(s, shop);
+  views.set(shop, view);
+  return view;
+};
+
+let businessSnapshot: { source: erp.ErpState; business: string; view: erp.ErpState } | undefined;
+function readBusinessSnapshot() {
+  const source = erp.readSnapshot(), business = erp.activeBusiness(source);
+  if (businessSnapshot?.source !== source || businessSnapshot.business !== business) {
+    businessSnapshot = { source, business, view: scopeToBusiness(source, business) };
+  }
+  return businessSnapshot.view;
+}
 export function useShopErp(selling = false) {
-  const [s, set] = useState<erp.ErpState>(() => shopView(businessView(erp.load()), selling));
-  useEffect(() => { const read = () => set(shopView(businessView(erp.load()), selling)); read(); return erp.subscribe(read); }, [selling]);
-  return s;
+  return useSyncExternalStore(erp.subscribe, () => shopView(readBusinessSnapshot(), selling), readServerSnapshot);
 }
 /** The active business across all its shops: what Settings lists (its locations, its people), without another business's records. */
 export function useBusinessErp() {
-  const [s, set] = useState<erp.ErpState>(() => businessView(erp.load()));
-  useEffect(() => { const read = () => set(businessView(erp.load())); read(); return erp.subscribe(read); }, []);
-  return s;
+  return useSyncExternalStore(erp.subscribe, readBusinessSnapshot, readServerSnapshot);
 }
 // ---------- Shared search + scan (reused by Sales/POS/Purchases later) ----------
 export function ProductSearch({ q, setQ, onScan, tr, scanOnOpen = false }: { q: string; setQ: (v: string) => void; onScan: (code: string) => void; tr: Tr; scanOnOpen?: boolean }) {

@@ -11,6 +11,7 @@ import {
 import { cachedAnnouncements, refreshAnnouncements, visibleAnnouncements, dismissedIds, type Announcement } from "@/lib/announcements";
 import { MAIN_LOCATION, methodLabel, payLines, type Audit, type ErpState, type Sale } from "@/lib/erp";
 import { smsLink, waLink } from "@/lib/whatsapp";
+import { nonCashMethod } from "@/lib/dashboard";
 import { openAsPdf } from "@/lib/share-pdf";
 import { sharePdfTable } from "@/components/shopbook/print";
 import { downloadBlob } from "@/lib/download";
@@ -82,11 +83,16 @@ const MOVE_LABEL: Record<string, string> = {
   "SUPPLIER REFUND": "Supplier refund", EXPENSE: "Expense", DEPOSIT: "Deposit", WITHDRAWAL: "Withdrawal", "CASH IN": "Cash in", "CASH OUT": "Cash out",
 };
 const whenShort = (t: number) => { const d = new Date(t), p = (n: number) => String(n).padStart(2, "0"); return `${p(d.getDate())}/${p(d.getMonth() + 1)} ${p(d.getHours())}:${p(d.getMinutes())}`; };
-const when = (t: number) => new Date(t).toLocaleString("en-GB", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: true });
+// One shared formatter (2026-12-21): toLocaleString with options builds a new one on every call, which was most of the time spent
+// drawing the transaction rows. Same text as before.
+const WHEN = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: true });
+const when = (t: number) => WHEN.format(new Date(t));
 
-export function RecentTransactions({ s, moves, cur, tr, shop, phone, country, staff, summary, onSale, compact = false, laptopReference = false }: {
+export function RecentTransactions({ s, moves, cur, tr, shop, phone, country, staff, summary, onSale, compact = false, laptopReference = false, nonCashPoints = false }: {
   s: ErpState; moves: Move[]; cur: string; tr: Tr; shop: string; phone?: string | undefined; country?: string | undefined; staff: boolean;
   summary: () => string; onSale: (sale: Sale) => void; compact?: boolean; laptopReference?: boolean;
+  /** Laptops (owner, 2026-12-05): loyalty points taken as payment are shown as non-cash. */
+  nonCashPoints?: boolean;
 }) {
   const [tab, setTab] = useState<Tab>("Recent Transactions");
   const [shareOpen, setShareOpen] = useState(false);
@@ -116,13 +122,16 @@ export function RecentTransactions({ s, moves, cur, tr, shop, phone, country, st
     return () => document.removeEventListener("click", close);
   }, [shareOpen]);
 
-  const methodName = (m: string) => (m === "credit" ? tr("Credit") : methodLabel(m, s, tr));
+  const points = (m: string) => nonCashPoints && nonCashMethod(s, m);
+  // Cash moves keep the method by its name, not its id.
+  const namedPoints = (name: string) => nonCashPoints && /\b(loyalty|points?)\b/i.test(name);
+  const methodName = (m: string) => (m === "credit" ? tr("Credit") : points(m) ? tr("Loyalty points (non-cash)") : methodLabel(m, s, tr));
   const placeName = (id?: string) => s.locations.find((l) => l.id === (id || MAIN_LOCATION))?.name || shop;
   const all = useMemo<Row[]>(() => {
     const sales: Row[] = s.sales.map((x) => {
       const lines = payLines(s, x.pay), main = lines[0]?.[0] ?? "cash";
       const who = s.customers.find((c) => c.id === x.customerId)?.name ?? tr("Walk-in");
-      return { key: `s-${x.id}`, ref: x.ref, type: "Sale", details: `${tr("Customer")}: ${who}`, shopName: placeName(x.locationId), amount: x.total, method: lines.map(([m]) => methodName(m)).join(" + ") || methodName(main), methodKey: lines.length > 1 ? "mixed" : main, at: x.at, sale: x, to: "/sales" };
+      return { key: `s-${x.id}`, ref: x.ref, type: "Sale", details: `${tr("Customer")}: ${who}`, shopName: placeName(x.locationId), amount: x.total, method: lines.map(([m]) => methodName(m)).join(" + ") || methodName(main), methodKey: lines.some(([m]) => points(m)) ? "noncash" : lines.length > 1 ? "mixed" : main, at: x.at, sale: x, to: "/sales" };
     });
     const purchases: Row[] = s.purchases.map((p) => {
       const lines = payLines(s, p.pay), main = lines[0]?.[0] ?? "cash";
@@ -131,7 +140,7 @@ export function RecentTransactions({ s, moves, cur, tr, shop, phone, country, st
     // A cash move keeps the method's name ("M-Pesa"), not its code: show it as it is and pick the colour from the name.
     const keyOf = (m: string) => { const k = m.toLowerCase().replace(/[^a-z]/g, ""); return k === "mpesa" ? "mpesa" : k === "cash" ? "cash" : k === "bank" ? "bank" : m; };
     const isCode = (m: string) => ["cash", "mpesa", "bank", "credit"].includes(m) || m.startsWith("acct-");
-    const cash: Row[] = moves.map((m) => ({ key: `m-${m.id}`, ref: m.ref, type: "Cash Move", details: tr(MOVE_LABEL[m.kind] ?? m.kind), shopName: placeName((m as { locationId?: string }).locationId), amount: m.amount, method: isCode(m.method) ? methodName(m.method) : tr(m.method), methodKey: keyOf(m.method), at: m.at, to: "/float" }));
+    const cash: Row[] = moves.map((m) => ({ key: `m-${m.id}`, ref: m.ref, type: "Cash Move", details: tr(MOVE_LABEL[m.kind] ?? m.kind), shopName: placeName((m as { locationId?: string }).locationId), amount: m.amount, method: isCode(m.method) ? methodName(m.method) : namedPoints(m.method) ? tr("Loyalty points (non-cash)") : tr(m.method), methodKey: isCode(m.method) && points(m.method) || namedPoints(m.method) ? "noncash" : keyOf(m.method), at: m.at, to: "/float" }));
     return [...sales, ...purchases, ...cash].sort((a, b) => b.at - a.at);
   }, [s, moves, tr, shop]);
   const ofTab = tab === "Recent Transactions" ? all : all.filter((r) => r.type === (tab === "Sales" ? "Sale" : tab === "Purchases" ? "Purchase" : "Cash Move"));

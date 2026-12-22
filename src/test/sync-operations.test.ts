@@ -16,6 +16,8 @@ import { businessTypesForFamily } from "@/lib/industry-config";
 import { addSerials, removeSerial } from "@/lib/serials";
 import { applyPriceLevels } from "@/lib/price-levels";
 import { addGasCylinder, refundCylinderDeposit, sendEmpties } from "@/lib/gas";
+import { approveAdjustment, approveStockOut, cancelAdjustment, cancelReceipt, cancelStockOut, confirmReceipt, rejectAdjustment, rejectStockOut, saveAdjustment, saveReceipt, saveStockOut, updateReceiptDetails } from "@/lib/stock-docs";
+import { noteServerCollections } from "@/lib/outbox";
 
 const OWNER = "00000000-0000-4000-8000-000000000001";
 
@@ -47,6 +49,17 @@ beforeEach(async () => {
 });
 
 describe("server sync accepts what the engine produces", () => {
+  it("syncs separately stocked variants and counted legacy splits", async () => {
+    const base = { name: "Shirt", buy: 5, sell: 10 };
+    const rows = [{ id: "a", name: "Blue", qty: 2 }, { id: "b", name: "Pink", qty: 1 }];
+    erp.addVariantProducts(base, rows);
+    const old = erp.addProduct({ ...base, name: "Tee", qty: 3, variants: rows });
+    erp.splitVariantStock(old.id, rows);
+    expect(await flush()).toEqual([]);
+    const remote = await server();
+    expect(remote?.products.filter(p => p.variantGroupId)).toHaveLength(4);
+    expect(remote?.movements.filter(m => m.variantSplitId)).toHaveLength(3);
+  });
   it("takes gas cylinders: refills, new cylinders with deposit, deposits paid back and empties sent (Trade feature 4)", async () => {
     const k = addGasCylinder({ brand: "K-Gas", size: 13, refillPrice: 3200, deposit: 3000, refillCost: 2700, full: 10, empty: 2 });
     const t = addGasCylinder({ brand: "Total", size: 13, refillPrice: 3300, deposit: 3200, full: 4 });
@@ -182,6 +195,41 @@ describe("server sync accepts what the engine produces", () => {
     erp.confirmSale({ cart: [{ productId: p.id, qty: 0.3 }], discount: 0, pay: pay(0.09), channel: "POS" });
     erp.stockIn(p.id, 1.1, "Found");
     expect(await flush()).toEqual([]);
+  });
+
+  it("takes Stock In receipts and Stock Out records: held on the device without 0027, synced with it, stock equal either way", async () => {
+    const run = async () => {
+      const p = erp.addProduct({ name: "Oil", buy: 200, sell: 260, qty: 20, unit: "pcs" }), sup = addSupplier("Bidco");
+      const order = saveOrder({ supplierId: sup.id, at: Date.now(), lines: [{ productId: p.id, qty: 10, cost: 190 }] }); sendOrder(order.id);
+      const a = saveReceipt({ supplierId: sup.id, lines: [{ productId: p.id, qty: 5, cost: 210, batch: "B7", expiry: "2027-01-31" }] }); confirmReceipt(a.id);
+      updateReceiptDetails(a.id, { invoiceNo: "INV-1" });
+      const b = saveReceipt({ orderId: order.id, lines: [{ productId: p.id, qty: 4, cost: 190 }] }); confirmReceipt(b.id);
+      const c = saveReceipt({ lines: [{ productId: p.id, qty: 1, cost: 1 }] }); confirmReceipt(c.id); cancelReceipt(c.id, "Wrong");
+      const o1 = saveStockOut({ reason: "Damaged Goods", lines: [{ productId: p.id, qty: 2 }] }, { submit: true }); approveStockOut(o1.id);
+      const o2 = saveStockOut({ reason: "Internal Use", lines: [{ productId: p.id, qty: 1 }] }, { submit: true }); rejectStockOut(o2.id, "No");
+      const o3 = saveStockOut({ reason: "Lost / Missing", lines: [{ productId: p.id, qty: 1 }] }, { submit: true }); approveStockOut(o3.id); cancelStockOut(o3.id, "Found");
+      const j1 = saveAdjustment({ reason: "Physical Stock Count", explanation: "Count", lines: [{ productId: p.id, method: "count", counted: 25 }] }, { submit: true }); approveAdjustment(j1.id);
+      const j2 = saveAdjustment({ reason: "Damaged Goods", explanation: "x", lines: [{ productId: p.id, method: "decrease", qty: 1 }] }, { submit: true }); rejectAdjustment(j2.id, "No");
+      const j3 = saveAdjustment({ reason: "Stock Discrepancy", explanation: "x", lines: [{ productId: p.id, method: "increase", qty: 2 }] }); approveAdjustment(j3.id); cancelAdjustment(j3.id, "Wrong");
+      expect(await flush()).toEqual([]);
+      return p.id;
+    };
+    const id = await run();
+    let remote = await server();
+    expect(remote?.products.find((x) => x.id === id)?.qty).toBe(25);
+    expect(remote?.stockReceipts).toBeUndefined(); // the server without 0027 never sees them
+    expect(erp.load().stockReceipts).toHaveLength(3);
+    // With 0027 the documents sync like any record.
+    localStorage.clear();
+    localStorage.setItem("shopbook.account", JSON.stringify({ shopName: "T", email: "t@x.co", password: "p", currency: "KES", plan: "business", businessId: "b1" }));
+    localStorage.setItem("shopbook.syncInitialized", "1");
+    db = new PGlite(); await applyChain(db);
+    noteServerCollections((await db.query<{ l: string[] }>("SELECT public.shopbook_sync_collections() AS l")).rows[0]!.l);
+    await run();
+    remote = await server();
+    expect(remote?.stockReceipts).toEqual(expect.arrayContaining(erp.load().stockReceipts));
+    expect(remote?.stockOuts?.map((x) => x.status).sort()).toEqual(["approved", "cancelled", "rejected"]);
+    expect(remote?.stockAdjustments?.map((x) => x.status).sort()).toEqual(["approved", "cancelled", "rejected"]);
   });
 
   it("takes the sample data and a later reset", async () => {

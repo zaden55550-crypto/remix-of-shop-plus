@@ -8,6 +8,8 @@ import { RotateCw } from "lucide-react";
 import { useRouterState } from "@tanstack/react-router";
 import { useLanguage } from "@/hooks/use-language";
 import { fitOnePage, isOnePageRoute, phoneUpright } from "@/lib/one-page";
+import { scaledLaptopLayout } from "@/lib/laptop-view";
+import { HINT_DURATION_MS } from "@/components/shopbook/first-time-hint";
 
 export function OnePageFit() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -20,25 +22,32 @@ export function OnePageFit() {
     const grow = () => fitOnePage(true);
     window.addEventListener("resize", grow);
     window.addEventListener("orientationchange", grow);
-    return () => { window.removeEventListener("resize", grow); window.removeEventListener("orientationchange", grow); };
+    window.addEventListener("dq-viewport-settled", grow);
+    return () => { window.removeEventListener("resize", grow); window.removeEventListener("orientationchange", grow); window.removeEventListener("dq-viewport-settled", grow); };
   }, [on, pathname]);
-  return pathname === "/setup" ? <TurnSideways /> : null;
+  return <TurnSideways pathname={pathname} />;
 }
 
 /** Both languages always (owner, 2026-11-24): many owners haven't changed the language yet when they first reach Setup. */
 export const TURN_SIDEWAYS_SW = "Geuza simu yako ilale upande kwa mwonekano bora";
-function TurnSideways() {
+function TurnSideways({ pathname }: { pathname: string }) {
   const { tr, language } = useLanguage();
   const [upright, setUpright] = useState(false);
   const [closed, setClosed] = useState(false);
   useEffect(() => {
     try { setClosed(sessionStorage.getItem("zakrio.setupTilt") === "1"); } catch { /* show */ }
-    const f = () => setUpright(phoneUpright());
+    const f = () => setUpright((pathname === "/setup" || scaledLaptopLayout()) && phoneUpright());
     f(); window.addEventListener("resize", f); window.addEventListener("orientationchange", f);
-    return () => { window.removeEventListener("resize", f); window.removeEventListener("orientationchange", f); };
-  }, []);
-  if (!upright || closed) return null;
+    window.addEventListener("dq-viewport-settled", f);
+    return () => { window.removeEventListener("resize", f); window.removeEventListener("orientationchange", f); window.removeEventListener("dq-viewport-settled", f); };
+  }, [pathname]);
   const close = () => { try { sessionStorage.setItem("zakrio.setupTilt", "1"); } catch { /* this visit only */ } setClosed(true); };
+  useEffect(() => {
+    if (!upright || closed) return;
+    const timer = window.setTimeout(close, HINT_DURATION_MS);
+    return () => window.clearTimeout(timer);
+  }, [upright, closed]);
+  if (!upright || closed) return null;
   return <div className="turn-sideways" role="status">
     <RotateCw aria-hidden />
     <div className="turn-sideways-text">

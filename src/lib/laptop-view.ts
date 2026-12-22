@@ -1,31 +1,41 @@
-// Laptop view on every screen (owner, 2026-11-23): phones and iPads show the app screens exactly as a laptop does (the one-page
-// Setup, the Dashboard and every app), only smaller. The page is laid out at LAPTOP_WIDTH CSS pixels and the browser shrinks it to
-// the screen, so every laptop layout rule applies unchanged; pinch-zoom still works. Log In, Create Account and the public pages
-// keep their own phone design. A device can opt out with localStorage "shopbook.phoneLayout" = "1".
+// Keep the previous device layouts available while reviewing the shared laptop layout.
 export const LAPTOP_WIDTH = 1280;
 const DEVICE = "width=device-width, initial-scale=1, viewport-fit=cover";
-const OWN_PHONE_DESIGN = ["/", "/signup", "/terms", "/privacy", "/welcome", "/plans", "/apps", "/dashboard"];
-/** Phones (owner, 2026-11-26): the laptop layout of every app, laid out a little narrower so it reads closer. 1100 is the narrowest
- *  width where every laptop layout still applies. */
+const PREVIOUS_LAYOUT_KEY = "shopbook.previousLayout";
+const OWN_PHONE_DESIGN = ["/", "/signup", "/terms", "/privacy", "/welcome"];
+/** Canvas width used by the previous phone layout. */
 export const PHONE_LAPTOP_WIDTH = 900;
 const isPhone = () => Math.min(window.screen.width, window.screen.height) < 600;
 
+function previousLayout() {
+  try { return typeof window !== "undefined" && localStorage.getItem(PREVIOUS_LAYOUT_KEY) === "1"; }
+  catch { return false; }
+}
+
+export const scaledLaptopLayout = () => typeof document !== "undefined"
+  && document.documentElement.classList.contains("scaled-laptop-layout");
+
 /** Pages that keep their own phone layout instead of the shrunk laptop one. */
 export function keepsPhoneDesign(pathname: string) {
-  // Dashboard keeps the existing phone design; tablets use the 1280px laptop canvas.
-  if (pathname === "/dashboard" && typeof window !== "undefined" && !isPhone()) return false;
+  if (previousLayout() && (pathname === "/apps" || pathname === "/plans" || (pathname === "/dashboard" && isPhone()))) return true;
   return OWN_PHONE_DESIGN.includes(pathname) || pathname.startsWith("/auth") || pathname.startsWith("/shop/") || pathname.startsWith("/invite");
 }
 
 /** The screen's width in CSS pixels for its current orientation, whatever the page's viewport is set to. */
 function deviceWidth() {
   const a = window.screen.width, b = window.screen.height;
-  const landscape = window.matchMedia?.("(orientation: landscape)").matches ?? a > b;
+  const orientation = window.screen.orientation?.type;
+  const landscape = orientation ? orientation.startsWith("landscape") : window.matchMedia?.("(orientation: landscape)").matches ?? a > b;
   return landscape ? Math.max(a, b) : Math.min(a, b);
 }
 
 export function laptopViewWanted(pathname: string) {
   if (typeof window === "undefined" || keepsPhoneDesign(pathname)) return false;
+  if (!previousLayout()) {
+    const width = deviceWidth();
+    const touch = window.matchMedia?.("(pointer: coarse)").matches;
+    return width > 0 && (width < 1100 || !!touch);
+  }
   // The dashboard's tablet presentation always uses the restored laptop canvas.
   if (pathname === "/dashboard") return deviceWidth() < 1100;
   try { if (localStorage.getItem("shopbook.phoneLayout") === "1") return false; } catch { /* default: laptop view */ }
@@ -43,20 +53,29 @@ export function applyLaptopView(pathname: string) {
   if (typeof document === "undefined") return false;
   const meta = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
   if (!meta) return false;
+  const preview = new URLSearchParams(window.location.search).get("layout");
+  try {
+    if (preview === "previous") localStorage.setItem(PREVIOUS_LAYOUT_KEY, "1");
+    if (preview === "laptop") localStorage.removeItem(PREVIOUS_LAYOUT_KEY);
+  } catch { /* the browser may block storage */ }
   const on = laptopViewWanted(pathname);
   // The scale is given exactly (screen width / layout width), so a phone applies it at once instead of zooming in steps.
-  const layout = isPhone() ? PHONE_LAPTOP_WIDTH : LAPTOP_WIDTH;
-  const content = on ? `width=${layout}, initial-scale=${+(deviceWidth() / layout).toFixed(4)}, viewport-fit=cover` : DEVICE;
+  const previous = previousLayout();
+  const scaled = on && !previous;
+  const width = deviceWidth();
+  const layout = scaled ? Math.max(width, LAPTOP_WIDTH) : previous && isPhone() ? PHONE_LAPTOP_WIDTH : LAPTOP_WIDTH;
+  const content = on && layout !== width ? `width=${layout}, initial-scale=${+(width / layout).toFixed(4)}, viewport-fit=cover` : DEVICE;
   const html = document.documentElement;
-  html.classList.toggle("phone-device", isPhone());
-  html.classList.toggle("laptop-view", on);
+  html.classList.toggle("previous-device-layout", previous);
+  html.classList.toggle("phone-device", isPhone() && !scaled);
+  html.classList.toggle("laptop-view", on && previous);
+  html.classList.toggle("scaled-laptop-layout", scaled);
+  html.classList.toggle("laptop-layout", scaled || !!window.matchMedia?.("(pointer: fine) and (hover: hover)").matches);
   if (meta.content === content) return false;
-  // Back to Applications on a phone leaves the shrunk laptop width. The browser changes that width over several
-  // frames, and showing the page during those frames makes the tiles jump size. Keep it hidden until the phone
-  // width has stayed still, then size it once.
+  // The browser may take several frames to update the viewport. Reveal after the width settles.
   html.classList.add("vp-switching");
   meta.content = content;
-  const want = on ? layout : deviceWidth();
+  const want = on ? layout : width;
   const started = performance.now();
   const token = ++switchToken;
   cancelAnimationFrame(switchFrame);

@@ -79,10 +79,26 @@ export function journal(s: ErpState): Entry[] {
   // Only stock posted above (purchases, sales and their returns) is skipped. A RET movement with no Sales return
   // behind it is an Inventory-only customer return, so it still posts like any other stock-in.
   const saleReturns = new Set(s.returns.map((r) => r.ref));
+  // Receipts and stock-outs (stock-docs.ts): a movement tagged with one of their references is that document's own stock change.
+  const docs = { receipts: new Set((s.stockReceipts ?? []).map((r) => r.ref)), outs: new Set((s.stockOuts ?? []).map((r) => r.ref)) };
+  // Stock adjustments: the direction each line was approved in, so a reversal (cancelAdjustment) posts the exact opposite entry.
+  const adjusted = new Map<string, number>();
+  (s.stockAdjustments ?? []).forEach((r) => r.lines.forEach((l) => adjusted.set(`${r.ref}|${l.productId}`, Math.sign(l.delta))));
   s.movements.forEach((m) => {
+    if (m.variantSplitId) return; // Same units and cost, assigned to their variant records.
     const p = s.products.find((x) => x.id === m.productId); const v = Math.abs(m.qty) * (p?.buy ?? 0);
     const linked = m.source?.startsWith("PO") || m.source?.startsWith("PRT") || m.type === "SALE" || (m.source !== undefined && saleReturns.has(m.source)) || m.type.startsWith("TRANSFER");
     if (linked || !v) return;
+    // A cancelled Stock In receipt takes back what it added, and a reversed Stock Out puts back what it removed (stock-docs.ts),
+    // so each posts as the exact opposite of its original entry.
+    if (m.qty < 0 && m.source && docs.receipts.has(m.source)) return push(m.at, m.source, `RECEIPT CANCELLED • ${p?.name ?? ""}`, [dr("equity", v), cr("inventory", v)]);
+    if (m.qty > 0 && m.source && docs.outs.has(m.source)) return push(m.at, m.source, `STOCK OUT REVERSED • ${p?.name ?? ""}`, [dr("inventory", v), cr("stockAdj", v)]);
+    const was = m.source ? adjusted.get(`${m.source}|${m.productId}`) : undefined;
+    if (was && Math.sign(m.qty) !== was) {
+      // The original posted inventory/equity for a gain and stockAdj/inventory for a loss; this undoes exactly that.
+      if (m.qty < 0) return push(m.at, m.source!, `ADJUSTMENT REVERSED • ${p?.name ?? ""}`, [dr("equity", v), cr("inventory", v)]);
+      return push(m.at, m.source!, `ADJUSTMENT REVERSED • ${p?.name ?? ""}`, [dr("inventory", v), cr("stockAdj", v)]);
+    }
     if (m.qty > 0) push(m.at, m.source ?? m.type, `${m.type} • ${p?.name ?? ""}`, [dr("inventory", v), cr("equity", v)]);
     else push(m.at, m.source ?? m.type, `${m.type} • ${p?.name ?? ""}`, [dr("stockAdj", v), cr("inventory", v)]);
   });

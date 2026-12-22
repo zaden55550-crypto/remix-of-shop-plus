@@ -1,13 +1,14 @@
 import { clean } from "@/lib/format";
 import { currencyMarker, wholeAmount } from "@/lib/money-format";
-import { useFeature } from "@/lib/use-features";
+import { openBusinessTypes, useFeature, useFeatures } from "@/lib/use-features";
+import { Pin } from "lucide-react";
 import { WholesaleFields, readWholesale, wholesaleDraft } from "@/components/shopbook/wholesale-fields";
 import { GasCylinders } from "@/components/shopbook/gas-cylinders";
 import { BreakdownPage, PrescriptionsPage } from "@/components/shopbook/trade-docs";
 import { ReorderPanel, ShopPrices, StockCount, VoiceAdd } from "@/components/shopbook/shop-tools-panels";
 import { ExpiryList } from "@/components/shopbook/expiry-list";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useScreenFit } from "@/lib/fill-screen";
 import { wholeFigures } from "@/lib/exact-amount";
 import {
@@ -64,7 +65,10 @@ import { AppAccountTabs } from "@/components/shopbook/try-and-tour";
 import * as erp from "@/lib/erp";
 import { lastBackup } from "@/lib/backup";
 import { startView, viewSearch } from "@/lib/deep-link";
-import { download } from "@/lib/download";
+import { StockHistoryScreen } from "@/components/shopbook/stock-history";
+import { StockInPage, StockOutPage } from "@/components/shopbook/stock-docs-ui";
+import { StockAdjustmentPage } from "@/components/shopbook/stock-adjust-ui";
+import { stockOutReasons } from "@/lib/stock-docs";
 import * as fin from "@/lib/finance";
 import { BackupStatus } from "@/components/shopbook/backup-status";
 import { ConnectionStatus } from "@/components/shopbook/connection-status";
@@ -79,7 +83,6 @@ import { connectedShops, isActiveLocation, listLocations, storageStock, type Sto
 import { ListScreen, type Col } from "@/components/shopbook/purchase-ui";
 import { BarcodeLabels } from "@/components/shopbook/daily-tools";
 import {
-  InventorySearch,
   InventoryField,
   BarcodeField,
   InventoryProductPicker,
@@ -106,17 +109,88 @@ export const Route = createFileRoute("/inventory")({
 });
 
 /** 4-Menu Architecture matching specification */
-const CONFIG_TOOLS = ["Expiry", "Gas Cylinders", "Breakdown", "Prescriptions", "Stock Count", "Reorder", "Shop Prices", "Quick Add", "Labels"] as const;
+const TOOL_GROUPS = [
+  { label: "Stock", items: ["Stock Count", "Reorder", "Expiry", "Breakdown"] },
+  { label: "Products", items: ["Variant Manager", "Shop Prices", "Quick Add", "Labels"] },
+  { label: "Other", items: ["Gas Cylinders", "Prescriptions"] },
+] as const;
+const CONFIG_TOOLS = TOOL_GROUPS.flatMap(group => [...group.items]);
+function suggestedTools(types: readonly string[]) {
+  const suggestions = new Set<string>();
+  for (const type of types) {
+    const picks = type === "Pharmacy" ? ["Expiry", "Prescriptions"]
+      : type === "Supermarket" ? ["Stock Count", "Reorder", "Expiry"]
+      : ["Clothing & Fashion Shop", "Shoe Shop", "Mitumba (Second-hand Clothes)"].includes(type) ? ["Variant Manager", "Labels"]
+      : [];
+    picks.forEach(tool => suggestions.add(tool));
+  }
+  return [...suggestions].slice(0, 3);
+}
+
+function ConfigurationNav({ sub, setSub, tr, owner }: { sub: string; setSub: (value: string) => void; tr: Ctx["tr"]; owner: boolean }) {
+  const features = useFeatures();
+  const [settings, save] = useSettings();
+  const [editing, setEditing] = useState(false);
+  const available = (tool: string) => (tool !== "Gas Cylinders" || features.gas) &&
+    (tool !== "Breakdown" || features.breakdown) && (tool !== "Prescriptions" || features.prescriptions);
+  const groups = TOOL_GROUPS.map(group => ({ label: group.label, items: group.items.filter(available) }));
+  const choices = groups.flatMap(group => group.items);
+  const suggested = suggestedTools(openBusinessTypes()).filter(available);
+  const pinned = owner && Array.isArray(settings.inventoryShortcuts) ? settings.inventoryShortcuts : suggested;
+  const visible = pinned.filter(tool => choices.some(choice => choice === tool));
+  const remaining = groups.map(group => ({
+    ...group, items: group.items.filter(tool => !visible.includes(tool)),
+  })).filter(group => group.items.length > 0);
+  const count = remaining.reduce((total, group) => total + group.items.length, 0);
+  const toggle = (tool: string) => {
+    if (!owner || store.get()?.staff) return;
+    save({ inventoryShortcuts: pinned.includes(tool) ? pinned.filter(t => t !== tool) : [...pinned, tool] });
+  };
+  return (
+    <div className="inv-config-nav">
+      <Tabs small ariaLabel="Inventory submenu" items={["Product Setup", "Stock Setup", ...visible]} value={sub} onChange={setSub} tr={tr} />
+      {(owner || count > 0) && <div className="flex items-center gap-1">
+        {count > 0 && <select className="inventory-input" aria-label={tr("More tools")}
+          value={!visible.includes(sub) && choices.some(tool => tool === sub) ? sub : ""} onChange={e => setSub(e.target.value)}>
+          <option value="" disabled>{tr("More tools")} ({count})</option>
+          {remaining.map(group => <optgroup key={group.label} label={tr(group.label)}>
+            {group.items.map(tool => <option key={tool} value={tool}>{tr(tool)}</option>)}
+          </optgroup>)}
+        </select>}
+        {owner && <button className="pw-btn" type="button" title={tr("Shortcuts")} onClick={() => setEditing(true)}>
+          <Pin size={16} />{tr("Shortcuts")}
+        </button>}
+      </div>}
+      {owner && editing && <GlassPage label={tr("Shortcuts")} narrow onClose={() => setEditing(false)}>
+        <div className="inventory-box grid gap-2">
+          <div className="flex items-center justify-between">
+            <h2>{tr("Shortcuts")}</h2>
+            <button type="button" className="pw-btn" onClick={() => setEditing(false)}>{tr("Done")}</button>
+          </div>
+          {groups.map(group => group.items.length > 0 && <fieldset key={group.label} className="grid gap-1">
+            <legend className="font-bold">{tr(group.label)}</legend>
+            {group.items.map(tool => <label key={tool} className="flex items-center gap-2 py-1">
+              <input type="checkbox" aria-label={tr(tool)} checked={pinned.includes(tool)} onChange={() => toggle(tool)} />
+              {tr(tool)}
+              {suggested.includes(tool) && <span className="ms-auto text-muted-foreground">{tr("Recommended")}</span>}
+            </label>)}
+          </fieldset>)}
+          <button type="button" className="pw-btn" onClick={() => save({ inventoryShortcuts: undefined })}>{tr("Restore defaults")}</button>
+        </div>
+      </GlassPage>}
+    </div>
+  );
+}
 const MENUS = {
   overview: [],
-  "products & stock": ["All Products", "Add Product", "Stock In", "Stock Out", "Stock History", "Adjustments"],
+  "products & stock": ["All Products", "Add Product", "Stock In", "Stock Out", "Stock History", "Stock Adjustment"],
   "returns & transfers": ["Customer Returns", "Supplier Returns", "New Transfer", "Transfer History", "Warehouse Stock"],
   configuration: ["Product Setup", "Stock Setup", ...CONFIG_TOOLS],
 } as const;
 
 type Menu = keyof typeof MENUS;
 const INVENTORY_VIEWS: Record<string, (ctx: Ctx) => React.ReactElement> = {
-  "Stock In": StockInScreen, "Stock Out": StockOutScreen, "Stock History": StockHistoryScreen, Adjustments: AdjustmentsScreen,
+  "Stock In": StockInScreen, "Stock Out": StockOutScreen, "Stock History": StockHistoryScreen, "Stock Adjustment": AdjustmentsScreen,
   "Customer Returns": CustomerReturnsScreen, "Supplier Returns": SupplierReturnsScreen, "New Transfer": NewTransferScreen,
   "Transfer History": TransferHistoryScreen, "Warehouse Stock": WarehouseStockScreen, "Stock Setup": StockSetupScreen,
   "Stock Count": StockCount,
@@ -151,7 +225,6 @@ const dt = (n: number) =>
     minute: "2-digit",
   });
 
-const OTHER_LOCATION = "__other_location__";
 function inventoryLocations(s: erp.ErpState, shop: string, branches: { name: string }[]) {
   const seen = new Set<string>();
   return [shop, ...listLocations(s).filter(isActiveLocation).map((l) => l.name), ...branches.map((branch) => branch.name)]
@@ -294,7 +367,7 @@ function Inventory() {
   const [registering, setRegistering] = useState<{ kind: "categories" | "brands"; name: string } | null>(null);
   const per = usePeriod(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const a = store.get();
     if (!a) {
       nav({ to: "/" });
@@ -309,9 +382,6 @@ function Inventory() {
   }, [nav]);
 
   const s = useShopErp();
-  // Gas cylinder exchange: its Gas Cylinders page shows only while the feature is on.
-  const gasOn = useFeature("gas");
-  const breakdownOn = useFeature("breakdown"), rxOn = useFeature("prescriptions");
   const cur = acct?.currency || "USD";
   const currencyLabel = /^[A-Za-z]{3,5}$/.test(cur) ? cur.toLocaleLowerCase() : cur;
   // Read-only prices on screen are whole units (900.00 → 900); the stored price keeps its decimals.
@@ -358,7 +428,7 @@ function Inventory() {
           shop={acct?.shopName || ""}
           pills
           hideSampleBadge
-          period={menu === "overview" || sub === "Stock History" || sub === "Transfer History" ? per : undefined}
+          period={menu === "overview" || sub === "Transfer History" ? per : undefined}
         />
       </header>
 
@@ -380,9 +450,11 @@ function Inventory() {
           }
         />
         <AppAccountTabs erp />
-        {MENUS[menu].length > 0 && (
+        {menu === "configuration" ? (
+          <ConfigurationNav sub={sub} setSub={setSub} tr={tr} owner={!acct.staff && acct.role !== "staff"} />
+        ) : MENUS[menu].length > 0 && (
           // Add Product opens from the button on All Products, which stays the lit tab behind it.
-          <Tabs small ariaLabel="Inventory submenu" items={[...MENUS[menu]].filter((k: string) => k !== "Add Product" && (k !== "Gas Cylinders" || gasOn) && (k !== "Breakdown" || breakdownOn) && (k !== "Prescriptions" || rxOn))} value={sub === "Add Product" ? "All Products" : sub} onChange={setSub} tr={tr} />
+          <Tabs small ariaLabel="Inventory submenu" items={[...MENUS[menu]].filter(k => k !== "Add Product")} value={sub === "Add Product" ? "All Products" : sub} onChange={setSub} tr={tr} />
         )}
       </nav>
 
@@ -396,6 +468,9 @@ function Inventory() {
           <div className="inventory-stock-view inventory-workflow">
             <ProductSetup
               {...ctx}
+              key={sub}
+              variantsOpen={sub === "Variant Manager"}
+              onVariantsClose={() => setSub("Product Setup")}
               registering={registering}
               onRegistered={(id) => {
                 const kind = registering?.kind;
@@ -472,18 +547,6 @@ function rangeStart(r: Range) {
   if (r === "month") return new Date(d.getFullYear(), d.getMonth(), 1).getTime();
   return 0;
 }
-/** Stock History filter groups → the movement types each one covers. */
-const MOVE_GROUPS: Record<string, erp.MoveType[]> = {
-  IN: ["OPENING", "PURCHASE", "STOCK IN", "RETURN"],
-  SALE: ["SALE"],
-  OUT: ["STOCK OUT"],
-  ADJUST: ["ADJUSTMENT"],
-  TRANSFER: ["TRANSFER OUT", "TRANSFER IN", "TRANSFER CANCEL"],
-};
-/** CSV text: quotes doubled and a leading =+-@ neutralised, so names can't break columns or run as spreadsheet formulas. */
-const csv = (rows: unknown[][]) =>
-  rows.map((r) => r.map((v) => `"${String(v ?? "").replace(/^([=+\-@])/, "'$1").replace(/"/g, '""')}"`).join(",")).join("\n");
-const groupOf = (t: erp.MoveType) => Object.keys(MOVE_GROUPS).find((g) => MOVE_GROUPS[g]!.includes(t)) ?? "";
 function Status({ p, className }: { p: erp.Product; className?: string }) {
   const st = erp.stockStatus(p);
   return (
@@ -696,7 +759,7 @@ type AddDraft = {
   f: { name: string; buy: string; sell: string; qty: string; categoryId: string; brandId: string; sku: string; barcode: string; unit: string; pieces: string; description: string; image: string };
   ticks: { category: boolean; brand: boolean; sku: boolean; barcode: boolean };
   hasVariants: boolean;
-  variants: { id: string; name: string; qty: string; sell?: string }[];
+  variants: { id: string; name: string; qty: string; sell?: string; barcode?: string; attributes?: Record<string, string[]> }[];
   attributes: Record<string, string[]>;
   showAttributes: boolean;
 };
@@ -738,23 +801,24 @@ function AddProduct({ s, tr, barcode, done, draft, onRegister }: Ctx & { barcode
 
   // Variant generator state
   const [hasVariants, setHasVariants] = useState(draft?.hasVariants ?? false);
-  const [variants, setVariants] = useState<{ id: string; name: string; qty: string; sell?: string }[]>(draft?.variants ?? []);
+  const [variants, setVariants] = useState<AddDraft["variants"]>(draft?.variants ?? []);
   const [fromSize, setFromSize] = useState("");
   const [toSize, setToSize] = useState("");
   const [stepSize, setStepSize] = useState("1");
   const [freeform, setFreeform] = useState("");
 
   const generateRange = () => {
-    const from = parseInt(fromSize, 10);
-    const to = parseInt(toSize, 10);
-    const step = parseInt(stepSize, 10) || 1;
+    const from = Number(fromSize);
+    const to = Number(toSize);
+    const step = Number(stepSize || "1");
     // A zero/negative step never reaches `to` and froze the page; a size range above 200 rows is a typo.
-    if (isNaN(from) || isNaN(to) || from > to || step <= 0 || (to - from) / step >= 200) {
+    if (!fromSize.trim() || !toSize.trim() || ![from, to, step].every(Number.isFinite) || from > to || step <= 0 || (to - from) / step >= 200) {
       toast.error(tr("Enter valid from/to range"));
       return;
     }
     const added: typeof variants = [];
-    for (let i = from; i <= to; i += step) {
+    for (let index = 0; index <= Math.floor((to - from) / step + 1e-9); index++) {
+      const i = Number((from + step * index).toFixed(6));
       added.push({ id: String(i), name: `Size ${i}`, qty: "0" });
     }
     addVariants(added);
@@ -782,6 +846,23 @@ function AddProduct({ s, tr, barcode, done, draft, onRegister }: Ctx & { barcode
   const totalVariantQty = useMemo(() => {
     return variants.reduce((sum, v) => sum + (Number(v.qty) || 0), 0);
   }, [variants]);
+  const choices = activeAttributes(s).map(a =>
+    a.values.filter(v => v.active !== false && attributes[a.id]?.includes(v.id)).map(v => ({ ...v, attribute: a.id }))
+  ).filter(group => group.length > 0);
+  const combinations = choices.length ? choices.reduce((count, group) => count * group.length, 1) : 0;
+  const generateSelected = () => {
+    if (combinations > 200) {
+      toast.error(tr("Select fewer values to generate up to 200 variants at a time."));
+      return;
+    }
+    const rows = choices.reduce<{ name: string; attributes: Record<string, string[]> }[]>((prefixes, group) =>
+      prefixes.flatMap(prefix => group.map(value => ({
+        name: prefix.name ? prefix.name + " / " + value.name : value.name,
+        attributes: { ...prefix.attributes, [value.attribute]: [value.id] },
+      }))), [{ name: "", attributes: {} }]);
+    setHasVariants(true);
+    addVariants(rows.map(row => ({ ...row, id: erp.uid(), qty: "0" })));
+  };
 
   const save = (another = false) => {
     if (saving.current) return; // a second click while saving never creates a second product
@@ -795,7 +876,10 @@ function AddProduct({ s, tr, barcode, done, draft, onRegister }: Ctx & { barcode
       return;
     }
     const withVariants = hasVariants && variants.length > 0;
-    const finalQty = withVariants ? totalVariantQty : Number(f.qty);
+    if (hasVariants && !withVariants) {
+      toast.error(tr("Add at least one value"));
+      return;
+    }
     if (Number(f.qty) < 0 || variants.some((v) => Number(v.qty) < 0)) {
       toast.error(tr("Quantity can't be negative"));
       return;
@@ -807,31 +891,27 @@ function AddProduct({ s, tr, barcode, done, draft, onRegister }: Ctx & { barcode
     }
     // addProduct checks any supplied identifiers and records opening stock as a movement.
     saving.current = true;
-    const made = run(() =>
-      erp.addProduct({
+    const made = run(() => {
+      const base = {
         name: f.name,
         buy: Number(f.buy) || 0,
         sell: Number(f.sell) || 0,
-        qty: finalQty || 0,
         categoryId: f.categoryId || undefined,
         brandId: f.brandId || undefined,
         sku: f.sku,
-        barcode: f.barcode,
         unit: f.unit,
         pieces,
         description: f.description.trim() || undefined,
         image: f.image || undefined,
         attributes: Object.keys(attributes).length ? attributes : undefined,
         ...(levels && wholesale.value ? { wholesale: wholesale.value } : {}),
-        variants: withVariants
-          ? variants.map((v, i) => ({
-              id: `${i + 1}-${v.id}`,
-              name: v.name.trim(),
-              qty: Number(v.qty) || 0,
-              sell: v.sell ? Number(v.sell) : undefined,
-            }))
-          : undefined,
-      }),
+      };
+      if (!withVariants) return erp.addProduct({ ...base, qty: Number(f.qty), barcode: f.barcode });
+      return erp.addVariantProducts(base, variants.map((v, i) => ({
+        name: v.name, qty: Number(v.qty), sell: v.sell ? Number(v.sell) : undefined,
+        barcode: v.barcode ?? (i === 0 ? f.barcode : ""), attributes: v.attributes,
+      })));
+    },
       tr("Product registered successfully"),
     );
     saving.current = false;
@@ -893,7 +973,7 @@ function AddProduct({ s, tr, barcode, done, draft, onRegister }: Ctx & { barcode
         </div>
 
         <div className="pw-ticks">
-          {(["category", "brand", "sku", "barcode"] as const).map((k) => (
+          {(["category", "brand", "sku", "barcode"] as const).filter(k => k !== "barcode" || !hasVariants).map((k) => (
             <label key={k}>
               <input type="checkbox" checked={ticks[k]} onChange={(e) => tick(k, e.target.checked)} />
               <span>{tr({ category: "Category", brand: "Brand", sku: "SKU", barcode: "Barcode" }[k])}</span>
@@ -918,8 +998,13 @@ function AddProduct({ s, tr, barcode, done, draft, onRegister }: Ctx & { barcode
           )}
         </div>
         {showAttributes && <AttributePicker s={s} value={attributes} onChange={setAttributes} tr={tr} />}
+        {showAttributes && combinations > 0 && (
+          <button type="button" className="pw-btn" onClick={generateSelected}>
+            <Plus />{tr("Generate variants")} ({combinations})
+          </button>
+        )}
 
-        {(ticks.category || ticks.brand || ticks.sku || ticks.barcode) && (
+        {(ticks.category || ticks.brand || ticks.sku || (ticks.barcode && !hasVariants)) && (
           <div className="pw-tick-details">
             {ticks.category && (
               <div className="pw-tick-detail" role="group" aria-label={tr("Category")}>
@@ -940,7 +1025,7 @@ function AddProduct({ s, tr, barcode, done, draft, onRegister }: Ctx & { barcode
                 {usedBy(f.sku, "sku") && <p className="pw-warn">{tr("Already used by")} {usedBy(f.sku, "sku")?.name}</p>}
               </label>
             )}
-            {ticks.barcode && (
+            {ticks.barcode && !hasVariants && (
               <div className="pw-tick-detail" role="group" aria-label={tr("Barcode")}>
                 <span>{tr("Barcode")}</span>
                 <BarcodeInput value={f.barcode} onChange={(code) => setF({ ...f, barcode: code })} tr={tr} />
@@ -1007,35 +1092,45 @@ function AddProduct({ s, tr, barcode, done, draft, onRegister }: Ctx & { barcode
 
               {/* Variant Rows Table */}
               {variants.length > 0 && (
-                <div className="space-y-1.5 pt-1">
-                  <div className="flex items-center justify-between text-[11px] font-semibold text-muted-foreground px-1">
+                <div className="space-y-1.5 pt-1 overflow-x-auto">
+                  <p>{tr("Each variant has its own stock. Blank barcodes are generated on save.")}</p>
+                  <div className="inv-variant-line font-semibold text-muted-foreground">
                     <span>{tr("Size / Variant")}</span>
-                    <div className="flex items-center gap-4">
+                    <span>{tr("Barcode")}</span>
+                    <div className="contents">
                       <span>{tr("Opening Qty")}</span>
                       <span>{tr("Sell Price (Opt)")}</span>
                       <span className="w-6"></span>
                     </div>
                   </div>
 
-                  <div className="max-h-56 overflow-y-auto space-y-1 pr-1">
+                  <div className="max-h-56 min-w-[38rem] overflow-y-auto space-y-1">
                     {variants.map((v, i) => (
                       <div
                         key={v.id + i}
-                        className="flex items-center justify-between gap-2 p-1.5 rounded bg-background/80 border border-border/30 text-xs"
+                        className="inv-variant-line rounded bg-muted/40 border border-border/30"
                       >
                         <input
-                          className={cn(inventoryInput, "h-7 text-xs font-semibold max-w-[120px]")}
+                          className={cn(inventoryInput, "h-7 text-xs font-semibold flex-1 min-w-0")}
+                          aria-label={tr("Size / Variant") + " " + (i + 1)}
                           value={v.name}
                           onChange={(e) => {
                             const val = e.target.value;
                             setVariants((prev) => prev.map((x, idx) => (idx === i ? { ...x, name: val } : x)));
                           }}
                         />
-                        <div className="flex items-center gap-1.5">
+                        <input className={inventoryInput} aria-label={tr("Barcode") + " · " + v.name}
+                          placeholder={tr("Auto")} value={v.barcode ?? (i === 0 ? f.barcode : "")}
+                          onChange={e => {
+                            const barcode = e.target.value;
+                            setVariants(prev => prev.map((row, index) => index === i ? { ...row, barcode } : row));
+                          }} />
+                        <div className="contents">
                           <input
                             type="number"
                             step="any"
                             className={cn(inventoryInput, "h-7 text-xs w-20 text-right")}
+                            aria-label={tr("Opening Qty") + " · " + v.name}
                             placeholder="0"
                             value={v.qty}
                             onChange={(e) => {
@@ -1047,6 +1142,7 @@ function AddProduct({ s, tr, barcode, done, draft, onRegister }: Ctx & { barcode
                             type="number"
                             step="any"
                             className={cn(inventoryInput, "h-7 text-xs w-24 text-right")}
+                            aria-label={tr("Sell Price (Opt)") + " · " + v.name}
                             placeholder={f.sell || "Default"}
                             value={v.sell || ""}
                             onChange={(e) => {
@@ -1057,6 +1153,7 @@ function AddProduct({ s, tr, barcode, done, draft, onRegister }: Ctx & { barcode
                           <button
                             type="button"
                             onClick={() => setVariants((prev) => prev.filter((_, idx) => idx !== i))}
+                            aria-label={tr("Remove") + " " + v.name}
                             className="p-1 text-muted-foreground hover:text-destructive transition-colors"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -1356,497 +1453,17 @@ function InlineProductPicker({
   );
 }
 
-/** 2.3 Stock In Screen */
-function StockInScreen({ s, tr, shop, go }: Ctx) {
-  const [settings] = useSettings();
-  const locations = inventoryLocations(s, shop, settings.branches);
-  const [into, setInto] = useState("");
-  const storage = activeStorage(s);
-  const [pid, setPid] = useState("");
-  const [qty, setQty] = useState("");
-  const [cost, setCost] = useState("");
-  const [origin, setOrigin] = useState("");
-  const [otherOrigin, setOtherOrigin] = useState("");
-  const [batch, setBatch] = useState("");
-  const [expiry, setExpiry] = useState("");
-  const expiryOn = useFeature("expiry");
-  const [lastRef, setLastRef] = useState("");
-  const selected = s.products.find((p) => p.id === pid);
-
-  const submit = () => {
-    if (!pid) {
-      toast.error(tr("Select a product"));
-      return;
-    }
-    const qNum = Number(qty);
-    if (!qNum || qNum <= 0) {
-      toast.error(tr("Enter a valid quantity"));
-      return;
-    }
-    const sourceLocation = origin === OTHER_LOCATION ? otherOrigin.trim() : origin.trim();
-    if (!sourceLocation) {
-      toast.error(tr("Select where the stock came from"));
-      return;
-    }
-    const unitCost = cost.trim() === "" ? undefined : Number(cost);
-    const detail = [`${tr("Moved from")}: ${sourceLocation}`, batch.trim() ? `${tr("Batch")}: ${batch.trim()}` : ""]
-      .filter(Boolean)
-      .join(" • ") || tr("Stock Received");
-    let movementRef = "";
-
-    // With an expiry date the batch is recorded on the movement itself, so the Expiry list can follow it.
-    const lot = expiry ? { batch: batch.trim() || undefined, expiry } : undefined;
-    if (run(() => { movementRef = erp.stockIn(pid, qNum, detail, unitCost, into || undefined, lot); }, tr("Stock received successfully"))) {
-      setLastRef(movementRef);
-      setQty("");
-      setCost("");
-      setOrigin("");
-      setOtherOrigin("");
-      setBatch("");
-      setExpiry("");
-    }
-  };
-
-  const cancel = () => go("products & stock", "All Products");
-
-  return (
-    <div className="w-full space-y-4">
-      <div className="flex items-center justify-between gap-2 pb-1">
-        <h2 className="text-sm sm:text-base font-bold text-foreground truncate">
-          {tr("Stock In — Record Received Goods")}
-        </h2>
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          <ShopButton type="button" variant="outline" size="sm" onClick={cancel} className="text-xs h-8 px-2.5 sm:px-3 text-rose-600 hover:text-rose-700 hover:bg-rose-500/10 border-rose-500/30">
-            {tr("Cancel")}
-          </ShopButton>
-          <ShopButton type="button" variant="primary" size="sm" onClick={submit} className="text-xs h-8 px-3 sm:px-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold">
-            {tr("Save Stock In")}
-          </ShopButton>
-        </div>
-      </div>
-
-      <div className="fluid-form rounded-xl bg-card/65 backdrop-blur-xl border border-border/40 p-3.5 sm:p-4 space-y-3 shadow-sm">
-        <div className="stockin-row form-row3">
-          <InlineProductPicker s={s} value={pid} onChange={setPid} tr={tr} />
-          <InventoryField label={tr("Quantity Received")} required>
-            <input type="number" min="0" step="any" className={inventoryInput} value={qty} onChange={(e) => setQty(e.target.value)} placeholder="0" />
-          </InventoryField>
-          <InventoryField label={tr("Cost Price")}>
-            <input type="number" min="0" step="any" className={inventoryInput} value={cost} onChange={(e) => setCost(e.target.value)} placeholder={selected ? String(selected.buy) : "0"} />
-          </InventoryField>
-        </div>
-
-        <div className="stockin-row form-row3">
-          <InventoryField label={tr("Moved From")} required>
-            <select className={inventoryInput} value={origin} onChange={(e) => setOrigin(e.target.value)}>
-              <option value="">{tr("Select shop or store")}</option>
-              {locations.map((location) => <option key={location} value={location}>{location}</option>)}
-              <option value={OTHER_LOCATION}>{tr("Other shop or location")}</option>
-            </select>
-          </InventoryField>
-          {origin === OTHER_LOCATION && (
-            <InventoryField label={tr("Other location name")} required>
-              <input className={inventoryInput} value={otherOrigin} onChange={(e) => setOtherOrigin(e.target.value)} placeholder={tr("Enter shop or store name")} />
-            </InventoryField>
-          )}
-          {storage.length > 0 && (
-            <InventoryField label={tr("Receive Into")}>
-              <select className={inventoryInput} value={into} onChange={(e) => setInto(e.target.value)}>
-                <option value="">{tr("Shop stock")}</option>
-                {storage.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-              </select>
-            </InventoryField>
-          )}
-          <InventoryField label={tr("Stock In Reference")}>
-            <input className={inventoryInput} value={lastRef || tr("Assigned automatically on save")} readOnly aria-live="polite" />
-          </InventoryField>
-          <InventoryField label={tr("Batch / Lot Number")}>
-            <input className={inventoryInput} value={batch} onChange={(e) => setBatch(e.target.value)} placeholder={tr("Optional")} />
-          </InventoryField>
-          {(expiryOn || expiry) && <InventoryField label={tr("Expiry date")}>
-            <input type="date" className={inventoryInput} value={expiry} onChange={(e) => setExpiry(e.target.value)} />
-          </InventoryField>}
-        </div>
-
-        <p className="text-[11px] text-muted-foreground">
-          {tr("Add shops and stores in Business Profile → Branches. Cost price updates the product's buying price; the stock-in reference is generated automatically. Stock quantities are currently shared across locations.")}
-        </p>
-      </div>
-    </div>
-  );
+/** 2.2 Stock In and 2.3 Stock Out: receipts and stock-out records (stock-docs-ui.tsx, engine stock-docs.ts). */
+function StockInScreen({ s, tr, shop, money }: Ctx) {
+  return <StockInPage s={s} tr={tr} shop={shop} money={money} />;
+}
+function StockOutScreen({ s, tr, shop, money }: Ctx) {
+  return <StockOutPage s={s} tr={tr} shop={shop} money={money} />;
 }
 
-/** 2.4 Stock Out Screen */
-function StockOutScreen({ s, tr, go }: Ctx) {
-  const [from, setFrom] = useState("");
-  const storage = activeStorage(s);
-  const [pid, setPid] = useState("");
-  const [qty, setQty] = useState("");
-  const [reason, setReason] = useState("Damaged");
-  const [notes, setNotes] = useState("");
-
-  const reasons = [
-    "Damaged",
-    "Expired",
-    "Broken",
-    "Lost or missing",
-    "Sample or demonstration",
-    "Internal use",
-    "Other",
-  ];
-
-  const submit = () => {
-    if (!pid) {
-      toast.error(tr("Select a product"));
-      return;
-    }
-    const qNum = Number(qty);
-    if (!qNum || qNum <= 0) {
-      toast.error(tr("Enter a valid quantity"));
-      return;
-    }
-    const detail = `${reason}${notes ? ` • ${notes}` : ""}`;
-    if (run(() => erp.stockOut(pid, qNum, detail, from || undefined), tr("Stock out recorded successfully"))) {
-      setQty("");
-      setNotes("");
-    }
-  };
-
-  const cancel = () => go("products & stock", "All Products");
-
-  return (
-    // With:
-    <div className="w-full space-y-4">
-      {/* Header with Title + Red Cancel & Green Save on the right in the same line */}
-      <div className="flex items-center justify-between gap-2 pb-1">
-        <h2 className="text-sm sm:text-base font-bold text-foreground truncate">
-          {tr("Stock Out — Non-Sale Write-Off")}
-        </h2>
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          <ShopButton
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={cancel}
-            className="text-xs h-8 px-2.5 sm:px-3 text-rose-600 hover:text-rose-700 hover:bg-rose-500/10 border-rose-500/30"
-          >
-            {tr("Cancel")}
-          </ShopButton>
-          <ShopButton
-            type="button"
-            variant="primary"
-            size="sm"
-            onClick={submit}
-            className="text-xs h-8 px-3 sm:px-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
-          >
-            {tr("Record Stock Out")}
-          </ShopButton>
-        </div>
-      </div>
-
-      <div className="fluid-form rounded-xl bg-card/65 backdrop-blur-xl border border-border/40 p-3.5 sm:p-4 space-y-3 shadow-sm">
-        {/* Row 1: Product, Quantity, Reason */}
-        <div className="stockin-row form-row3">
-          {storage.length > 0 && (
-            <InventoryField label={tr("Taken From")}>
-              <select className={inventoryInput} value={from} onChange={(e) => setFrom(e.target.value)}>
-                <option value="">{tr("Shop stock")}</option>
-                {storage.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-              </select>
-            </InventoryField>
-          )}
-          <InlineProductPicker s={s} value={pid} onChange={setPid} tr={tr} />
-          <InventoryField label={tr("Quantity Written Off")} required>
-            <input
-              type="number"
-              step="any"
-              className={inventoryInput}
-              value={qty}
-              onChange={(e) => setQty(e.target.value)}
-              placeholder="0"
-            />
-          </InventoryField>
-          <InventoryField label={tr("Reason Category")} required>
-            <select className={inventoryInput} value={reason} onChange={(e) => setReason(e.target.value)}>
-              {reasons.map((r) => (
-                <option key={r} value={r}>
-                  {tr(r)}
-                </option>
-              ))}
-            </select>
-          </InventoryField>
-        </div>
-
-        {/* Row 2: Description / Notes */}
-        <InventoryField label={tr("Description / Notes")}>
-          <input
-            className={inventoryInput}
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            placeholder={tr("Reason for write-off, incident details...")}
-          />
-        </InventoryField>
-      </div>
-    </div>
-  );
-}
-/** 2.5 Stock History */
-function StockHistoryScreen({ s, tr, since, until }: Ctx) {
-  const [filterType, setFilterType] = useState("all");
-  const [q, setQ] = useState("");
-
-  const moves = useMemo(() => {
-    const term = q.trim().toLowerCase();
-    return s.movements.filter((m) => {
-      if (m.at < since || m.at > until) return false;
-      if (filterType !== "all" && groupOf(m.type) !== filterType) return false;
-      if (!term) return true;
-      const p = s.products.find((prod) => prod.id === m.productId);
-      return [p?.name, p?.sku, p?.barcode, m.source, m.reason].some((v) => v?.toLowerCase().includes(term));
-    });
-  }, [s.movements, s.products, filterType, q, since, until]);
-
-  const typeColor = (t: erp.MoveType) => {
-    switch (groupOf(t)) {
-      case "SALE":
-        return "bg-rose-500/10 text-rose-600 dark:text-rose-400";
-      case "IN":
-        return "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400";
-      case "OUT":
-        return "bg-orange-500/10 text-orange-600 dark:text-orange-400";
-      case "ADJUST":
-        return "bg-amber-500/10 text-amber-600 dark:text-amber-400";
-      case "TRANSFER":
-        return "bg-cyan-500/10 text-cyan-600 dark:text-cyan-400";
-      default:
-        return "bg-muted text-muted-foreground";
-    }
-  };
-
-  return (
-    <div className="space-y-3">
-      <div className="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center justify-between">
-        <div className="flex-1 min-w-0">
-          <InventorySearch q={q} setQ={setQ} tr={tr} placeholder="Search by product or reference..." />
-        </div>
-
-        <div className="flex items-center gap-1.5 overflow-x-auto text-xs shrink-0">
-          {["all", "IN", "SALE", "OUT", "ADJUST", "TRANSFER"].map((t) => (
-            <button
-              key={t}
-              onClick={() => setFilterType(t)}
-              className={cn(
-                "px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors whitespace-nowrap",
-                filterType === t ? "bg-primary text-primary-foreground font-bold" : "bg-muted text-muted-foreground",
-              )}
-            >
-              {t === "all" ? tr("All Movements") : t}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="inventory-glass-surface rounded-xl border border-border/40 bg-card/65 backdrop-blur-xl overflow-hidden shadow-sm">
-        <div className="p-2.5 bg-muted/40 border-b border-border/40 text-[11px] font-bold text-muted-foreground flex items-center justify-between gap-2">
-          <span>{tr("Stock Audit Trail")}</span>
-          <span className="flex items-center gap-2">
-            {moves.length} {tr("entries")}
-            <ShopButton
-              variant="outline"
-              size="sm"
-              className="h-6 px-1.5"
-              disabled={!moves.length}
-              title={tr("Export CSV")}
-              aria-label={tr("Export CSV")}
-              onClick={() => {
-                const rows = moves.map((m) => {
-                  const p = s.products.find((x) => x.id === m.productId);
-                  return [new Date(m.at).toISOString(), m.type, p?.name ?? "", p?.sku ?? "", m.qty, m.prev, m.next, m.source, m.reason, m.user];
-                });
-                download(`stock-history-${Date.now()}.csv`, csv([["Date", "Type", "Product", "SKU", "Qty", "Before", "After", "Reference", "Reason", "User"], ...rows]));
-                toast.success(tr("Exported CSV"));
-              }}
-            >
-              <Download className="w-3.5 h-3.5" />
-            </ShopButton>
-          </span>
-        </div>
-
-        {moves.length ? (
-          <div className="divide-y divide-border/30 max-h-[640px] overflow-y-auto">
-            {moves.map((m) => {
-              const p = s.products.find((prod) => prod.id === m.productId);
-              const isPositive = m.qty > 0;
-              return (
-                <div
-                  key={m.id}
-                  className="px-3 py-2 flex items-center justify-between gap-2 text-xs hover:bg-muted/40 transition-colors min-h-[36px]"
-                >
-                  <div className="flex items-center gap-2 min-w-0 flex-1">
-                    <span
-                      className={cn(
-                        "px-1.5 py-0.5 rounded text-[10px] font-extrabold uppercase shrink-0",
-                        typeColor(m.type),
-                      )}
-                    >
-                      {m.type}
-                    </span>
-                    <span className="font-bold text-foreground text-xs truncate max-w-[160px] sm:max-w-xs">
-                      <span className="inv-product-name">{p?.name || tr("Deleted product")}</span>
-                    </span>
-                    <span className="text-[11px] text-muted-foreground truncate hidden sm:inline" title={m.reason}>
-                      {[m.source, m.reason].filter(Boolean).join(" · ")}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center gap-3 shrink-0">
-                    <span
-                      className={cn(
-                        "font-extrabold text-xs tabular-nums text-right min-w-[45px]",
-                        isPositive ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400",
-                      )}
-                    >
-                      {isPositive ? `+${m.qty}` : m.qty}
-                    </span>
-
-                    <span className="text-[11px] text-muted-foreground tabular-nums min-w-[65px] text-right hidden sm:inline">
-                      {tr("Bal")}: {m.next} {p?.unit || "pcs"}
-                    </span>
-
-                    <span className="text-[11px] text-muted-foreground tabular-nums min-w-[80px] text-right">
-                      {dt(m.at)}
-                    </span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        ) : (
-          <div className="p-6">
-            <Empty>{tr("No stock movements found")}</Empty>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-/** 2.6 Adjustments Screen */
-function AdjustmentsScreen({ s, tr, go }: Ctx) {
-  const [pid, setPid] = useState("");
-  const [counted, setCounted] = useState("");
-  const [reason, setReason] = useState("Physical stock count");
-  const [notes, setNotes] = useState("");
-
-  const p = s.products.find((item) => item.id === pid);
-  const sysQty = p?.qty ?? 0;
-  const countNum = Number(counted);
-  const diff = counted !== "" ? countNum - sysQty : 0;
-
-  const submit = () => {
-    if (!pid) {
-      toast.error(tr("Select a product"));
-      return;
-    }
-    if (counted === "") {
-      toast.error(tr("Enter physical counted quantity"));
-      return;
-    }
-    const detail = `${reason}${notes ? ` • ${notes}` : ""}`;
-    if (run(() => erp.adjustStock(pid, countNum, detail), tr("Stock adjusted successfully"))) {
-      setCounted("");
-      setNotes("");
-    }
-  };
-
-  const cancel = () => go("products & stock", "All Products");
-
-  return (
-    <div className="w-full space-y-4">
-      {/* Header with Title + Red Cancel & Green Save on the right */}
-      <div className="flex items-center justify-between gap-2 flex-wrap pb-1">
-        <h2 className="text-base font-bold text-foreground">{tr("Stock Adjustment — Physical Count Correction")}</h2>
-        <div className="flex items-center gap-2">
-          <ShopButton
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={cancel}
-            className="text-xs h-8 px-3 text-rose-600 hover:text-rose-700 hover:bg-rose-500/10 border-rose-500/30"
-          >
-            {tr("Cancel")}
-          </ShopButton>
-          <ShopButton
-            type="button"
-            variant="primary"
-            size="sm"
-            onClick={submit}
-            className="text-xs h-8 px-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
-          >
-            {tr("Save Adjustment")}
-          </ShopButton>
-        </div>
-      </div>
-
-      <div className="fluid-form rounded-xl bg-card/65 backdrop-blur-xl border border-border/40 p-3.5 sm:p-4 space-y-3 shadow-sm">
-        {/* Row 1: Product, System Quantity, Corrected Quantity, Reason */}
-        <div className="stockin-row">
-          <InlineProductPicker s={s} value={pid} onChange={setPid} tr={tr} />
-          <InventoryField label={tr("System Quantity")}>
-            <input className={cn(inventoryInput, "bg-muted font-bold")} readOnly value={p ? p.qty : "—"} />
-          </InventoryField>
-          <InventoryField label={tr("Corrected Quantity")} required>
-            <input
-              type="number"
-              step="any"
-              min="0"
-              className={inventoryInput}
-              value={counted}
-              onChange={(e) => setCounted(e.target.value)}
-              placeholder="0"
-            />
-          </InventoryField>
-          <InventoryField label={tr("Reason")} required>
-            <select className={inventoryInput} value={reason} onChange={(e) => setReason(e.target.value)}>
-              <option value="Physical stock count">{tr("Physical count")}</option>
-              <option value="Damaged goods discovered">{tr("Damaged goods")}</option>
-              <option value="Lost or missing inventory">{tr("Lost / missing")}</option>
-              <option value="Discrepancy correction">{tr("Discrepancy")}</option>
-              <option value="Other">{tr("Other")}</option>
-            </select>
-          </InventoryField>
-        </div>
-
-        {counted !== "" && p && (
-          <div className="p-2 rounded-lg bg-muted/40 border border-border/40 flex items-center justify-between text-xs">
-            <span className="text-muted-foreground">{tr("Variance (Difference)")}:</span>
-            <span
-              className={cn(
-                "font-extrabold text-xs sm:text-sm tabular-nums",
-                diff === 0
-                  ? "text-foreground"
-                  : diff > 0
-                    ? "text-emerald-600 dark:text-emerald-400"
-                    : "text-rose-600 dark:text-rose-400",
-              )}
-            >
-              {diff > 0 ? `+${diff}` : diff} {p.unit || "pcs"}
-            </span>
-          </div>
-        )}
-
-        {/* Row 2: Notes on its own */}
-        <InventoryField label={tr("Notes")}>
-          <input
-            className={inventoryInput}
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            placeholder={tr("Audit explanation...")}
-          />
-        </InventoryField>
-      </div>
-    </div>
-  );
+/** 2.5 Stock Adjustment: correction documents with approval (stock-adjust-ui.tsx, engine stock-docs.ts). */
+function AdjustmentsScreen({ s, tr, shop, money }: Ctx) {
+  return <StockAdjustmentPage s={s} tr={tr} shop={shop} money={money} />;
 }
 /* =========================================================================
    3. RETURNS & TRANSFERS
@@ -2448,6 +2065,56 @@ function TransferHistoryScreen({ s, tr, since, until }: Ctx) {
    ========================================================================= */
 
 /** 4.2 Stock Setup */
+/** Stock In and Stock Out choices, per business. Switching a column off only hides it; recorded documents keep what they hold. */
+function StockDocSettings({ tr }: { tr: Ctx["tr"] }) {
+  const [settings, save] = useSettings();
+  const cfg = settings.stockDocs ?? {};
+  const [reason, setReason] = useState("");
+  const owner = !store.get()?.staff;
+  const extra = cfg.reasons ?? [];
+  const put = (patch: Partial<NonNullable<typeof settings.stockDocs>>) => save({ stockDocs: { ...cfg, ...patch } });
+  const toggles: [keyof typeof cfg, string, string][] = [
+    ["approval", "Stock out needs approval", "Off: recording a stock out removes the stock at once"],
+    ["batches", "Batch numbers and expiry dates", "Groceries, pharmacies and anything with a shelf life"],
+    ["units", "Other units of measure", "Receive or remove in cartons, sacks or other units that convert to stock units"],
+    ["ordered", "Ordered quantity on receipts", "Compare what was ordered with what arrived (partial deliveries)"],
+  ];
+  const addReason = () => {
+    const r = reason.trim();
+    if (!r) return;
+    if (stockOutReasons(extra).some((x) => x.toLowerCase() === r.toLowerCase())) { toast.error(tr("This reason is already listed")); return; }
+    put({ reasons: [...extra, r] }); setReason("");
+  };
+  return (
+    <Box title={tr("Stock In & Stock Out")} sub={tr("Choose what your receipts and stock-out records ask for")}>
+      <div className="grid gap-2">
+        {toggles.map(([k, title, detail]) => (
+          <label key={k} className="flex items-start gap-2">
+            <input type="checkbox" className="mt-1" disabled={!owner} checked={cfg[k] !== false} onChange={(e) => put({ [k]: e.target.checked })} />
+            <span className="min-w-0"><span className="block text-xs font-semibold text-foreground">{tr(title)}</span><span className="block text-[11px] text-muted-foreground">{tr(detail)}</span></span>
+          </label>
+        ))}
+        <p className="text-[11px] text-muted-foreground">{tr("Serial / IMEI numbers are asked for only on products set to track them. Stock can never go below zero.")}</p>
+        <div className="mt-2">
+          <p className="text-xs font-semibold text-foreground">{tr("Stock out reasons")}</p>
+          <div className="mt-1 flex flex-wrap gap-1.5">
+            {stockOutReasons(extra).map((r) => (
+              <span key={r} className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-lg bg-muted text-foreground font-medium">{tr(r)}
+                {extra.includes(r) && owner && <button type="button" aria-label={tr("Remove")} title={tr("Remove")} onClick={() => put({ reasons: extra.filter((x) => x !== r) })}><X className="h-3 w-3" /></button>}
+              </span>
+            ))}
+          </div>
+          {owner && <div className="mt-2 flex gap-2">
+            <input className="inventory-input" value={reason} onChange={(e) => setReason(e.target.value)} placeholder={tr("Add a reason, e.g. Theft")} aria-label={tr("Add a reason")} maxLength={80}
+              onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addReason(); } }} />
+            <button type="button" className="pw-btn" onClick={addReason}><Plus size={16} />{tr("Add")}</button>
+          </div>}
+        </div>
+      </div>
+    </Box>
+  );
+}
+
 function StockSetupScreen({ tr }: Ctx) {
   // These describe rules the stock engine (erp.ts) always applies; they were toggles that saved nothing.
   const rules: [string, string][] = [
@@ -2491,6 +2158,8 @@ function StockSetupScreen({ tr }: Ctx) {
           ))}
         </ul>
       </Box>
+
+      <StockDocSettings tr={tr} />
     </div>
   );
 }

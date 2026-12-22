@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef } from "react";
+import { scaledLaptopLayout } from "@/lib/laptop-view";
 
 // All transaction cells are fitted together in one pass (2026-11-30): measuring each cell by itself forced up to four page layouts
 // per cell, and with ~200 cells on a big Dashboard Chrome stopped responding. Now every cell is reset, read, set and read again
@@ -16,14 +17,13 @@ function fitAll() {
   if (!list.length) return;
   // Write: clear earlier fits.
   for (const c of list) c.style.removeProperty("--tx-fitted-size");
-  const laptop = !!window.matchMedia?.(LAPTOP).matches;
+  const laptop = scaledLaptopLayout() || !!window.matchMedia?.(LAPTOP).matches;
   if (!laptop) { for (const c of list) fittedWidth.set(c, c.clientWidth); return; }
   // Read (one layout): each cell's natural size.
   const base = list.map((c) => parseFloat(getComputedStyle(c).fontSize) || parseFloat(getComputedStyle(c.parentElement!).fontSize) || 0);
   const width = list.map((c) => c.clientWidth);
-  // Write: pin the base size.
-  list.forEach((c, i) => { if (base[i] && width[i]) c.style.setProperty("--tx-fitted-size", `${base[i]}px`); });
-  // Read (one layout): what each needs.
+  // Read (same layout): what each needs at its natural size. Pinning every cell to the size it already had changed nothing on
+  // screen (each rule's fallback is that same size) but cost a second full-page layout on every tab click (2026-12-21).
   const needed = list.map((c) => c.scrollWidth);
   // Write: shrink only the ones that overflow.
   list.forEach((c, i) => {

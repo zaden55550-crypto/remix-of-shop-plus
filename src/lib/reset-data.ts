@@ -6,7 +6,7 @@ export const RESET_GROUPS: Record<string, (keyof ErpState)[]> = {
   "Purchases & supplier returns": ["purchases", "purchaseReturns", "purchaseOrders", "supplierInvoices"],
   Expenses: ["expenses", "expenseCategories"],
   "Payments, Float & cash-up": ["payments", "cash"],
-  "Products & stock": ["products", "categories", "brands", "units", "attributes", "locations", "movements", "transfers"],
+  "Products & stock": ["products", "categories", "brands", "units", "attributes", "locations", "movements", "transfers", "stockReceipts", "stockOuts", "stockAdjustments"],
   Contacts: ["customers", "suppliers", "otherContacts", "contactCategories"],
   Payroll: ["employees", "payrolls", "payrollPayments", "payrollDrafts"],
 };

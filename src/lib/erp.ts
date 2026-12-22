@@ -16,7 +16,9 @@ export type Product = AtShop & AtBusiness & {
   pieces?: number | undefined; description?: string | undefined; reorderLevel?: number | undefined;
   /** Kept for its history but hidden from selling, buying and stock screens. */
   archived?: boolean | undefined;
+  /** Legacy opening breakdown only. Live variants each have their own product id. */
   variants?: { id: string; name: string; qty: number; sell?: number | undefined }[] | undefined;
+  variantGroupId?: string;
   /** Chosen attribute values, by attribute id (Size: S, M). Stock stays on the product total. */
   attributes?: Record<string, string[]> | undefined;
   /** What another shop charges, by location id. A shop not listed charges `sell`, which is also the main shop's price. */
@@ -82,6 +84,8 @@ export type AttributeValue = { id: string; name: string; active?: boolean | unde
 export type Attribute = { id: string; name: string; values: AttributeValue[]; active?: boolean | undefined };
 export type MoveType = "OPENING" | "PURCHASE" | "STOCK IN" | "SALE" | "STOCK OUT" | "ADJUSTMENT" | "RETURN" | "TRANSFER OUT" | "TRANSFER IN" | "TRANSFER CANCEL";
 export type Movement = AtBusiness & {
+  /** Paired stock reclassification within one shop, with no change in inventory value. */
+  variantSplitId?: string;
   id: string; at: number; type: MoveType; productId: string; qty: number;
   prev: number; next: number; reason?: string | undefined; source?: string | undefined; user: string;
   /** The store or warehouse this movement happened at. Untagged stock is the shared pool the shops sell from. */
@@ -108,7 +112,46 @@ export type ErpState = {
   businesses: Business[];
   /** Trade documents (features 5, 6, 8). Held on this device until the server says it takes them (proposed 0021; heldOnDevice in outbox.ts). */
   laybys: Layby[]; quotations: Quotation[]; prescriptions: Prescription[];
+  /** Stock In receipts and Stock Out records (stock-docs.ts). Held on this device until the server says it takes them (proposed 0027). */
+  stockReceipts: StockReceipt[]; stockOuts: StockOutRecord[]; stockAdjustments: StockAdjustment[];
 };
+/** One step in a stock document's life (created, edited, confirmed, approved…), kept on the document for its activity history. */
+export type DocEvent = { at: number; user: string; action: string; note?: string | undefined };
+/** A file attached to a stock document. The file itself stays in this device's document store (doc-store.ts); the record keeps its name. */
+export type DocFile = { id: string; name: string; size: number; mime: string; kind?: "invoice" | "support" | "photo" | undefined };
+/** Only Good goods enter stock when a receipt is confirmed; the others are recorded on the receipt and left out. */
+export type ReceiptCondition = "Good" | "Damaged" | "Expired" | "Rejected";
+/** `unit`: the unit it arrived in when it isn't the product's own (a Carton of 24): quantity and cost are per that unit and become stock units on confirmation. */
+export type ReceiptLine = Lot & { productId: string; name: string; sku?: string | undefined; ordered?: number | undefined; qty: number; unit?: string | undefined; cost: number; condition: ReceiptCondition; serials?: string[] | undefined };
+/** Stock In: goods arriving. Pending changes nothing; confirming adds stock once (status received) and cancelling a received one takes it back.
+ *  `into`: the store or warehouse it was received into (untagged: the shop's own stock). `orderId`: the purchase order it delivers, whose
+ *  confirmation goes through the order's own receiving so stock, the order and the supplier balance change once. */
+export type StockReceipt = AtShop & AtBusiness & { id: string; ref: string; at: number; receivedOn: string; status: "pending" | "received" | "cancelled";
+  supplierId?: string | undefined; purchaseRef?: string | undefined; orderId?: string | undefined; purchaseId?: string | undefined; into?: string | undefined;
+  lines: ReceiptLine[]; totalQty: number; total: number; invoiceNo?: string | undefined; notes?: string | undefined; files: DocFile[]; updateCost?: boolean | undefined;
+  user: string; confirmedBy?: string | undefined; confirmedAt?: number | undefined; cancelled?: { at: number; user: string; reason: string } | undefined; history: DocEvent[] };
+export type StockOutStatus = "draft" | "pending" | "approved" | "rejected" | "cancelled";
+export type StockOutLine = Lot & { productId: string; name: string; sku?: string | undefined; qty: number; unit?: string | undefined; cost: number; serials?: string[] | undefined };
+/** Stock Out: goods leaving for anything but a sale. Draft, pending and rejected change nothing; approving takes the stock out once, and
+ *  cancelling an approved one puts it back through an audited reversal. `from`: the store or warehouse it leaves (untagged: the shop). */
+export type StockOutRecord = AtShop & AtBusiness & { id: string; ref: string; at: number; date: string; status: StockOutStatus; reason: string;
+  from?: string | undefined; destination?: string | undefined; recipient?: string | undefined; details?: string | undefined; reference?: string | undefined; notes?: string | undefined;
+  lines: StockOutLine[]; totalQty: number; total: number; files: DocFile[];
+  user: string; submittedAt?: number | undefined; decidedBy?: string | undefined; decidedAt?: number | undefined; rejectReason?: string | undefined;
+  cancelled?: { at: number; user: string; reason: string } | undefined; history: DocEvent[] };
+/** How one line of a stock adjustment was worked out: a typed increase or decrease, or a physical count (counted − system). */
+export type AdjustMethod = "increase" | "decrease" | "count";
+/** `system`: the stock where it was counted when the line was saved; `delta`: the change approval applies. `prev`/`next` are that
+ *  location's stock just before and after approval, filled once, on approval. `cost`: the buying price per unit when saved. */
+export type AdjustmentLine = { productId: string; name: string; sku?: string | undefined; unit?: string | undefined; method: AdjustMethod; counted?: number | undefined;
+  system: number; delta: number; reason: string; cost: number; prev?: number | undefined; next?: number | undefined };
+/** Stock Adjustment (Inventory 2.5): a correction document. Draft, pending and rejected change nothing; approving applies every line once
+ *  as an ADJUSTMENT movement tagged with its reference, and cancelling an approved one adds the opposite movements (history is never edited).
+ *  `from`: the store or warehouse adjusted (untagged: the shop's own stock). */
+export type StockAdjustment = AtShop & AtBusiness & { id: string; ref: string; at: number; date: string; status: StockOutStatus; reason: string;
+  from?: string | undefined; explanation: string; reference?: string | undefined; notes?: string | undefined; lines: AdjustmentLine[]; files: DocFile[];
+  user: string; submittedAt?: number | undefined; decidedBy?: string | undefined; decidedAt?: number | undefined; rejectReason?: string | undefined;
+  cancelled?: { at: number; user: string; reason: string } | undefined; history: DocEvent[] };
 /** Deposits & lay-by: goods kept aside for a customer who pays in parts and collects when paid in full. The goods leave
  *  sellable stock when it starts (a STOCK OUT "Lay-by held"), and come back if it is cancelled; each part payment is a
  *  payment (kind DEBT, source the lay-by's ref) into "Lay-by deposits held"; collecting turns it into a normal sale. */
@@ -120,6 +163,9 @@ export type Quotation = AtShop & AtBusiness & { id: string; ref: string; at: num
   items: { productId: string; name: string; qty: number; price: number }[]; total: number; status: "open" | "converted" | "cancelled"; saleId?: string | undefined; saleRef?: string | undefined; note?: string | undefined; user: string };
 /** Prescriptions & controlled drugs: the prescription kept with a sale of prescription-only or controlled products. */
 export type Prescription = AtShop & AtBusiness & { id: string; at: number; saleId: string; saleRef: string; patient: string; prescriber: string; number?: string | undefined;
+  orderId?: string;
+  order?: { phone: string; age: string; clinic: string; date: string; cancelled?: number; revision: number;
+    lines: { productId: string; name: string; qty: number; dosage: string; frequency: string; duration: string }[] };
   photo?: string | undefined; items: { productId: string; name: string; qty: number; controlled: boolean }[]; user: string };
 export type ContactDetails = { email?: string | undefined; address?: string | undefined; notes?: string | undefined; active?: boolean | undefined };
 export type OtherContact = ContactDetails & AtBusiness & { id: string; name: string; phone?: string | undefined; category?: string | undefined; createdAt: number };
@@ -292,7 +338,7 @@ export type CashEvent = AtShop & AtBusiness & AtCounter & { id: string; at: numb
 const KEY = "shopbook.erp";
 const EVT = "shopbook-erp";
 const SHOP_VIEW_EVT = "shopbook-shop-view";
-export const empty = (): ErpState => ({ products: [], categories: [], brands: [], units: [], attributes: [], locations: [], movements: [], transfers: [], audit: [], seq: {}, customers: [], sales: [], payments: [], returns: [], cash: [], employees: [], commissions: [], payrolls: [], payrollPayments: [], suppliers: [], purchases: [], purchaseReturns: [], purchaseOrders: [], supplierInvoices: [], expenses: [], expenseCategories: [], otherContacts: [], contactCategories: [], payrollDrafts: [], moneyAccounts: [], businesses: [], laybys: [], quotations: [], prescriptions: [] });
+export const empty = (): ErpState => ({ products: [], categories: [], brands: [], units: [], attributes: [], locations: [], movements: [], transfers: [], audit: [], seq: {}, customers: [], sales: [], payments: [], returns: [], cash: [], employees: [], commissions: [], payrolls: [], payrollPayments: [], suppliers: [], purchases: [], purchaseReturns: [], purchaseOrders: [], supplierInvoices: [], expenses: [], expenseCategories: [], otherContacts: [], contactCategories: [], payrollDrafts: [], moneyAccounts: [], businesses: [], laybys: [], quotations: [], prescriptions: [], stockReceipts: [], stockOuts: [], stockAdjustments: [] });
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 let transaction: { state: ErpState; preview?: boolean } | undefined;
 /** Set while an employee's sale is worked out, on the server against the real records or on their device against their copy. Everything inside is synchronous. */
@@ -392,7 +438,7 @@ export function carriedAt(s: Pick<ErpState, "products" | "movements">, shop: str
   for (const m of s.movements) if (atShop(m, shop)) ids.add(m.productId);
   return ids;
 }
-const SHOP_RECORDS = ["products", "audit", "customers", "sales", "payments", "returns", "cash", "purchases", "purchaseReturns", "purchaseOrders", "supplierInvoices", "expenses", "payrollPayments"] as const;
+const SHOP_RECORDS = ["products", "audit", "customers", "sales", "payments", "returns", "cash", "purchases", "purchaseReturns", "purchaseOrders", "supplierInvoices", "expenses", "payrollPayments", "prescriptions", "stockReceipts", "stockOuts", "stockAdjustments"] as const;
 /** Every record a save creates carries its shop. Done here once, so no action or importer can forget it. */
 function stampShop(before: ErpState, after: ErpState, shop: string) {
   if (shop === MAIN_LOCATION) return;
@@ -406,7 +452,7 @@ function stampShop(before: ErpState, after: ErpState, shop: string) {
 export const MAIN_BUSINESS = "biz-main";
 /** Untagged legacy records belong to the first business. */
 export const atBusiness = (row: AtBusiness, business: string) => (row.businessId ?? MAIN_BUSINESS) === business;
-const BUS_RECORDS = ["products", "categories", "brands", "units", "attributes", "locations", "movements", "transfers", "audit", "customers", "sales", "payments", "returns", "cash", "employees", "commissions", "payrolls", "payrollPayments", "suppliers", "purchases", "purchaseReturns", "purchaseOrders", "supplierInvoices", "expenses", "expenseCategories", "otherContacts", "contactCategories", "moneyAccounts", "payrollDrafts", "businesses"] as const;
+const BUS_RECORDS = ["prescriptions", "stockReceipts", "stockOuts", "stockAdjustments", "products", "categories", "brands", "units", "attributes", "locations", "movements", "transfers", "audit", "customers", "sales", "payments", "returns", "cash", "employees", "commissions", "payrolls", "payrollPayments", "suppliers", "purchases", "purchaseReturns", "purchaseOrders", "supplierInvoices", "expenses", "expenseCategories", "otherContacts", "contactCategories", "moneyAccounts", "payrollDrafts", "businesses"] as const;
 /** Every record a save creates carries its business. Done here once, so no action or importer can forget it.
  *  A business row is not owned by another business, so creating one while working in a second business never tags it. */
 function stampBusiness(before: ErpState, after: ErpState, business: string) {
@@ -508,10 +554,32 @@ export function runErpTransaction<T>(work: () => T, persist = true): T {
   } finally { transaction = undefined; }
 }
 
+const emptySnapshot = empty();
+let readCache: { raw: string | null; state: ErpState } | undefined;
+
+/** Stable, read-only snapshot for UI subscribers. Transactions still use their own copies. */
+export function readSnapshot(): ErpState {
+  if (typeof window === "undefined") return emptySnapshot;
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (readCache?.raw === raw) return readCache.state;
+    const state = parseState(raw);
+    readCache = { raw, state };
+    return state;
+  } catch { return emptySnapshot; }
+}
+
+function parseState(raw: string | null): ErpState {
+  const { __outbox: _outbox, ...data } = JSON.parse(raw || "{}");
+  const state: ErpState = { ...empty(), ...data };
+  rememberAccounts(state.moneyAccounts);
+  return state;
+}
+
 export function load(): ErpState {
   if (transaction) return structuredClone(transaction.state);
   if (typeof window === "undefined") return empty();
-  try { const { __outbox: _outbox, ...data } = JSON.parse(localStorage.getItem(KEY) || "{}"); const state: ErpState = { ...empty(), ...data }; rememberAccounts(state.moneyAccounts); return state; } catch { return empty(); }
+  try { return parseState(localStorage.getItem(KEY)); } catch { return empty(); }
 }
 
 export class ErpError extends Error {}
@@ -619,8 +687,10 @@ function makeCtx(s: ErpState) {
       if (next < 0) throw new ErpError(`Not enough stock for ${p.name} (available ${p.qty})`);
       if (delta < 0) checkHeldStock(s, p, -delta, locationId);
       const l = cleanLot(lot);
-      s.movements.unshift({ id: uid(), at: Date.now(), type, productId, qty: delta, prev: p.qty, next, reason, source, user, ...(locationId ? { locationId } : {}), ...l });
+      const movement: Movement = { id: uid(), at: Date.now(), type, productId, qty: delta, prev: p.qty, next, reason, source, user, ...(locationId ? { locationId } : {}), ...l };
+      s.movements.unshift(movement);
       p.qty = next;
+      return movement;
     },
   };
 }
@@ -657,6 +727,8 @@ const storageLocation = (s: ErpState, id?: string) => {
   return l.id;
 };
 
+/** The name a save made now would record as its user (the owner, or a cashier switched in at the till). */
+export const recordingUser = () => currentUser();
 function currentUser() {
   if (intentRun) return intentRun.user;
   // A cashier who switched in with their PIN at a shared till (ready-setup.ts) is recorded by name.
@@ -705,11 +777,15 @@ export function stockStatus(p: Product): "OK" | "LOW" | "OUT" {
 export type NewProduct = Omit<Product, "id" | "createdAt">;
 const code = (v?: string) => v?.trim() || undefined;
 /** Within a shop, a barcode or SKU (SKU ignores case) identifies one product, so scanning and search never pick the wrong item. */
-function checkCodes(s: ErpState, shop: string, p: { barcode?: string | undefined; sku?: string | undefined }, selfId?: string) {
+function checkCodes(s: ErpState, shop: string, p: Pick<Product, "barcode" | "sku" | "variantGroupId">, selfId?: string) {
   const mine = carriedAt(s, shop), others = s.products.filter((x) => x.id !== selfId && mine.has(x.id));
   if (p.barcode && others.some((x) => code(x.barcode) === p.barcode)) throw new ErpError("Barcode already used by another product");
   const sku = p.sku?.toLowerCase();
   if (sku && others.some((x) => code(x.sku)?.toLowerCase() === sku)) throw new ErpError("SKU already used");
+  // The shared scanner accepts both identifiers. Keep variant codes unambiguous in either direction.
+  if (others.some(x => (x.variantGroupId || p.variantGroupId) &&
+    ((p.barcode && code(x.sku)?.toLowerCase() === p.barcode.toLowerCase()) ||
+     (sku && code(x.barcode)?.toLowerCase() === sku)))) throw new ErpError("Barcode already used by another product");
 }
 function checkVariants(variants: Product["variants"]) {
   const names = (variants ?? []).map((v) => v.name.trim().toLowerCase());
@@ -723,13 +799,28 @@ function checkWhole(s: ErpState, p: Product, qty: number) {
 }
 const findProduct = (s: ErpState, id: string) => { const p = s.products.find((x) => x.id === id); if (!p) throw new ErpError("Product not found"); return p; };
 
-export const addProduct = (input: NewProduct) => commit((s, c) => {
+/** EAN-13 check digit for 12 digits. */
+export function eanCheck(d12: string) {
+  const sum = [...d12].reduce((a, c, i) => a + Number(c) * (i % 2 ? 3 : 1), 0);
+  return String((10 - (sum % 10)) % 10);
+}
+/** A new in-store barcode (EAN-13 starting 20, the range kept for a shop's own codes) not used by any product. */
+export function newBarcode(s: Pick<ErpState, "products">, seed = Date.now()) {
+  const used = new Set(s.products.flatMap(p => [code(p.barcode), code(p.sku)]).filter(Boolean));
+  for (let n = 0; n < 1000; n++) {
+    const body = `20${String((seed + n * 7919) % 1e10).padStart(10, "0")}`, code = body + eanCheck(body);
+    if (!used.has(code)) return code;
+  }
+  throw new ErpError("Could not make a new barcode");
+}
+
+function insertProduct(s: ErpState, c: Ctx, input: NewProduct) {
   const name = input.name.trim();
   if (!name) throw new ErpError("Product name is required");
   if (!(input.buy >= 0) || !(input.sell >= 0) || !(input.qty >= 0)) throw new ErpError("Prices and quantity can't be negative");
   const barcode = code(input.barcode);
   const sku = code(input.sku);
-  checkCodes(s, c.shop, { barcode, sku });
+  checkCodes(s, c.shop, { ...input, barcode, sku });
   checkVariants(input.variants);
   if (input.variants?.length && Math.abs(variantTotal(input.variants) - input.qty) > 0.0005) throw new ErpError("Opening quantity must equal the total of its variants");
   // Optional product identifiers stay blank unless the user supplies them.
@@ -738,6 +829,64 @@ export const addProduct = (input: NewProduct) => commit((s, c) => {
   if (input.qty > 0) c.move(p.id, "OPENING", input.qty, "Opening stock");
   c.audit("PRODUCT CREATED", `${p.name}${sku ? ` (${sku})` : ""}`);
   return p;
+}
+export const addProduct = (input: NewProduct) => commit((s, c) => insertProduct(s, c, input));
+
+export type VariantLine = {
+  name: string; qty: number; barcode?: string | undefined; sell?: number | undefined;
+  attributes?: Record<string, string[]> | undefined;
+};
+
+// A family is a collection of ordinary sellable products. There is no second parent balance.
+function insertVariants(s: ErpState, c: Ctx, base: NewProduct, rows: VariantLine[], split?: { id: string; ref: string }) {
+  if (!base.name.trim()) throw new ErpError("Product name is required");
+  if (!rows.length) throw new ErpError("Every variant needs a name");
+  checkVariants(rows.map((v, i) => ({ ...v, id: String(i) })));
+  const group = split?.id ?? uid();
+  const seed = Date.now();
+  return rows.map((row, i) => {
+    if (!Number.isFinite(row.qty) || row.qty < 0 || roundQty(row.qty) !== row.qty) throw new ErpError("Enter a valid quantity");
+    const barcode = code(row.barcode) ?? newBarcode(s, seed + i);
+    const sku = code(base.sku) ? code(base.sku) + "-" + (i + 1) : undefined;
+    const p = insertProduct(s, c, {
+      ...base, variantGroupId: group, name: base.name.trim() + " · " + row.name.trim(),
+      // Siblings must see each other during code validation before the final shop stamp.
+      ...(c.shop !== MAIN_LOCATION ? { locationId: c.shop } : {}),
+      barcode, sku, sell: row.sell ?? base.sell, qty: split ? 0 : row.qty,
+      attributes: row.attributes ?? base.attributes, variants: undefined,
+    });
+    checkWhole(s, p, row.qty);
+    if (split && row.qty) c.move(p.id, "ADJUSTMENT", row.qty, "Variant split", split.ref).variantSplitId = group;
+    return p;
+  });
+}
+
+export const addVariantProducts = (base: Omit<NewProduct, "qty" | "variants" | "barcode">, rows: VariantLine[]) =>
+  commit((s, c) => insertVariants(s, c, { ...base, qty: 0 }, rows));
+
+/** Legacy opening counts cannot tell us what sold. Only split a freshly counted, single-shop balance. */
+export const splitVariantStock = (id: string, counts: { id: string; qty: number }[]) => commit((s, c) => {
+  requireAdmin();
+  const p = findProduct(s, id);
+  c.hereBiz(p);
+  c.here(p);
+  if (p.archived || !p.variants?.length || p.serialTracked || p.serials?.length || p.gas ||
+    shopStock(s, p, c.shop) !== p.qty || s.movements.some(m => m.productId === id && (m.batch || m.expiry))) {
+    throw new ErpError("Cannot split this stock");
+  }
+  if (s.transfers.some(t => t.productId === id && (t.status === "PENDING" || t.status === "SENT"))) throw new ErpError("Product has an open transfer");
+  const amounts = new Map(counts.map(v => [v.id, v.qty]));
+  if (amounts.size !== counts.length || amounts.size !== p.variants.length ||
+    new Set(p.variants.map(v => v.id)).size !== counts.length ||
+    roundQty(counts.reduce((sum, v) => sum + v.qty, 0)) !== p.qty) throw new ErpError("Counts must match current stock");
+  const rows = p.variants.map(v => ({ name: v.name, sell: v.sell, qty: amounts.get(v.id) ?? NaN }));
+  const ref = c.nextRef("VAR");
+  if (p.qty) c.move(p.id, "ADJUSTMENT", -p.qty, "Variant split", ref).variantSplitId = id;
+  const made = insertVariants(s, c, { ...p, qty: 0, prices: undefined, sell: shopPrice(p, c.shop),
+    attributes: undefined, sku: undefined, barcode: undefined }, rows, { id, ref });
+  p.archived = true;
+  c.audit("VARIANT SPLIT", ref + " · " + p.name + " · " + made.length);
+  return made;
 });
 
 /** Edits product details. Quantity only changes through stock movements, so it can't be patched here. */
@@ -750,8 +899,14 @@ export const updateProduct = (id: string, patch: Partial<Omit<Product, "qty" | "
     if (patch.sell !== shopPrice(p, c.shop)) { c.audit("SHOP PRICE", `${p.name} • ${shopPrice(p, c.shop)} → ${patch.sell}`); next.prices = { ...p.prices, [c.shop]: patch.sell }; }
   }
   next.name = next.name.trim(); next.barcode = code(next.barcode); next.sku = code(next.sku);
+  if (p.variantGroupId && !next.barcode) next.barcode = newBarcode(s);
   if (!next.name) throw new ErpError("Product name is required");
   checkCodes(s, p.locationId ?? c.shop, next, id);
+  if (p.variantGroupId && next.barcode !== p.barcode) {
+    for (const shop of new Set(s.movements.filter(m => m.productId === id).map(m => m.locationId ?? MAIN_LOCATION))) {
+      checkCodes(s, shop, next, id);
+    }
+  }
   checkVariants(next.variants);
   if (patch.variants && variantTotal(patch.variants) !== variantTotal(p.variants)) throw new ErpError("Variant quantities change through stock movements");
   const changes = (["buy", "sell"] as const).filter((k) => next[k] !== p[k]).map((k) => `${k === "buy" ? "Buying" : "Selling"} price ${p[k]} → ${next[k]}`);

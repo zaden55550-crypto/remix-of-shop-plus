@@ -118,16 +118,20 @@ export const cancelOrder = (id: string, reason: string) => commit((s, c) => {
   o.status = "Cancelled"; o.cancelReason = reason.trim(); c.audit("ORDER CANCELLED", `${o.ref} • ${reason.trim()}`);
 });
 /** The one moment an order changes stock: goods counted in become a purchase, in one step with the order's progress. */
-export const receiveOrder = (id: string, receive: { productId: string; qty: number }[], pay: PayRecord) => runErpTransaction(() => {
+export const receiveOrder = (id: string, receive: { productId: string; qty: number; batch?: string | undefined; expiry?: string | undefined }[], pay: PayRecord) => runErpTransaction(() => {
   const start = commit((s, c) => { const o = s.purchaseOrders.find((x) => x.id === id); if (o) c.here(o); return o; });
   if (!start) throw new ErpError("Order not found");
   if (start.status !== "Sent" && start.status !== "Partially Received" && start.status !== "Draft") throw new ErpError("This order can't receive goods");
   const lines = receive.filter((r) => r.qty > 0).map((r) => {
     const l = start.lines.find((x) => x.productId === r.productId); if (!l) throw new ErpError("Item not on this order");
     if (r.qty > roundQty(l.qty - l.received) + 1e-9) throw new ErpError(`Only ${roundQty(l.qty - l.received)} of ${l.name} is still to come`);
-    return { productId: r.productId, qty: roundQty(r.qty), cost: l.cost };
+    return { productId: r.productId, qty: roundQty(r.qty), cost: l.cost, ...(r.batch ? { batch: r.batch } : {}), ...(r.expiry ? { expiry: r.expiry } : {}) };
   });
   if (!lines.length) throw new ErpError("Enter what was received");
+  // The same product may come in more than one batch: together they can't be more than is still to come.
+  const asked = new Map<string, number>();
+  lines.forEach((r) => asked.set(r.productId, roundQty((asked.get(r.productId) ?? 0) + r.qty)));
+  for (const [pid, q] of asked) { const l = start.lines.find((x) => x.productId === pid)!; if (q > roundQty(l.qty - l.received) + 1e-9) throw new ErpError(`Only ${roundQty(l.qty - l.received)} of ${l.name} is still to come`); }
   const purchase = confirmPurchase({ lines, pay, supplierId: start.supplierId, updateCost: true, orderId: id });
   commit((s, c) => {
     const o = s.purchaseOrders.find((x) => x.id === id)!;

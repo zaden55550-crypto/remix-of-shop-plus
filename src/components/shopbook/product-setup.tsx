@@ -32,6 +32,18 @@ const EXAMPLE_ATTRIBUTES = [
   { name: "Storage", values: ["64GB", "128GB", "256GB"] },
 ];
 const SWATCH = new Set(["black", "white", "red", "blue", "green", "yellow", "orange", "purple", "pink", "brown", "grey", "gray", "navy", "silver", "gold"]);
+const PRESETS = {
+  Colour: [...SWATCH].filter(c => c !== "gray").map(c => c[0]!.toUpperCase() + c.slice(1)),
+  "Shirt size": ["XXS", "XS", "S", "M", "L", "XL", "XXL", "3XL", "4XL", "5XL"],
+  "Shoe size": Array.from({ length: 19 }, (_, i) => String(30 + i)),
+  Storage: ["32GB", "64GB", "128GB", "256GB", "512GB", "1TB"],
+  Custom: [],
+};
+type Preset = keyof typeof PRESETS;
+function swatch(value: string) {
+  const colour = value.trim().toLowerCase();
+  return SWATCH.has(colour) || /^#[0-9a-f]{6}$/.test(colour) ? colour : undefined;
+}
 const WORDS = {
   categories: { one: "Category", low: "category", many: "Categories", sub: "Create and manage product categories.", Icon: Tag },
   brands: { one: "Brand", low: "brand", many: "Brands", sub: "Add and manage product brands.", Icon: Crown },
@@ -154,6 +166,15 @@ function AttributeForm({ s, form, onClose, tr }: { s: erp.ErpState; form: Extrac
   const [name, setName] = useState(item?.name ?? form.name ?? "");
   const [values, setValues] = useState<{ id?: string; name: string; active?: boolean | undefined }[]>(item?.values.map((v) => ({ ...v })) ?? (form.values ?? []).map((v) => ({ name: v })));
   const [more, setMore] = useState("");
+  const [preset, setPreset] = useState<Preset>(() => {
+    if (/colou?r/i.test(name)) return "Colour";
+    return (Object.keys(PRESETS) as Preset[]).find(k => [k, tr(k)].includes(name)) ?? (name === "Size" ? "Shirt size" : "Custom");
+  });
+  const [colour, setColour] = useState("#008080");
+  const present = (label: string) => values.some(v => v.name.trim().toLowerCase() === label.toLowerCase());
+  const append = (label: string) => {
+    if (!present(label)) setValues(prev => [...prev, { name: label }]);
+  };
   const typed = () => more.split(",").map((t) => t.trim()).filter(Boolean).map((t) => ({ name: t }));
   const addTyped = () => { if (typed().length) { setValues([...values, ...typed()]); setMore(""); } };
   const put = (i: number, patch: { name?: string; active?: boolean | undefined }) => setValues(values.map((v, j) => (j === i ? { ...v, ...patch } : v)));
@@ -167,15 +188,46 @@ function AttributeForm({ s, form, onClose, tr }: { s: erp.ErpState; form: Extrac
     <GlassPage label={title} onClose={onClose} narrow>
       <form className="inventory-box dash-panel pw-page pw-form ps-form" onSubmit={submit}>
         <PanelHead title={title} onClose={onClose} tr={tr} />
+        <PwField label={tr("Template")}>
+          <select className="inventory-input" aria-label={tr("Template")} value={preset} onChange={e => {
+            const next = e.target.value as Preset;
+            // Replace only the untouched example. User-entered and saved values stay intact.
+            if (!item && form.values && values.length === form.values.length &&
+              values.every((v, i) => v.name === form.values?.[i])) setValues([]);
+            if (!item && (!name.trim() || name === tr(preset) || name === form.name)) {
+              setName(next === "Custom" ? "" : tr(next));
+            }
+            setPreset(next);
+          }}>
+            {(Object.keys(PRESETS) as Preset[]).map(k => <option key={k} value={k}>{tr(k)}</option>)}
+          </select>
+        </PwField>
         <PwField label={tr("Attribute Name")} required><input autoFocus className="inventory-input" maxLength={40} placeholder={tr("e.g. Size")} value={name} onChange={(e) => setName(e.target.value)} /></PwField>
         <div className="pw-field" role="group" aria-label={tr("Attribute Values")}>
           <span>{tr("Attribute Values")}<b> *</b></span>
+          {preset !== "Custom" && <div className="ps-units">
+            {PRESETS[preset].map(label => (
+              <button key={label} type="button" className={cn("ps-chip ps-unit", present(label) && "is-on")}
+                disabled={present(label)} onClick={() => append(label)}>
+                {preset === "Colour" && <i className="ps-swatch" style={{ backgroundColor: swatch(label) }} />}
+                {label}
+              </button>
+            ))}
+          </div>}
+          {preset === "Colour" && <div className="ps-add-value">
+            <input type="color" aria-label={tr("Colour")} value={colour} onChange={e => setColour(e.target.value)} />
+            <button type="button" className="pw-btn" disabled={present(colour)} onClick={() => append(colour)}>
+              <Plus />{tr("Add")} {colour}
+            </button>
+          </div>}
+          {!item && values.length > 0 && <button type="button" className="pw-btn self-start" onClick={() => setValues([])}>{tr("Clear all")}</button>}
           {values.length > 0 && (
             <ul className="ps-values">
               {values.map((v, i) => {
                 const used = item && v.id ? catalog.valueUse(s, item.id, v.id) : 0;
                 return (
                   <li key={v.id ?? `new-${i}`}>
+                    {swatch(v.name) && <i className="ps-swatch" style={{ backgroundColor: swatch(v.name) }} />}
                     <input className="inventory-input" aria-label={`${tr("Value")} ${i + 1}`} maxLength={40} value={v.name} onChange={(e) => put(i, { name: e.target.value })} />
                     {v.id && <button type="button" className="pw-btn ps-act" onClick={() => put(i, { active: isOn(v) ? false : undefined })}>{tr(isOn(v) ? "Deactivate" : "Activate")}</button>}
                     <button type="button" className="pw-btn ps-act" aria-label={`${tr("Remove")} ${v.name}`} title={used ? tr("Used by products. Deactivate it instead") : tr("Remove")} disabled={!!used} onClick={() => setValues(values.filter((_, j) => j !== i))}><X /></button>
@@ -185,7 +237,7 @@ function AttributeForm({ s, form, onClose, tr }: { s: erp.ErpState; form: Extrac
             </ul>
           )}
           <div className="ps-add-value">
-            <input className="inventory-input" aria-label={tr("New values")} placeholder={tr("Small, Medium, Large")} value={more} onChange={(e) => setMore(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addTyped(); } }} />
+            <input className="inventory-input" aria-label={tr("New values")} placeholder={preset === "Shoe size" ? "38.5, 39, UK 7" : preset === "Shirt size" ? "XS, L, 3XL" : tr("New values")} value={more} onChange={(e) => setMore(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addTyped(); } }} />
             <button type="button" className="pw-btn" onClick={addTyped}><Plus /><span>{tr("Add")}</span></button>
           </div>
         </div>
@@ -424,7 +476,7 @@ function UnitsCard({ s, tr, setForm, setManage }: { s: erp.ErpState; tr: Tr; set
 function AttributesCard({ s, tr, setForm, setManage }: { s: erp.ErpState; tr: Tr; setForm: (f: Form) => void; setManage: (m: Manage) => void }) {
   const real = catalog.activeAttributes(s);
   const examples = EXAMPLE_ATTRIBUTES.filter((x) => !s.attributes.some((a) => a.name.toLowerCase() === x.name.toLowerCase()));
-  const Chip = ({ text }: { text: string }) => <span className="ps-chip ps-value">{SWATCH.has(text.toLowerCase()) && <i className="ps-swatch" style={{ background: text.toLowerCase() }} />}{text}</span>;
+  const Chip = ({ text }: { text: string }) => <span className="ps-chip ps-value">{swatch(text) && <i className="ps-swatch" style={{ backgroundColor: swatch(text) }} />}{text}</span>;
   return (
     <Card Icon={SlidersHorizontal} title={tr("Product Variants & Attributes")} sub={tr("Define product variations such as size, colour and other attributes.")} add={tr("Add Attribute")} onAdd={() => setForm({ t: "attribute" })}>
       <div className="ps-tiles">
@@ -449,10 +501,10 @@ function AttributesCard({ s, tr, setForm, setManage }: { s: erp.ErpState; tr: Tr
   );
 }
 
-export function ProductSetup({ s, tr, registering, onRegistered }: { s: erp.ErpState; tr: Tr; registering: Registering; onRegistered: (id: string | null) => void }) {
+export function ProductSetup({ s, tr, registering, onRegistered, variantsOpen, onVariantsClose }: { s: erp.ErpState; tr: Tr; registering: Registering; onRegistered: (id: string | null) => void; variantsOpen?: boolean; onVariantsClose?: () => void }) {
   // Sent here from Add Product to register a new name: the form opens with it filled in.
   const [form, setForm] = useState<Form | null>(registering ? { t: "catalog", kind: registering.kind, name: registering.name } : null);
-  const [manage, setManage] = useState<Manage>(null);
+  const [manage, setManage] = useState<Manage>(variantsOpen ? "attributes" : null);
   const shared = { s, tr, setForm, setManage };
   const closeForm = () => setForm(null);
   const catalogSaved = (id: string) => {
@@ -465,6 +517,7 @@ export function ProductSetup({ s, tr, registering, onRegistered }: { s: erp.ErpS
       <div className="ps-title">
         <h2>{tr("Product Setup & Master Catalog Configuration")}</h2>
         <p>{tr("Define and manage how your products are organized, identified and sold.")}</p>
+        <button type="button" className="pw-btn" onClick={() => setManage("attributes")}><SlidersHorizontal />{tr("Variant Manager")}</button>
       </div>
       {registering && (
         <div className="pw-register-note">
@@ -480,7 +533,7 @@ export function ProductSetup({ s, tr, registering, onRegistered }: { s: erp.ErpS
       </div>
       {manage === "categories" || manage === "brands" ? <ManageCatalog {...shared} kind={manage} onClose={() => setManage(null)} /> : null}
       {manage === "units" && <ManageUnits {...shared} onClose={() => setManage(null)} />}
-      {manage === "attributes" && <ManageAttributes {...shared} onClose={() => setManage(null)} />}
+      {manage === "attributes" && <ManageAttributes {...shared} onClose={() => { setManage(null); if (variantsOpen) onVariantsClose?.(); }} />}
       {form?.t === "catalog" && <CatalogForm key={form.item?.id ?? "new"} form={form} tr={tr} onClose={closeForm} onSaved={catalogSaved} />}
       {form?.t === "unit" && <UnitForm s={s} item={form.item} tr={tr} onClose={closeForm} onSaved={closeForm} />}
       {form?.t === "attribute" && <AttributeForm s={s} form={form} tr={tr} onClose={closeForm} />}

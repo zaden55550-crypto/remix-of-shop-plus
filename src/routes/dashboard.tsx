@@ -1,4 +1,5 @@
 import { createFileRoute, Link, } from "@tanstack/react-router";
+import { scaledLaptopLayout } from "@/lib/laptop-view";
 import type { ViewSearch } from "@/lib/deep-link";
 import { GlobalApplicationHeader } from "@/components/shopbook/global-application-header";
 import { MoneyAmount, moneyAmountLabel } from "@/components/shopbook/money-amount";
@@ -40,7 +41,7 @@ import {
 import { dailySummary, smsLink, waLink } from "@/lib/whatsapp";
 import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip } from "recharts";
 import { ReceiptSheet, moneyFor, useAccount } from "@/components/shopbook/selling";
-import { shopView, useBusinessErp } from "@/components/shopbook/product-search";
+import { useBusinessErp, useShopErp } from "@/components/shopbook/product-search";
 import { useLanguage } from "@/hooks/use-language";
 import { usePeriod } from "@/lib/period";
 import { businessMonthStart } from "@/lib/business-month-range";
@@ -104,7 +105,7 @@ function PaymentHeaderTotal({ label, value, curr, kind }: { label: string; value
     let frame = 0;
     // Measured together with the other Dashboard fitters (layout-batch.ts), so they share one restyle.
     const fit = () => { frame = 0; batchFit(item, { reset: () => item.style.removeProperty("--pay-total-size"), measure: (): (() => void) | void => {
-      if (!laptop?.matches || !item.clientWidth) return;
+      if ((!scaledLaptopLayout() && !laptop?.matches) || !item.clientWidth) return;
       const labelEl = item.firstElementChild as HTMLElement | null;
       const money = item.querySelector<HTMLElement>(".dash-money");
       const currency = money?.querySelector<HTMLElement>("small");
@@ -133,6 +134,8 @@ function PaymentHeaderTotal({ label, value, curr, kind }: { label: string; value
 /** Fit the complete amount and inline badge into their actual laptop card, without changing the data. */
 function KpiFigures({ value, curr, chip, inline }: { value: number; curr: string; chip: ReactNode; inline?: boolean }) {
   const ref = useRef<HTMLSpanElement>(null);
+  /** The text last fitted: a redraw with the same text (any Dashboard click redraws it) needs no new measuring (2026-12-21). */
+  const fittedText = useRef<string | null>(null);
   useLayoutEffect(() => {
     const fig = ref.current;
     if (!fig) return;
@@ -166,11 +169,13 @@ function KpiFigures({ value, curr, chip, inline }: { value: number; curr: string
       }
     };
     const schedule = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(fit); };
-    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(schedule);
+    // A ResizeObserver reports once as soon as it starts watching; that first report is not a change in size.
+    let started = false;
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => { if (started) schedule(); started = true; });
     if (fig.parentElement) observer?.observe(fig.parentElement);
     window.addEventListener("resize", schedule);
     laptop?.addEventListener?.("change", schedule);
-    fit();
+    if (fittedText.current !== fig.textContent) { fittedText.current = fig.textContent; fit(); }
     return () => { cancelAnimationFrame(frame); observer?.disconnect(); window.removeEventListener("resize", schedule); laptop?.removeEventListener?.("change", schedule); };
   }, [value, curr, chip, inline]);
   return <span ref={ref} className="dash-kpi-figures"><Money value={value} curr={curr} className={cn("dash-kpi-value", value < 0 && "is-negative")} />{inline && chip}</span>;
@@ -302,7 +307,7 @@ function ShopLocations({ s, cur, tr, shopName, total, owner, reference }: { s: E
 export default function Dashboard() {
   const account = useAccount("basic");
   const businessState = useBusinessErp();
-  const erpState = useMemo(() => shopView(businessState), [businessState]);
+  const erpState = useShopErp();
   // Text keeps its readable size on tablets, laptops and desktops: a page too long for the screen scrolls instead of shrinking.
   const screenRef = useRef<HTMLDivElement>(null);
   // Preserve the current phone composition, while wider devices use the restored laptop design.
@@ -315,7 +320,8 @@ export default function Dashboard() {
     update(); query.addEventListener?.("change", update);
     return () => query.removeEventListener?.("change", update);
   }, []);
-  const compact = phoneWidth;
+  const scaled = scaledLaptopLayout();
+  const compact = phoneWidth && !scaled;
   const phoneDashboard = compact;
   // One page on every screen (owner, 2026-11-26): shrinks until nothing in the page needs scrolling; the transactions list scrolls inside.
   // One page on every screen: the text is as large as fits; the transactions list scrolls inside its box (owner, 2026-11-26).
@@ -329,8 +335,10 @@ export default function Dashboard() {
   // Each new dashboard view starts this month; a manual choice lasts for this view.
   const laptopDefault = !compact;
   const tablet = typeof window !== "undefined" && (/iPad|Android/i.test(navigator.userAgent) || (/Macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1));
-  const laptopReference = laptopDefault && !tablet;
-  const laptopEdgeTabs = laptopReference && typeof window !== "undefined" && !!window.matchMedia?.("(min-width: 1100px) and (pointer: fine) and (hover: hover)").matches;
+  const laptopReference = laptopDefault && (!tablet || scaled);
+  // A real laptop or desktop (not a phone or tablet drawing the laptop layout): the owner's 2026-12-05 laptop wording applies here only.
+  const laptopOnly = laptopDefault && !scaled;
+  const laptopEdgeTabs = laptopReference && (scaled || (typeof window !== "undefined" && !!window.matchMedia?.("(min-width: 1100px) and (pointer: fine) and (hover: hover)").matches));
   const per = usePeriod("This Month", false);
 
   // State drawers & modals
@@ -379,7 +387,7 @@ export default function Dashboard() {
 
   // Like every other app: draw nothing until the signed-in account is known on the device.
   // The server has no device data, so rendering figures here caused a hydration mismatch.
-  if (!account) return <div ref={screenRef} data-fitted="" role="status" className="dashboard-screen dash-loading min-h-screen w-full bg-background">{tr("Loading records…")}</div>;
+  if (!account) return <div ref={screenRef} data-fitted="" className="dashboard-screen min-h-screen w-full bg-background" />;
 
   // An employee's device gets its records from the server: until the first copy arrives, empty is not the same as zero.
   const staff = store.get()?.staff;
@@ -415,7 +423,10 @@ export default function Dashboard() {
     { label: tr("Approvals"), icon: CheckSquare, color: KPI_COLOR.profit, value: `${reviews.length} ${tr("Pending")}`, state: reviews.length ? "warn" : "ok", press: () => setShowApprovals(true) },
   ];
   // Each payment method by the business's own name; Credit is what is still owed, so it reads "Unpaid (credit)" in its own last row.
-  const payRows = v.payments.map((p) => ({ ...p, name: p.method === "credit" ? tr("Credit (Unpaid)") : methodLabel(p.method, s, tr), short: p.method === "credit" ? tr("Credit") : methodLabel(p.method, s, tr), color: payColor(p.method, s) }));
+  // On laptops, loyalty points taken as payment read "Loyalty Points Redeemed", are marked non-cash and are named once (in the
+  // table only, not on the donut or in its legend); they still count in gross sales (owner, 2026-12-05).
+  const pointsRow = (p: { method: Method; nonCash?: boolean }) => laptopOnly && !!p.nonCash;
+  const payRows = v.payments.map((p) => ({ ...p, name: p.method === "credit" ? tr("Credit (Unpaid)") : pointsRow(p) ? tr("Loyalty Points Redeemed") : methodLabel(p.method, s, tr), short: p.method === "credit" ? tr("Credit") : pointsRow(p) ? "" : methodLabel(p.method, s, tr), color: payColor(p.method, s), points: pointsRow(p) }));
   const recordedMoney = payRows.filter((p) => p.method !== "credit").reduce((t, p) => t + p.amount, 0);
   const cashState = showCash && !staff ? businessState : s;
   const cashShop = activeShop(cashState);
@@ -456,9 +467,10 @@ export default function Dashboard() {
             const card = <Link to={c.go.to} search={c.go === GO.profit ? { ...c.go.search, period: per.period ?? undefined, from: dateWindow.from, to: dateWindow.to } : c.go.search} className="dash-kpi" style={{ ...tone(c.color), "--kpi-chars": c.label.length + exactFmt(cur, c.value).length + (c.inline ? (c.go === GO.profit ? tr("Margin").length + String(k.margin).length + 4 : tr("Now").length + 2) : 0) + 3 } as CSSProperties} title={c.define}>
               <span className="dash-kpi-top">
                 <span className="dash-kpi-icon"><img src={`/dashboard-kpi-icons/${c.icon}.png`} alt="" /></span>
-                <span className="dash-kpi-label" data-exact={c.define}>{c.label}</span>
+                {/* Laptops: Profit's margin sits beside its label so the full amount fits on the line below (owner, 2026-12-05). */}
+                <span className="dash-kpi-label" data-exact={c.define}>{c.label}{laptopOnly && c.go === GO.profit && c.chip && <span className="dash-kpi-label-chip">{c.chip}</span>}</span>
               </span>
-              <KpiFigures value={c.value} curr={cur} chip={c.chip} inline={!!c.inline} />
+              <KpiFigures value={c.value} curr={cur} chip={laptopOnly && c.go === GO.profit ? null : c.chip} inline={!!c.inline && !(laptopOnly && c.go === GO.profit)} />
               {!c.inline && c.chip && <span className="dash-kpi-sub">{c.chip}</span>}
             </Link>;
             return c.go === GO.profit && k.margin !== null
@@ -562,7 +574,7 @@ export default function Dashboard() {
 
           <section className="dash-panel dash-pay dash-area-pay">
             <header className="dash-panel-head">
-              <Link to={GO.payMethods.to} search={GO.payMethods.search} className="dash-panel-title"><span className="dash-title-icon is-blue"><CreditCard /></span>{tr("Sales by Payment Method")}<Info className="dash-info" aria-label={tr("Sales by Payment Method")} /></Link>
+              <Link to={GO.payMethods.to} search={GO.payMethods.search} className="dash-panel-title"><span className="dash-title-icon is-blue"><CreditCard /></span>{tr(laptopOnly ? "Gross Sales by Payment Method" : "Sales by Payment Method")}<Info className="dash-info" aria-label={tr(laptopOnly ? "Gross Sales by Payment Method" : "Sales by Payment Method")} /></Link>
               {!compact && <div className="dash-pay-header-totals" aria-label={tr("Sales totals")}>
                 <PaymentHeaderTotal label={tr("Sales")} value={v.payTotal} curr={cur} kind="is-gross" />
                 <PaymentHeaderTotal label={tr("Returns")} value={v.returned} curr={cur} kind="is-returns" />
@@ -593,13 +605,13 @@ export default function Dashboard() {
                 </ResponsiveContainer>
                 </ChartGuard>
                 ) : <span className="dash-donut-ring" aria-hidden="true" />}
-                {laptopDefault && v.payTotal > 0 && !loading && <div className="dash-donut-center"><Money value={k.sales} curr={cur} /><small>{tr("Net Sales")}</small></div>}
+                {laptopDefault && v.payTotal > 0 && !loading && <div className="dash-donut-center"><Money value={k.sales} curr={cur} /><small>{tr("Net Sales")}</small>{laptopOnly && v.returned > 0 && <small className="dash-donut-after">{tr("after")} {moneyAmountLabel(cur, Math.round(v.returned).toLocaleString())} {translate("returns")}</small>}</div>}
                 {(loading || v.payTotal <= 0) && <div className="dash-donut-center">
                   <small role={loading ? "status" : undefined}>{loading ? tr("Loading records…") : tr(per.period === "Today" ? "No sales today" : "No sales for this period")}</small>
                 </div>}
                 </div>
                 {laptopDefault && payRows.length > 0 && <div className="dash-pie-callouts" tabIndex={0} role="region" aria-label={tr("Payment shares")}>
-                  {payRows.map((p) => <span key={p.method}><span title={p.name}><i style={{ background: p.color }} aria-hidden="true" />{p.name}</span><strong>{p.pct.toFixed(1)}%</strong></span>)}
+                  {payRows.filter((p) => !p.points).map((p) => <span key={p.method}><span title={p.name}><i style={{ background: p.color }} aria-hidden="true" />{p.name}</span><strong>{p.pct.toFixed(1)}%</strong></span>)}
                 </div>}
               </div>
               {compact && <Link to={GO.sales.to} search={GO.sales.search} className="dash-sum-tile is-net dash-compact-net"><Coins aria-hidden /><span>{tr("Net Sales")}</span><Money value={k.sales} curr={cur} /></Link>}
@@ -612,8 +624,8 @@ export default function Dashboard() {
                   </thead>
                   <tbody>
                     {payRows.map((p) => (
-                      <tr key={p.method} className={cn(p.method === "credit" && "dash-pay-unpaid")}>
-                        <td><i style={tone(p.color)} />{p.name}</td>
+                      <tr key={p.method} className={cn(p.method === "credit" && "dash-pay-unpaid", p.points && "dash-pay-noncash")}>
+                        <td><i style={tone(p.color)} />{p.name}{p.points && <small className="dash-noncash-tag" title={tr("Not money: kept out of Payment Balances and Working Balance")}>{tr("Non-cash")}</small>}</td>
                         {compact ? <><td>{Number(p.pct).toFixed(1)}%</td><td data-exact={exactFmt(cur, p.amount)}>{cur} {Math.round(p.amount).toLocaleString()}</td></> : <><td data-exact={exactFmt(cur, p.amount)}>{laptopReference && cur === "KSh" ? <Money value={p.amount} curr={cur} /> : <>{cur} {Math.round(p.amount).toLocaleString()}</>}</td><td>{Number(p.pct).toFixed(1)}%</td></>}
                       </tr>
                     ))}
@@ -621,7 +633,7 @@ export default function Dashboard() {
                 </table>
                 </div>
                 {laptopDefault && <footer className="dash-pay-list-total dash-pay-footer">
-                  <strong>{tr("Total")} {laptopEdgeTabs && <button type="button" className="dash-pay-print" aria-label={tr("Print payment methods")} title={tr("Print payment methods")} onClick={() => setPrintPayments(true)}><Printer aria-hidden /></button>}</strong>
+                  <strong>{tr(laptopOnly ? "Total Sales" : "Total")} {laptopEdgeTabs && <button type="button" className="dash-pay-print" aria-label={tr("Print payment methods")} title={tr("Print payment methods")} onClick={() => setPrintPayments(true)}><Printer aria-hidden /></button>}</strong>
                   <MoneyAmount className="dash-payment-total-amount" currency={cur} digits={Math.round(v.payTotal).toLocaleString()} />
                   <strong>{v.payTotal > 0 ? "100%" : "0%"}</strong>
                 </footer>}
@@ -692,7 +704,7 @@ export default function Dashboard() {
 
         {laptopDefault && <ShopLocations s={businessState} cur={cur} tr={tr} shopName={account.shopName || ""} total={v.working.total} owner={!staff} reference={laptopReference} />}
         {/* RECENT TRANSACTIONS: laptops two columns of eight, phones and iPads one column of eight */}
-        <RecentTransactions s={s} moves={v.allMoves} cur={cur} tr={tr} shop={account.shopName || ""} phone={account.phone} country={account.country} staff={!!staff} summary={summaryText} onSale={setViewSale} compact={compact} laptopReference={laptopEdgeTabs} />
+        <RecentTransactions s={s} moves={v.allMoves} cur={cur} tr={tr} shop={account.shopName || ""} phone={account.phone} country={account.country} staff={!!staff} summary={summaryText} onSale={setViewSale} compact={compact} nonCashPoints={laptopOnly} laptopReference={laptopEdgeTabs} />
       </main>
 
       {/* 14. SHOPBOT: shared floating icon + right-docked panel (same as every app) */}

@@ -5,11 +5,17 @@
 //     React/TanStack dedupe, error logger plugins, and sandbox detection (port/host/strictPort).
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
+import { selectorBuckets } from "./build/selector-buckets";
 
 export default defineConfig({
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
     // nitro/vite builds from this
     server: { entry: "server" },
+  },
+  vite: {
+    // Splits grouped selectors so the browser files each rule under its own class: faster restyles,
+    // same matching and specificity (build/selector-buckets.ts).
+    plugins: [selectorBuckets()],
   },
 });

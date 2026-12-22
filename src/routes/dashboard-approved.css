@@ -30,8 +30,8 @@
   letter-spacing: 0;
   color: var(--d-text);
   zoom: 1 !important;
-  height: calc(100dvh / var(--ui-zoom, 1)) !important;
-  max-height: calc(100dvh / var(--ui-zoom, 1)) !important;
+  height: calc(var(--shop-viewport-height, 100dvh) / var(--ui-zoom, 1)) !important;
+  max-height: calc(var(--shop-viewport-height, 100dvh) / var(--ui-zoom, 1)) !important;
   min-height: 0 !important;
   padding-bottom: 0 !important;
   display: flex !important;
@@ -60,7 +60,7 @@
 }
 :root:not(#dq-dash) .dashboard-screen *:not(svg):not(svg *) { font-family: inherit !important; }
 :root:not(#dq-dash) .dashboard-screen svg text { font-family: "Segoe UI", Roboto, Arial, sans-serif !important; }
-:root:not(#dq-dash) body:has(.dashboard-screen), :root:not(#dq-dash) body:has(.dashboard-screen) #root { height: calc(100dvh / var(--ui-zoom, 1)) !important; min-height: 0 !important; overflow: hidden !important; }
+:root:not(#dq-dash) body:has(.dashboard-screen), :root:not(#dq-dash) body:has(.dashboard-screen) #root { height: calc(var(--shop-viewport-height, 100dvh) / var(--ui-zoom, 1)) !important; min-height: 0 !important; overflow: hidden !important; }
 
 /* ---------- Header (Dashboard pills) ---------- */
 :root:not(#dq-dash) :is(.dashboard-screen, .dashboard-app-shell) > header { flex: 0 0 auto !important; padding: 0.5em 0.75em 0 !important; background: transparent !important; }
@@ -481,8 +481,8 @@
    The page is exactly the screen's height and never scrolls; useFitFont (src/lib/fit-font.ts) sets --d-fs to the largest size at
    which everything fits. Recent Transactions takes the height left (at least about four rows) and scrolls inside its own box.
    Only a screen too short even at the smallest size (data-scroll: a phone held sideways) lets the content scroll. */
-:root:not(#dq-dash) body:has(.dashboard-screen), :root:not(#dq-dash) body:has(.dashboard-screen) #root { height: calc(100dvh / var(--ui-zoom, 1)) !important; min-height: 0 !important; overflow: hidden !important; }
-:root:not(#dq-dash) .dashboard-screen { height: calc(100dvh / var(--ui-zoom, 1)) !important; max-height: calc(100dvh / var(--ui-zoom, 1)) !important; min-height: 0 !important; overflow: hidden !important; }
+:root:not(#dq-dash) body:has(.dashboard-screen), :root:not(#dq-dash) body:has(.dashboard-screen) #root { height: calc(var(--shop-viewport-height, 100dvh) / var(--ui-zoom, 1)) !important; min-height: 0 !important; overflow: hidden !important; }
+:root:not(#dq-dash) .dashboard-screen { height: calc(var(--shop-viewport-height, 100dvh) / var(--ui-zoom, 1)) !important; max-height: calc(var(--shop-viewport-height, 100dvh) / var(--ui-zoom, 1)) !important; min-height: 0 !important; overflow: hidden !important; }
 :root:not(#dq-dash) .dashboard-screen .dash-main { flex: 1 1 0 !important; min-height: 0 !important; overflow: hidden !important; }
 :root:not(#dq-dash) .dashboard-screen .dash-main > .dash-tx { flex: 1 1 0 !important; min-height: 13.5em !important; overflow: hidden !important; }
 :root:not(#dq-dash) .dashboard-screen .dash-tx .dash-tx-table { flex: 1 1 0 !important; min-height: 0 !important; overflow-y: auto !important; overflow-x: hidden !important; align-items: start; scrollbar-width: thin; }

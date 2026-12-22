@@ -127,6 +127,36 @@ export const SHEETS: Sheet[] = [
       s.movements.map((m) => ({ at: m.at, row: { ...m, at: undefined, Date: iso(m.at) } })),
   },
   {
+    // Stock In receipts (stock-docs.ts), one row per product line, so every receipt can be reported on or taken away.
+    name: "Stock receipts",
+    dated: true,
+    rows: (s) =>
+      (s.stockReceipts ?? []).flatMap((r) => r.lines.map((l) => ({
+        at: r.at,
+        row: {
+          Receipt: r.ref, Status: r.status, "Date received": r.receivedOn, Supplier: s.suppliers.find((x) => x.id === r.supplierId)?.name ?? "",
+          "Purchase reference": r.purchaseRef ?? "", "Supplier invoice": r.invoiceNo ?? "", Location: r.into ? s.locations.find((x) => x.id === r.into)?.name ?? "" : "",
+          Product: l.name, SKU: l.sku ?? "", Ordered: l.ordered ?? "", Received: l.qty, Unit: l.unit ?? "", "Unit cost": l.cost, "Line total": Math.round(l.qty * l.cost * 100) / 100,
+          Batch: l.batch ?? "", Expiry: l.expiry ?? "", Condition: l.condition, "Created by": r.user, "Confirmed by": r.confirmedBy ?? "", "Confirmed at": r.confirmedAt ? iso(r.confirmedAt) : "",
+        },
+      }))),
+  },
+  {
+    // Stock Out records (stock-docs.ts), one row per product line.
+    name: "Stock out records",
+    dated: true,
+    rows: (s) =>
+      (s.stockOuts ?? []).flatMap((r) => r.lines.map((l) => ({
+        at: r.at,
+        row: {
+          Reference: r.ref, Status: r.status, Date: r.date, Reason: r.reason, Location: r.from ? s.locations.find((x) => x.id === r.from)?.name ?? "" : "",
+          Recipient: r.recipient ?? "", Destination: r.destination ?? "", Product: l.name, SKU: l.sku ?? "", Quantity: l.qty, Unit: l.unit ?? "", "Unit cost": l.cost,
+          "Cost value": Math.round(l.qty * l.cost * 100) / 100, Batch: l.batch ?? "", Serials: (l.serials ?? []).join("; "), "Created by": r.user,
+          "Approved / rejected by": r.decidedBy ?? "", "Decided at": r.decidedAt ? iso(r.decidedAt) : "",
+        },
+      }))),
+  },
+  {
     name: "Other contacts",
     dated: false,
     rows: (s) =>

@@ -148,9 +148,9 @@ describe("all features are built, and the new documents stay on the device until
     expect(changes.some((c) => heldOnDevice().includes(c.collection))).toBe(false);
     // Once the server says it takes them (proposed 0021), they sync like every other record.
     noteServerCollections(["laybys", "quotations", "prescriptions"]);
-    expect(heldOnDevice()).toEqual([]);
+    expect(heldOnDevice()).toEqual(["stockReceipts", "stockOuts", "stockAdjustments"]); // those wait for proposed 0027
     noteServerCollections(null);
-    expect(heldOnDevice()).toEqual(["laybys", "quotations", "prescriptions"]);
+    expect(heldOnDevice()).toEqual(["laybys", "quotations", "prescriptions", "stockReceipts", "stockOuts", "stockAdjustments"]);
     expect(changes.map((c) => c.collection)).toEqual(expect.arrayContaining(["payments", "movements", "products"]));
   });
 });

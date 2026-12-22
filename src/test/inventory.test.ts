@@ -125,6 +125,51 @@ describe("product management", () => {
 });
 
 describe("variants", () => {
+  it("keeps prices, identifiers, movements, sales and returns independent", () => {
+    const rows = erp.addVariantProducts({ name: "Top", buy: 5, sell: 10, sku: "TOP" }, [
+      { name: "Red / S", qty: 3, barcode: "RED" }, { name: "Blue / XL", qty: 1, sell: 15 },
+    ]);
+    const red = rows[0]!, blue = rows[1]!;
+    expect(erp.findByCode(erp.load(), blue.barcode!)?.id).toBe(blue.id);
+    expect(red.variantGroupId).toBe(blue.variantGroupId);
+    const cart = [{ productId: blue.id, qty: 1 }];
+    const sale = erp.confirmSale({ channel: "POS", cart, discount: 0, pay: pay(15) });
+    expect(get(blue.id).qty).toBe(0);
+    expect(() => erp.confirmSale({ channel: "Sales", cart, discount: 0, pay: pay(15) })).toThrow();
+    erp.returnSale(sale.id, cart, "cash");
+    expect(get(blue.id).qty).toBe(1);
+    const supplierId = addSupplier("Supplier").id;
+    const pur = confirmPurchase({ supplierId, lines: [{ productId: red.id, qty: 2, cost: 5 }], updateCost: false, pay: pay(0, 10) });
+    returnPurchase(pur.id, [{ productId: red.id, qty: 1 }], "credit");
+    expect(get(red.id).qty).toBe(4);
+    const transfer = erp.createTransfer(red.id, 1, "Town", "Main");
+    erp.sendTransfer(transfer.id);
+    erp.receiveTransfer(transfer.id);
+    expect(moves(blue.id).map(m => m.type)).toEqual(["RETURN", "SALE", "OPENING"]);
+    expect(moves(red.id).map(m => m.type)).toEqual(["TRANSFER IN", "TRANSFER OUT", "STOCK OUT", "PURCHASE", "OPENING"]);
+  });
+
+  it("rejects duplicate barcodes or invalid quantities without partial products", () => {
+    const base = { name: "Tee", buy: 1, sell: 3, unit: "pcs" };
+    const first = { name: "XL", qty: 2, barcode: "one" };
+    expect(() => erp.addVariantProducts(base, [first, { ...first, name: "L" }])).toThrow(/Barcode/);
+    expect(() => erp.addVariantProducts(base, [first, { name: "L", qty: 1.5 }])).toThrow(/whole/);
+    expect(erp.load().products).toHaveLength(0);
+    expect(erp.load().movements).toHaveLength(0);
+  });
+
+  it("requires a current count and keeps the journal and historical movements unchanged on a split", () => {
+    const old = add({ qty: 5, variants: sizes([2, 3]) });
+    erp.stockOut(old.id, 1, "Damaged");
+    const before = erp.load();
+    expect(() => erp.splitVariantStock(old.id, sizes([2, 3]))).toThrow(/match current stock/);
+    const products = erp.splitVariantStock(old.id, sizes([1, 3]));
+    expect(products.map(p => p.qty)).toEqual([1, 3]);
+    expect(get(old.id)).toMatchObject({ archived: true, qty: 0 });
+    expect(journal(erp.load())).toEqual(journal(before));
+    expect(erp.load().movements).toEqual(expect.arrayContaining(before.movements));
+    expect(() => erp.splitVariantStock(old.id, sizes([0, 0]))).toThrow();
+  });
   const sizes = (q: number[]) => q.map((qty, i) => ({ id: String(i), name: `Size ${40 + i}`, qty }));
 
   it("stores variants whose total matches the opening stock", () => {

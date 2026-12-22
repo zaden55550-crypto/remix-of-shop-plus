@@ -48,7 +48,10 @@ function fillSpare(root: HTMLElement, o: ScreenFit) {
   const floor = window.innerWidth < MIN_WIDTH ? Math.max(box.bottom, window.innerHeight) : box.bottom;
   const spare = Math.floor(floor - parseFloat(getComputedStyle(area).paddingBottom) * k - end) - 1;
   if (spare < 4) return;
-  const charts = cards.filter((el) => el.matches(".shop-chart-section"));
+  // On an upright phone (laptop layout drawn on a tall screen, owner 2026-12-02) the spare height goes to the last row of cards,
+  // the lists, so charts keep their laptop height instead of stretching down the whole phone.
+  const tall = document.documentElement.classList.contains("scaled-laptop-layout") && window.innerHeight > window.innerWidth;
+  const charts = tall ? [] : cards.filter((el) => el.matches(".shop-chart-section"));
   const targets = charts.length ? charts : cards.filter((el) => bottom(el) > bottom(last) - 2);
   const rows = new Set(targets.map((el) => Math.round(el.getBoundingClientRect().top))).size;
   const page = document.documentElement;

@@ -104,6 +104,25 @@ describe("categories, brands and attributes", () => {
 });
 
 describe("Product Setup screen", () => {
+  it("adds named and picked colours, with independent shirt and shoe sizes", () => {
+    render(<Screen />);
+    fireEvent.click(screen.getByRole("button", { name: "Add Colour" }));
+    fireEvent.click(screen.getByRole("button", { name: "Blue" }));
+    fireEvent.change(screen.getByLabelText("Colour"), { target: { value: "#123456" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add #123456" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save Attribute" }));
+    for (const [name, value, custom] of [["Shoe size", "42", "42.5"], ["Shirt size", "XS", "6XL"]] as const) {
+      fireEvent.click(screen.getByRole("button", { name: "Add Attribute" }));
+      fireEvent.change(screen.getByRole("combobox", { name: "Template" }), { target: { value: name } });
+      fireEvent.click(screen.getByRole("button", { name: value }));
+      fireEvent.change(screen.getByRole("textbox", { name: "New values" }), { target: { value: custom } });
+      fireEvent.click(screen.getByRole("button", { name: "Save Attribute" }));
+    }
+    expect(erp.load().attributes.map(a => [a.name, ...a.values.map(v => v.name)])).toEqual([
+      ["Colour", "Black", "White", "Red", "Blue", "#123456"],
+      ["Shoe size", "42", "42.5"], ["Shirt size", "XS", "6XL"],
+    ]);
+  });
   it("Add Category validates, saves, and shows up in the search", () => {
     render(<Screen />);
     fireEvent.click(screen.getByRole("button", { name: "Add Category" }));

@@ -22,7 +22,6 @@ export function ManageShops() {
   const money = moneyFor(store.get()?.currency || "KSh");
   const pick = (id: string | null) => selectShop(id);
   return <div className="manage-shops">
-    <p className="manage-shops-note">{tr("The apps show the shop you choose here. All shops shows everything together.")}</p>
     <div className="manage-shops-list" role="radiogroup" aria-label={tr("Shop shown in the apps")}>
       {[{ id: null as string | null, name: tr("All shops") }, ...shops.map((l) => ({ id: l.id as string | null, name: l.name || l.code || l.id }))].map((l) =>
         <button key={l.id ?? "all"} type="button" role="radio" aria-checked={chosen === l.id} className={cn(chosen === l.id && "is-on")} onClick={() => pick(l.id)}>

@@ -35,7 +35,7 @@ describe("laptop glass dashboard layout", () => {
     expect(css).toContain("background:var(--account-edge-orange) !important;");
     expect(reference).toContain(":has(> .dash-edge-row):has(> .dash-reveals) {");
     expect(reference).toContain("background: var(--account-reveal-fill) !important;");
-    expect(reference).toContain(".dash-sample-row { grid-column:2; }");
+    expect(reference).toContain(".dash-sample-row:where(.laptop-layout, .laptop-layout *) { grid-column:2; }");
   });
   it("keeps the laptop payment total outside the scrolling rows", () => {
     const dashboard = readFileSync("src/routes/dashboard.tsx", "utf8");

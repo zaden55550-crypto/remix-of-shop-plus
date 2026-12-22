@@ -1,3 +1,4 @@
+import { scaledLaptopLayout } from "@/lib/laptop-view";
 import { clean } from "@/lib/format";
 import { ConnectionsPanel } from "@/components/shopbook/connections-panel";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -102,7 +103,7 @@ function Settings() {
   useEffect(() => {
     const media = window.matchMedia?.("(min-width: 1100px) and (pointer: fine) and (hover: hover)");
     if (!media) return;
-    const update = () => setWide(media.matches);
+    const update = () => setWide(scaledLaptopLayout() || media.matches);
     update();
     media.addEventListener?.("change", update);
     return () => media.removeEventListener?.("change", update);

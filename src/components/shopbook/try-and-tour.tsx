@@ -28,7 +28,7 @@ export function SampleShopButton() {
 }
 
 /** The Dashboard?s edge controls on the launcher and ERP modules. */
-export function AppAccountTabs({ erp = false }: { erp?: boolean } = {}) {
+export function AppAccountTabs({ erp = false, launcher = false }: { erp?: boolean; launcher?: boolean } = {}) {
   const id = useId();
   const trialId = `${id}-trial`;
   const sampleId = `${id}-sample`;
@@ -54,12 +54,12 @@ export function AppAccountTabs({ erp = false }: { erp?: boolean } = {}) {
   const trial = account.plan === "trial" && !account.staff && days > 0;
   if (!trial && !account.demo) return null;
   const leave = (to: "/" | "/signup") => { leaveSampleShop(); window.location.replace(to); };
-  return <div className={cn("app-account-tabs", erp && "erp-account-tabs")} data-sample={account.demo ? "" : undefined}>
+  return <div className={cn("app-account-tabs", erp && "erp-account-tabs", launcher && "apps-account-tabs")} data-sample={account.demo ? "" : undefined}>
     {trial && <button type="button" className="account-edge-handle app-account-tab is-trial" aria-expanded={trialOpen} aria-controls={trialId} onClick={() => setTrialOpen((open) => !open)}>
       {tr("ERP trial")} <span className="app-account-arrow" aria-hidden>{trialOpen ? "‹" : "›"}</span>
     </button>}
     {account.demo && <button type="button" className="account-edge-handle app-account-tab is-sample" aria-expanded={sampleOpen} aria-controls={sampleId} onClick={() => setSampleOpen((open) => !open)}>
-      <span className="app-account-arrow" aria-hidden>{sampleOpen ? "›" : "‹"}</span> {tr("Sample")}
+      {launcher && tr("Sample")} <span className="app-account-arrow" aria-hidden>{sampleOpen ? "›" : "‹"}</span> {!launcher && tr("Sample")}
     </button>}
     {trial && trialOpen && <div className="account-edge-reveal app-account-details is-trial" id={trialId} role="region" aria-label={tr("ERP Trial")}>
       <span>{tr(days === 1 ? "{x} day left" : "{x} days left", days)}</span><Link to="/plans">{tr("Explore Plans")} →</Link>
@@ -72,11 +72,12 @@ export function AppAccountTabs({ erp = false }: { erp?: boolean } = {}) {
 }
 
 /** The laptop header reserves a line for the sample label and its actions. */
-export function SampleHeaderBadge() {
+export function SampleHeaderBadge({ previousOnly = false }: { previousOnly?: boolean } = {}) {
   const { tr } = useLanguage();
   const [sample, setSample] = useState(false);
   useEffect(() => {
-    const read = () => setSample(store.signedIn() && inSampleShop());
+    const read = () => setSample(store.signedIn() && inSampleShop() &&
+      (!previousOnly || document.documentElement.classList.contains("previous-device-layout")));
     read();
     window.addEventListener("shopbook-session", read);
     window.addEventListener("storage", read);
@@ -84,7 +85,7 @@ export function SampleHeaderBadge() {
       window.removeEventListener("shopbook-session", read);
       window.removeEventListener("storage", read);
     };
-  }, []);
+  }, [previousOnly]);
   if (!sample) return null;
   const leave = (path: "/" | "/signup") => { leaveSampleShop(); window.location.replace(path); };
   return <details className="sample-header-badge">

@@ -1,6 +1,7 @@
 // Shared compact navy shell for Purchases, Sales, POS and all ERP apps.
 import { revealTab } from "@/lib/fit-text";
-import { Children, Fragment, cloneElement, isValidElement, useRef, type ReactElement, type ReactNode } from "react";
+import { Children, Fragment, cloneElement, isValidElement, useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
+import { scaledLaptopLayout } from "@/lib/laptop-view";
 import { useScreenFit } from "@/lib/fill-screen";
 import { Search as SearchIcon } from "lucide-react";
 import { ShopButton } from "@/components/ui/shop-button";
@@ -82,7 +83,16 @@ export function ErpShell({
   const { tr: translate, dir } = useLanguage();
   const tr = (k: string) => labels?.[k] ?? translate(k);
   const subs = menus[menu] ?? [];
-  const dashboardHeader = title !== "Summary";
+  const [summaryLaptop, setSummaryLaptop] = useState(false);
+  useEffect(() => {
+    if (title !== "Summary" || !window.matchMedia) return;
+    const laptop = window.matchMedia("(min-width: 1100px) and (pointer: fine) and (hover: hover)");
+    const update = () => setSummaryLaptop(laptop.matches && !scaledLaptopLayout());
+    update();
+    window.addEventListener("resize", update);
+    return () => window.removeEventListener("resize", update);
+  }, [title]);
+  const dashboardHeader = title !== "Summary" || summaryLaptop;
   // Tablets, laptops and desktops: the whole app screen on one full screen (src/lib/fill-screen.ts).
   const screenRef = useRef<HTMLElement>(null);
   useScreenFit(screenRef, { min: 1, scroller: ".inventory-content" });

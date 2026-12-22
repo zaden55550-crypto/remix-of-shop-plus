@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { empty, load, type ErpState } from "@/lib/erp";
 import { applyOperation } from "@/lib/sync.functions";
-import { TRADE_DOCS, businessId, noteServerCollections, serverTakesTradeDocs, createOperation, getOutbox, pendingOperations, persistErp, retryDelay, updateOperation } from "@/lib/outbox";
+import { DEVICE_DOCS, businessId, noteServerCollections, serverTakes, createOperation, getOutbox, pendingOperations, persistErp, retryDelay, updateOperation } from "@/lib/outbox";
 import { getConnectivity, ACTIVE_CHECK_MS } from "@/lib/connectivity";
 import { canRecord, store } from "@/lib/shopbook";
 
@@ -105,9 +105,10 @@ export function startShopSync() {
         // Lay-bys, quotations and prescriptions the server doesn't hold yet stay as this device has them. Once the server takes
         // them, the ones only this device has are sent first (one operation, additions only), before the server copy is adopted.
         const mine = load(), payload = r.data.payload as Record<string, unknown>;
-        if (serverTakesTradeDocs()) {
+        const taken = serverTakes();
+        if (taken.length) {
           const before = empty(), after = empty();
-          for (const key of TRADE_DOCS) {
+          for (const key of taken) {
             const theirs = Array.isArray(payload?.[key]) ? (payload[key] as { id: string }[]) : [];
             const only = ((mine as unknown as Record<string, { id: string }[]>)[key] ?? []).filter((x) => !theirs.some((t) => t.id === x.id));
             (before as unknown as Record<string, unknown>)[key] = theirs; (after as unknown as Record<string, unknown>)[key] = [...theirs, ...only];
@@ -116,7 +117,7 @@ export function startShopSync() {
           const backfill = createOperation(before, after);
           if (backfill) { backfill.owner = owner; backfill.kind = "DEVICE DOCUMENTS"; persistErp(mine, [...getOutbox(), backfill]); return; }
         }
-        for (const key of TRADE_DOCS) if (!Array.isArray(payload?.[key])) (server as Record<string, unknown>)[key] = (mine as Record<string, unknown>)[key] ?? [];
+        for (const key of DEVICE_DOCS) if (!Array.isArray(payload?.[key])) (server as Record<string, unknown>)[key] = (mine as Record<string, unknown>)[key] ?? [];
         for (const key of Object.keys(empty()) as (keyof ErpState)[]) if (Array.isArray(server[key])) (server[key] as { at?: number }[]).sort((a,b) => (b.at ?? 0) - (a.at ?? 0));
         persistErp(server);
         window.dispatchEvent(new Event("shopbook-erp-remote")); window.dispatchEvent(new Event("storage"));

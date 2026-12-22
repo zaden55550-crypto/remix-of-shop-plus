@@ -6,7 +6,7 @@ import { paymentLines, printedRef } from "@/lib/ready-setup";
 import { GlassPage } from "@/components/shopbook/glass-page";
 // Shared selling UI: Sales → New Sale and POS → Sell use the same components and the same engine.
 import { useNavigate } from "@tanstack/react-router";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useScreenFit } from "@/lib/fill-screen";
 import { ChevronLeft, FileText, Mail, MessageCircle, MessageSquare, Minus, Plus, Printer, Share2, ShoppingCart, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
@@ -54,7 +54,7 @@ export { forOpenBusiness } from "@/lib/businesses";
 export function useAccount(tier: Tier) {
   const nav = useNavigate();
   const [acct, setAcct] = useState<Account | null>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const read = () => {
       const a = store.get();
       if (!a || !store.signedIn()) { nav({ to: "/", replace: true }); return; }

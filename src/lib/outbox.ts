@@ -13,16 +13,36 @@ export function businessId(): string {
 /** Collections a server without proposed 0021 refuses. Until the server says it takes them (its shopbook_sync_collections(),
  *  asked by shop-sync.ts), they stay on this device and in backups; their stock movements and payments sync as usual. */
 export const TRADE_DOCS: readonly string[] = ["laybys", "quotations", "prescriptions"];
+/** Stock In receipts, Stock Out records and Stock Adjustments (stock-docs.ts), which a server without proposed 0027 refuses. Same rule as TRADE_DOCS:
+ *  held here until the server lists them; the stock movements they make sync as usual. */
+export const STOCK_DOCS: readonly string[] = ["stockReceipts", "stockOuts", "stockAdjustments"];
+/** Every collection that waits on this device until the server says it takes it. */
+export const DEVICE_DOCS: readonly string[] = [...TRADE_DOCS, ...STOCK_DOCS];
 const SERVER_TAKES = "shopbook.serverTakesTradeDocs";
-export function serverTakesTradeDocs() { try { return localStorage.getItem(SERVER_TAKES) === "1"; } catch { return false; } }
+const SERVER_LIST = "shopbook.serverTakesDocs";
+/** The device-held collections the server last said it accepts. Each group is judged on its own, so a server with 0021 but not 0027
+ *  syncs lay-bys and keeps receipts here. */
+export function serverTakes(): readonly string[] {
+  try {
+    const list = JSON.parse(localStorage.getItem(SERVER_LIST) || "null");
+    if (Array.isArray(list)) return DEVICE_DOCS.filter((c) => list.includes(c));
+    return localStorage.getItem(SERVER_TAKES) === "1" ? TRADE_DOCS : [];
+  } catch { return []; }
+}
+export function serverTakesTradeDocs() { return TRADE_DOCS.every((c) => serverTakes().includes(c)); }
 /** Records what the server said it accepts (or that it couldn't say: then everything new stays held). */
 export function noteServerCollections(list: unknown) {
-  const yes = Array.isArray(list) && TRADE_DOCS.every((c) => list.includes(c));
-  try { if (yes) localStorage.setItem(SERVER_TAKES, "1"); else localStorage.removeItem(SERVER_TAKES); } catch { /* storage unavailable: stay held */ }
-  return yes;
+  const taken = Array.isArray(list) ? DEVICE_DOCS.filter((c) => list.includes(c)) : [];
+  // A group is taken only whole: lay-bys, quotations and prescriptions together; receipts, stock-outs and adjustments together.
+  const ok = [...(TRADE_DOCS.every((c) => taken.includes(c)) ? TRADE_DOCS : []), ...(STOCK_DOCS.every((c) => taken.includes(c)) ? STOCK_DOCS : [])];
+  try {
+    if (ok.length) localStorage.setItem(SERVER_LIST, JSON.stringify(ok)); else localStorage.removeItem(SERVER_LIST);
+    if (TRADE_DOCS.every((c) => ok.includes(c))) localStorage.setItem(SERVER_TAKES, "1"); else localStorage.removeItem(SERVER_TAKES);
+  } catch { /* storage unavailable: stay held */ }
+  return TRADE_DOCS.every((c) => ok.includes(c));
 }
 /** The collections kept on this device right now. */
-export const heldOnDevice = (): readonly string[] => (serverTakesTradeDocs() ? [] : TRADE_DOCS);
+export const heldOnDevice = (): readonly string[] => { const taken = serverTakes(); return DEVICE_DOCS.filter((c) => !taken.includes(c)); };
 export function diffRecords(before: ErpState, after: ErpState): Change[] {
   const changes: Change[] = [], held = heldOnDevice();
   for (const collection of Object.keys(after) as (keyof ErpState)[]) {

@@ -4,7 +4,7 @@
    every older Dashboard rule. Wide landscape screens put Working Balance beside Sales by Payment Method (same cards). */
 
 :root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard { --d-fs: calc(clamp(11px, min(3.05vw, 1.72vh), 22px) - 1px); font-family: "Roboto Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif !important; font-size: var(--d-fs) !important;
-  height: calc(100dvh / var(--ui-zoom, 1)) !important; max-height: calc(100dvh / var(--ui-zoom, 1)) !important; min-height: 0 !important; overflow: hidden !important; padding: 0 !important; display: flex !important; flex-direction: column !important; color: #f3f8ff; }
+  height: calc(var(--shop-viewport-height, 100dvh) / var(--ui-zoom, 1)) !important; max-height: calc(var(--shop-viewport-height, 100dvh) / var(--ui-zoom, 1)) !important; min-height: 0 !important; overflow: hidden !important; padding: 0 !important; display: flex !important; flex-direction: column !important; color: #f3f8ff; }
 :root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard *:not(svg):not(svg *) { font-family: inherit !important; }
 :root:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-main > .dash-tx { min-height: 0 !important; }
 

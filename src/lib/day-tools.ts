@@ -51,27 +51,14 @@ export function expiryAlertText(s: erp.ErpState, business: string, tr: (x: strin
 }
 
 /* ---------- 3. Barcode labels ---------- */
-/** EAN-13 check digit for 12 digits. */
-export function eanCheck(d12: string) {
-  const sum = [...d12].reduce((a, c, i) => a + Number(c) * (i % 2 ? 3 : 1), 0);
-  return String((10 - (sum % 10)) % 10);
-}
-/** A new in-store barcode (EAN-13 starting 20, the range kept for a shop's own codes) not used by any product. */
-export function newBarcode(s: Pick<erp.ErpState, "products">, seed = Date.now()) {
-  const used = new Set(s.products.map((p) => p.barcode).filter(Boolean));
-  for (let n = 0; n < 1000; n++) {
-    const body = `20${String((seed + n * 7919) % 1e10).padStart(10, "0")}`, code = body + eanCheck(body);
-    if (!used.has(code)) return code;
-  }
-  throw new erp.ErpError("Could not make a new barcode");
-}
+export { eanCheck, newBarcode } from "./erp";
 /** Gives every chosen product without a barcode its own new one (saved through updateProduct). Returns how many were given. */
 export function assignBarcodes(ids: readonly string[]) {
   let n = 0;
   for (const id of ids) {
     const s = erp.load(), p = s.products.find((x) => x.id === id);
     if (!p || p.barcode) continue;
-    erp.updateProduct(id, { barcode: newBarcode(s, Date.now() + n) }); n++;
+    erp.updateProduct(id, { barcode: erp.newBarcode(s, Date.now() + n) }); n++;
   }
   return n;
 }
