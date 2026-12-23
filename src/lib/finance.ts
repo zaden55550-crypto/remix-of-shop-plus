@@ -220,17 +220,21 @@ export const confirmPurchase = (input: { lines: PurchaseLine[]; pay: PayRecord; 
 });
 
 /** Items go back to the supplier: stock out, then refund in money or reduce what we owe. */
-export const returnPurchase = (purchaseId: string, lines: { productId: string; qty: number }[], refund: Method, reason?: string) => commit((s, c) => {
+export const returnPurchase = (purchaseId: string, lines: { productId: string; qty: number }[], refund: Method, reason?: string, dispatchId?: string) => commit((s, c) => {
   const pur = s.purchases.find((x) => x.id === purchaseId); if (!pur) throw new ErpError("Purchase not found");
   c.here(pur);
+  const dispatched = pur.cases?.find(r => r.id === dispatchId && r.status === "Dispatched");
+  if (dispatchId && (!dispatched || lines.length !== 1 || lines[0]?.productId !== dispatched.productId || lines[0]?.qty !== dispatched.qty || refund !== dispatched.settlement)) throw new ErpError("Invalid supplier confirmation");
   const picked = lines.filter((l) => l.qty > 0); if (!picked.length) throw new ErpError("Choose items to return");
   checkMethod(s, refund);
   const ref = c.nextRef("PRT");
   const items = picked.map((l) => {
     const it = pur.items.find((i) => i.productId === l.productId); if (!it) throw new ErpError("Item not in purchase");
-    if (l.qty > it.qty - it.returned) throw new ErpError(`Only ${it.qty - it.returned} of ${it.name} can be returned`);
-    it.returned += l.qty;
-    c.move(it.productId, "STOCK OUT", -l.qty, `Return to supplier ${pur.ref}`, ref);
+    const reserved = (pur.cases ?? []).filter(r => r.status === "Dispatched" && r !== dispatched && r.productId === it.productId).reduce((n,r)=>n+r.qty,0);
+    const available = roundQty(it.qty - it.returned - reserved);
+    if (l.qty > available) throw new ErpError(`Only ${available} of ${it.name} can be returned`);
+    it.returned = roundQty(it.returned + l.qty);
+    if (!dispatched) c.move(it.productId, "STOCK OUT", -l.qty, `Return to supplier ${pur.ref}`, ref);
     return { productId: it.productId, name: it.name, qty: l.qty, amount: r2(l.qty * it.cost) };
   });
   const amount = r2(items.reduce((a, i) => a + i.amount, 0));
@@ -242,6 +246,11 @@ export const returnPurchase = (purchaseId: string, lines: { productId: string; q
     s.payments.unshift({ id: uid(), ref: c.nextRef("PAY"), at: Date.now(), method: refund, amount, kind: "SUPPLIER REFUND", source: ref, user: c.user });
   }
   s.purchaseReturns.unshift({ id: uid(), ref, at: Date.now(), purchaseId, purchaseRef: pur.ref, items, amount, refund, reason: reason?.trim() || undefined, user: c.user });
+  if (dispatched) {
+    dispatched.status = "Completed";
+    dispatched.postedId = s.purchaseReturns[0]!.id;
+    dispatched.events.push({action:"Supplier confirmed", user:c.user, at:Date.now(), detail:ref});
+  }
   c.audit("PURCHASE RETURN", `${ref} for ${pur.ref} • ${amount}`);
 });
 

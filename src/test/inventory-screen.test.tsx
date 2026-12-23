@@ -50,6 +50,91 @@ const pick = (name: string) => {
 const errors = () => vi.mocked(toast.error).mock.calls.map((c) => c[0]);
 
 describe("Inventory screen", () => {
+  it("reuses a conversion without posting it", async () => {
+    erp.addProduct({name:"Water carton",qty:5,buy:240,sell:360});
+    erp.addProduct({name:"Water bottle",qty:0,buy:10,sell:15});
+    const before=erp.load().movements;
+    await open(/Products & Stock/, /^Stock Conversion$/);
+    fireEvent.click(screen.getByText(/Choose the bale/));
+    fireEvent.click(screen.getByText(/Water carton/));
+    fireEvent.click(screen.getByText("Choose a product"));
+    fireEvent.click(screen.getByText(/Water bottle/));
+    fireEvent.change(screen.getByPlaceholderText("Quantity"),{target:{value:"24"}});
+    fireEvent.click(screen.getByRole("button",{name:"Save for reuse"}));
+    cleanup();
+    await open(/Products & Stock/, /^Stock Conversion$/);
+    fireEvent.change(screen.getByLabelText("Saved conversions"),{target:{value:"0"}});
+    expect(screen.getByPlaceholderText("Quantity")).toHaveValue(24);
+    expect(erp.load().movements).toEqual(before);
+  });
+  it("puts location controls in one header and restores a count draft without moving stock", async () => {
+    const p=erp.addProduct({name:"Lamp",qty:6,buy:5,sell:10});
+    await open(/Products & Stock/, /^Stock by Location$/);
+    const head=within(document.querySelector(".pv-compact header") as HTMLElement);
+    expect(head.getByRole("searchbox")).toBeTruthy();
+    for (const name of ["Sent","Received","Manage transfers"]) expect(head.getByRole("button",{name})).toBeTruthy();
+    const count=()=>fireEvent.click(screen.getByRole("tab",{name:"Stock Count"}));
+    count();
+    fireEvent.change(screen.getByLabelText(p.name),{target:{value:"2"}});
+    fireEvent.click(screen.getByRole("tab",{name:"Stock by Location"}));
+    count();
+    expect(screen.getByLabelText(p.name)).toHaveValue(2);
+    expect(erp.load().products[0]?.qty).toBe(6);
+    expect(erp.load().stockAdjustments).toHaveLength(0);
+    fireEvent.click(screen.getByRole("tab",{name:"Configuration"}));
+    fireEvent.click(screen.getByRole("tab",{name:"Inventory Preferences"}));
+    fireEvent.click(screen.getByLabelText("Compact inventory lists"));
+    expect(document.querySelector(".inventory-app[data-inventory-compact]")).toBeTruthy();
+  });
+  it("keeps review and count actions in the heading above the three metrics", async () => {
+    await open(/^Overview$/);
+    const header = () => within(document.querySelector(".pv-compact > header") as HTMLElement);
+    const checkMetrics = () => expect(document.querySelectorAll(".pv-compact .kpi-row > .dash-kpi")).toHaveLength(3);
+    for (const name of ["Pending Approvals", "Alerts", "Expiring Soon"]) {
+      fireEvent.click(screen.getByRole("tab", {name}));
+      expect(header().getByRole("heading", {name})).toBeTruthy();
+      expect(header().getByRole("button", {name:name === "Expiring Soon" ? "Stock In" : "Stock Setup"})).toBeTruthy();
+      if (name === "Alerts") expect(header().getByRole("button", {name:"All"})).toBeTruthy();
+      if (name === "Expiring Soon") checkMetrics();
+    }
+    fireEvent.click(screen.getByRole("tab", {name:"Products & Stock"}));
+    fireEvent.click(screen.getByRole("tab", {name:"Stock Count"}));
+    expect(header().getByRole("searchbox")).toBeTruthy();
+    expect(header().getByRole("checkbox", {name:"Blind count"})).toBeTruthy();
+    expect(header().getByRole("button", {name:"Scan items"})).toBeTruthy();
+    expect(header().getByRole("button", {name:"Submit for approval"})).toBeTruthy();
+    checkMetrics();
+  });
+  it("opens the trade reports and submits a blind count without changing stock", async () => {
+    const p = erp.addProduct({ name: "Trade cable", qty: 5, buy: 20, sell: 30 });
+    await open(/^Reports$/);
+    for (const tab of ["Stock Valuation","Stock Movement","Stock Performance","Stock Aging","Loss & Waste","Expiry Report","Reorder Report","Count Variance","Returns & Transfers"]) {
+      fireEvent.click(within(screen.getByLabelText("Inventory submenu")).getByRole("tab", { name: tab }));
+      expect(document.querySelector(".pv-body h2")?.textContent).toBe(tab);
+    }
+    fireEvent.click(screen.getByRole("tab", {name:"Products & Stock"}));
+    fireEvent.click(screen.getByRole("tab", {name:"Stock Count"}));
+    fireEvent.click(screen.getByLabelText("Blind count"));
+    fireEvent.change(screen.getByLabelText(p.name), {target:{value:"3"}});
+    fireEvent.click(screen.getByRole("button",{name:"Submit for approval"}));
+    expect(erp.load().stockAdjustments[0]).toMatchObject({status:"pending",lines:[{delta:-2}]});
+    expect(erp.load().products[0]?.qty).toBe(5);
+    fireEvent.click(screen.getByRole("tab",{name:"Overview"}));
+    fireEvent.click(screen.getByRole("tab",{name:"Pending Approvals"}));
+    expect(screen.getByText(erp.load().stockAdjustments[0]!.ref)).toBeTruthy();
+  });
+  it("tracks holds by reason and prevents duplicate releases", () => {
+    const p=erp.addProduct({name:"Box",qty:5,buy:4,sell:6});
+    erp.changeStockHold(p.id,"Reserved",3,false);
+    expect(erp.load().products[0]?.qty).toBe(2);
+    expect(erp.stockValuation(erp.load())).toMatchObject({cost:20,retail:12,potential:4});
+    expect(()=>erp.changeStockHold(p.id,"Damaged",2,true)).toThrow();
+    expect(()=>erp.changeStockHold(p.id,"Reserved",4,true)).toThrow();
+    expect(()=>erp.removeProduct(p.id)).toThrow(/holds/);
+    erp.changeStockHold(p.id,"Reserved",3,true);
+    expect(erp.heldUnits(erp.load(),p.id)).toBe(0);
+    expect(erp.load().products[0]?.qty).toBe(5);
+  });
   it("reviews a fractional count for the selected shop and rejects a stale review", async () => {
     const main = erp.addProduct({ name: "Coffee", buy: 10, sell: 20, qty: 8, unit: "kg" });
     const town = saveLocation({ name: "Town", type: "shop" });
@@ -154,7 +239,7 @@ describe("Inventory screen", () => {
     const sample = screen.getByRole("button", { name: "Sample" });
     const handles = sample.closest(".erp-account-tabs");
     expect(handles?.previousElementSibling).toHaveAccessibleName("Inventory navigation");
-    expect(handles?.nextElementSibling).toBeNull();
+    expect(handles?.nextElementSibling).toHaveAccessibleName("Inventory submenu");
     const kpis = screen.getByText("Total Products").closest(".inv-kpis");
     expect(handles?.compareDocumentPosition(kpis!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
@@ -429,7 +514,11 @@ describe("Inventory screen", () => {
     expect(document.querySelector(".glass-page")).toBeNull();
     fireEvent.click(screen.getByRole("tab", { name: /Stock Out/ }));
     expect(within(screen.getByRole("group", { name: "Stock out status" })).getAllByRole("button").map((b) => b.textContent)).toEqual(["All", "Pending", "Approved", "Rejected"]);
-    expect(screen.getByPlaceholderText("Search product, reference or reason…")).toBeTruthy();
+    const toolbar = screen.getByText("Record and manage outgoing stock.").closest("header")!.nextElementSibling as HTMLElement;
+    expect(toolbar).toHaveClass("sd-toolbar", "is-one-row");
+    expect(within(toolbar).getByPlaceholderText(/Search product, reference or reason/)).toBeTruthy();
+    expect(within(toolbar).getByRole("group", { name: "Stock out status" })).toBeTruthy();
+    expect(within(toolbar).getByRole("button", { name: /Record Stock Out/ })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Stock Out Records" })).toBeTruthy();
     expect(document.querySelector(".inventory-stock-view .dash-kpi, .inventory-stock-view .kpi-row")).toBeNull();
   });
@@ -471,10 +560,18 @@ describe("Inventory screen", () => {
     saveLocation({ name: "Town", type: "shop", connected: [depot.id] });
     erp.stockIn(p.id, 7, "Bulk", undefined, depot.id);
     const before = JSON.stringify(erp.load());
-    await open(/Returns & Transfers/, /Warehouse Stock/);
+    await open(/Products & Stock/, /Warehouse Stock/);
     const text = document.body.textContent ?? "";
     for (const shown of ["Depot", "Rice", "7 Kg", "Town"]) expect(text).toContain(shown);
     expect(JSON.stringify(erp.load())).toBe(before);
+    fireEvent.click(screen.getByRole("button",{name:"Shelf & bin"}));
+    const dialog=within(screen.getByRole("dialog",{name:"Shelf & bin"}));
+    fireEvent.change(dialog.getByLabelText("Shelf"),{target:{value:"A2"}});
+    fireEvent.change(dialog.getByLabelText("Bin"),{target:{value:"B3"}});
+    fireEvent.click(dialog.getByRole("button",{name:"Save"}));
+    expect(screen.getByText("A2")).toBeTruthy();
+    expect(screen.getByText("B3")).toBeTruthy();
+    expect(erp.heldAt(erp.load(),p.id,depot.id)).toBe(7);
     cleanup();
     await open(/Products & Stock/, /Stock In/);
     fireEvent.click(screen.getAllByRole("button", { name: /Receive Stock/ })[0]!);
@@ -629,67 +726,75 @@ describe("Inventory screen", () => {
     expect(erp.load().movements.filter((m) => m.source === erp.load().stockAdjustments[0]!.ref)).toEqual([expect.objectContaining({ type: "ADJUSTMENT", qty: -5 })]);
   });
 
-  it("a new transfer uses configured shop choices and can be cancelled from Transfer History", async () => {
-    const p = erp.addProduct({ name: "Chair", buy: 1, sell: 2, qty: 5 });
-    localStorage.setItem("shopbook.settings", JSON.stringify({ branches: [{ name: "East Branch", location: "" }, { name: "Central Store", location: "" }] }));
+  it("shows six linked views with read-only examples on a fresh shop", async () => {
     await open(/Returns & Transfers/);
-    expect(screen.getByRole("tab", { name: "Customer Returns", selected: true })).toBeInTheDocument();
-    expect(document.querySelector(".inventory-content .inventory-workflow")).not.toBeNull();
-    expect(document.querySelector(".glass-overlay")).toBeNull();
-    fireEvent.click(screen.getByRole("tab", { name: "New Transfer" }));
-    expect(field(/From Location/).value).toBe("Test Shop");
-    expect(field(/To Location/).querySelectorAll("option")).toHaveLength(3); // placeholder plus two other locations
-    fireEvent.change(field(/To Location/), { target: { value: "East Branch" } });
-    pick("Chair");
-    fireEvent.change(field(/^Quantity/), { target: { value: "2" } });
-    fireEvent.click(screen.getByRole("button", { name: /^Save$/ }));
-    expect(erp.load().transfers[0]).toMatchObject({ status: "SENT", from: "Test Shop", to: "East Branch" });
-    expect(erp.load().products.find((x) => x.id === p.id)?.qty).toBe(3);
-
-    fireEvent.click(screen.getByRole("tab", { name: /Transfer History/ }));
-    vi.spyOn(window, "confirm").mockReturnValue(true);
-    fireEvent.click(screen.getByRole("button", { name: /^Cancel$/ }));
-    expect(erp.load().transfers[0]?.status).toBe("CANCELLED");
-    expect(erp.load().products.find((x) => x.id === p.id)?.qty).toBe(5);
+    const nav=within(screen.getByRole("tablist",{name:"Inventory submenu"}));
+    expect(nav.getAllByRole("tab").map(b=>b.textContent)).toEqual(["All","Customer Returns","Supplier Returns","Transfers","Sent","Received"]);
+    for(const name of ["All","Transfers","Sent","Received"]){
+      fireEvent.click(nav.getByRole("tab",{name}));
+      expect(screen.getByText("TR-028")).toBeTruthy();
+    }
+    expect(erp.load().transfers).toHaveLength(0);
   });
 
-  it("receiving an inter-shop transfer restores it to the combined stock total", async () => {
-    const p = erp.addProduct({ name: "Oil", buy: 10, sell: 15, qty: 5 });
-    localStorage.setItem("shopbook.settings", JSON.stringify({ branches: [{ name: "North Shop", location: "" }] }));
-    await open(/Returns & Transfers/, /New Transfer/);
-    fireEvent.change(field(/To Location/), { target: { value: "North Shop" } });
-    pick("Oil");
-    fireEvent.change(field(/^Quantity/), { target: { value: "2" } });
-    fireEvent.click(screen.getByRole("button", { name: /^Save$/ }));
-    expect(erp.load().products.find((x) => x.id === p.id)?.qty).toBe(3);
-    fireEvent.click(screen.getByRole("tab", { name: /Transfer History/ }));
-    fireEvent.click(screen.getByRole("button", { name: /^Receive$/ }));
-    expect(erp.load().products.find((x) => x.id === p.id)?.qty).toBe(5);
-    expect(erp.load().movements.find((m) => m.type === "TRANSFER IN")?.reason).toBe("From Test Shop");
+  it("keeps transfer requests together, dispatches after approval and receives in parts", async () => {
+    const p = erp.addProduct({ name: "Chair", buy: 1, sell: 2, qty: 5 });
+    const east = saveLocation({ name: "East Branch", type: "shop" });
+    await open(/Returns & Transfers/);
+    const click = (name:string) => fireEvent.click(screen.getByRole("button",{name}));
+    const tab = (name:string) => fireEvent.click(screen.getByRole("tab",{name}));
+    const change = (label:RegExp,value:string) => fireEvent.change(field(label),{target:{value}});
+    expect(screen.getByRole("tab",{name:"All",selected:true})).toBeTruthy();
+    tab("Transfers");
+    click("New Transfer");
+    change(/To Location/,east.id);
+    change(/^Product$/,p.id);
+    change(/^Quantity$/,"3");
+    change(/Transfer Reason/,"Restock");
+    click("Save Draft");
+    const ref = erp.load().transfers[0]!.ref;
+    click(ref);click("Edit Draft");
+    expect(field(/^Quantity$/).value).toBe("3");
+    change(/Transfer Reason/,"Restock for Monday");
+    click("Save Draft");
+    expect(erp.load().transfers).toHaveLength(1);
+    for(const action of ["Submit Transfer","Approve","Dispatch"]){
+      expect(erp.load().products[0]!.qty).toBe(5);
+      click(ref);click(action);
+    }
+    expect(erp.load().products[0]!.qty).toBe(2);
+    tab("Sent"); click("In Transit");click(ref);
+    change(/Received.*Chair/,"1");click("Receive");
+    tab("Received"); click("Partial");click(ref);
+    change(/Received.*Chair/,"1");change(/Damaged.*Chair/,"1");click("Receive");
+    click("Discrepancy");click(ref);click("Complete");
+    expect(erp.load().transfers[0]?.status).toBe("COMPLETED");
+    expect(erp.heldAt(erp.load(),p.id,east.id)).toBe(2);
+    tab("All");click("Transfers");
+    fireEvent.change(screen.getByRole("searchbox"),{target:{value:"no match"}});
+    expect(screen.queryByText(ref)).toBeNull();
   });
 
-  it("a customer return against a recorded sale refunds and updates the sale; Reject leaves stock alone", async () => {
+  it("refunds approved customer returns and leaves rejected ones unchanged", async () => {
     const p = erp.addProduct({ name: "Kettle", buy: 500, sell: 1000, qty: 5 });
     const sale = erp.confirmSale({ cart: [{ productId: p.id, qty: 2 }], discount: 0, pay: { cash: 2000, mpesa: 0, bank: 0, credit: 0 }, channel: "POS" });
     await open(/Returns & Transfers/, /Customer Returns/);
-    fireEvent.change(field(/Receipt Ref No/), { target: { value: sale.ref.toLowerCase() } });
-    pick("Kettle");
-    expect(screen.getByText(/Linked to sale/)).toBeTruthy();
-    fireEvent.change(field(/Quantity Returned/), { target: { value: "1" } });
-    fireEvent.click(screen.getByRole("button", { name: /^Save$/ }));
-    let s = erp.load();
-    expect(s.products[0]?.qty).toBe(4);
-    expect(s.sales[0]?.items[0]?.returned).toBe(1);
-    expect(s.payments.find((x) => x.kind === "REFUND")?.amount).toBe(-1000);
-
-    fireEvent.change(field(/Receipt Ref No/), { target: { value: sale.ref } });
-    pick("Kettle");
-    fireEvent.change(field(/Quantity Returned/), { target: { value: "1" } });
-    fireEvent.change(field(/Resolution/), { target: { value: "Reject" } });
-    fireEvent.click(screen.getByRole("button", { name: /^Save$/ }));
-    s = erp.load();
-    expect(s.products[0]?.qty).toBe(4);
-    expect(s.audit[0]?.action).toBe("RETURN REJECTED");
+    const click = (name:string) => fireEvent.click(screen.getByRole("button",{name}));
+    for(const reject of [false,true]){
+      click("New Customer Return");
+      fireEvent.change(field(/Original sale/),{target:{value:sale.id}});
+      fireEvent.change(field(/^Product/),{target:{value:p.id}});
+      fireEvent.change(field(/Quantity Returned/),{target:{value:"1"}});
+      fireEvent.change(field(/Reason for Return/),{target:{value:"Wrong size"}});
+      click("Submit Return");
+      const ref=erp.load().sales[0]!.cases![0]!.ref;
+      click(ref);click(reject?"Reject":"Approve");
+      if(!reject){click(ref);click("Complete")}
+      expect(erp.load().products[0]?.qty).toBe(4);
+    }
+    expect(erp.load().sales[0]?.items[0]?.returned).toBe(1);
+    expect(erp.load().payments.find((x) => x.kind === "REFUND")?.amount).toBe(-1000);
+    expect(erp.load().audit[0]?.action).toBe("RETURN REJECTED");
   });
 
   it("the product name opens read-only details; the pen opens the edit page", async () => {

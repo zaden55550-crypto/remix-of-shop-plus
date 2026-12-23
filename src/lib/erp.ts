@@ -25,6 +25,8 @@ export type Product = AtShop & AtBusiness & {
   prices?: Record<string, number> | undefined;
   /** Wholesale & retail prices (Settings › Features): this price each from `from` units (6 and above…), and for wholesale
    *  customers. Applied at the till as the line's own price (reason "Wholesale price"), so the sale records what was charged. */
+  tradeFields?: Record<string,string>;
+  tradePrices?: Partial<Record<"bulk"|"minimum"|"special"|"promo",number>>;
   wholesale?: { price: number; from: number } | undefined;
   /** Serial / IMEI tracking (Settings › Features): every unit sold must name one of `serials`, and each is sold once
    *  (recordSale refuses otherwise, on the device and on the server). `warrantyMonths` dates the warranty on the receipt. */
@@ -58,6 +60,7 @@ export type LocationType = "shop" | "store" | "warehouse";
 export type Location = AtBusiness & { id: string; name: string; code: string; type: LocationType; address?: string | undefined; phone?: string | undefined; managerId?: string | undefined; connected?: string[] | undefined; active?: boolean | undefined; createdAt: number;
   /** Pictures of the place (shop front, inside), small data URLs. Information only. */
   photos?: string[] | undefined;
+  storageBins?: Record<string, { shelf: string; bin: string }>;
   /** This shop's or warehouse's own logo, a small data URL. Information only; separate from the business logo and the photos. */
   logo?: string | undefined;
   /** A shop's tills (Counter 1…N), within the plan's counter allowance (`counterLimit`, shopbook.ts). Left out: one counter. */
@@ -84,6 +87,7 @@ export type AttributeValue = { id: string; name: string; active?: boolean | unde
 export type Attribute = { id: string; name: string; values: AttributeValue[]; active?: boolean | undefined };
 export type MoveType = "OPENING" | "PURCHASE" | "STOCK IN" | "SALE" | "STOCK OUT" | "ADJUSTMENT" | "RETURN" | "TRANSFER OUT" | "TRANSFER IN" | "TRANSFER CANCEL";
 export type Movement = AtBusiness & {
+  stockHold?: HoldKind;
   /** Paired stock reclassification within one shop, with no change in inventory value. */
   variantSplitId?: string;
   id: string; at: number; type: MoveType; productId: string; qty: number;
@@ -93,9 +97,17 @@ export type Movement = AtBusiness & {
 } & Lot;
 /** A batch and its expiry date (YYYY-MM-DD), recorded when stock comes in and on an expired write-off (batches.ts). */
 export type Lot = { batch?: string | undefined; expiry?: string | undefined };
+export type FlowEvent = { action:string; user:string; at:number; detail?:string };
+export type ReturnCase = {
+  id:string; ref:string; productId:string; qty:number; reason:string; events:FlowEvent[];
+  condition:"Resalable"|"Damaged"|"Quarantined"; settlement:Method|"Replacement"|"Exchange";
+  status:"Pending"|"Approved"|"Rejected"|"Dispatched"|"Completed"; postedId?:string;
+};
+export type ShipmentLine = { productId:string; name:string; qty:number; received:number; damaged:number; missing:number };
 export type Transfer = AtBusiness & {
+  lines?: ShipmentLine[]; events?:FlowEvent[]; priority?:string; reason?:string; date?:string;
   id: string; ref: string; productId: string; qty: number; from: string; to: string;
-  status: "PENDING" | "SENT" | "RECEIVED" | "CANCELLED"; at: number; user: string; note?: string | undefined;
+  status: "DRAFT" | "APPROVED" | "REJECTED" | "COMPLETED" | "PENDING" | "SENT" | "RECEIVED" | "CANCELLED"; at: number; user: string; note?: string | undefined;
   /** Set when that end of the transfer is a store or warehouse, whose stock is counted separately. */
   fromId?: string | undefined; toId?: string | undefined;
 };
@@ -172,7 +184,7 @@ export type OtherContact = ContactDetails & AtBusiness & { id: string; name: str
 export type PayrollDraft = AtBusiness & { id: string; employeeId: string; from: number; to: number; deductions: number; notes?: string; at: number };
 export type Supplier = AtBusiness & { id: string; name: string; phone?: string | undefined; email?: string | undefined; address?: string | undefined; info?: string | undefined; notes?: string | undefined; contact?: string | undefined; active?: boolean | undefined; balance: number; createdAt: number };
 export type PurchaseItem = Lot & { productId: string; name: string; qty: number; cost: number; returned: number; bought?: { qty: number; unit: string } | undefined };
-export type Purchase = AtShop & AtBusiness & { id: string; ref: string; at: number; supplierId?: string | undefined; items: PurchaseItem[]; total: number; pay: PayRecord; user: string; settled?: number | undefined; importKey?: string | undefined; note?: string | undefined; orderId?: string | undefined; cancelled?: { at: number; reason: string; user: string } | undefined };
+export type Purchase = { cases?: ReturnCase[] } & AtShop & AtBusiness & { id: string; ref: string; at: number; supplierId?: string | undefined; items: PurchaseItem[]; total: number; pay: PayRecord; user: string; settled?: number | undefined; importKey?: string | undefined; note?: string | undefined; orderId?: string | undefined; cancelled?: { at: number; reason: string; user: string } | undefined };
 export type OrderStatus = "Draft" | "Sent" | "Partially Received" | "Completed" | "Cancelled";
 /** Goods asked for. Stock only moves when they are received, which makes a purchase linked back by `orderId`. */
 export type PurchaseOrder = AtShop & AtBusiness & { id: string; ref: string; at: number; supplierId: string; expectedAt?: number | undefined; lines: { productId: string; name: string; qty: number; cost: number; received: number }[]; total: number; status: OrderStatus; note?: string | undefined; cancelReason?: string | undefined; user: string };
@@ -321,7 +333,7 @@ export type SaleItem = { productId: string; name: string; qty: number; price: nu
   serials?: string[] | undefined; warrantyUntil?: number | undefined;
   /** A gas cylinder sold as a refill (with the empty received) or as a new cylinder (with the deposit per unit). */
   gas?: GasSale | undefined };
-export type Sale = AtShop & AtBusiness & AtCounter & {
+export type Sale = { cases?: ReturnCase[] } & AtShop & AtBusiness & AtCounter & {
   id: string; ref: string; at: number; items: SaleItem[]; subtotal: number; discount: number; total: number;
   pay: PayRecord; customerId?: string | undefined; cashier: string; /** The employee who switched in by PIN at a shared till (checked by the server). */ cashierId?: string | undefined; channel: "POS" | "Sales"; sellerId?: string | undefined;
   /** Credit paid off after the sale; `pay` stays as recorded at sale time so accounting never double counts. */
@@ -794,7 +806,7 @@ function checkVariants(variants: Product["variants"]) {
 }
 const variantTotal = (variants: Product["variants"]) => roundQty((variants ?? []).reduce((a, v) => a + v.qty, 0));
 /** Products counted in whole units (pcs, boxes…) can't be received, removed, counted or moved in fractions. */
-function checkWhole(s: ErpState, p: Product, qty: number) {
+export function checkWhole(s: ErpState, p: Product, qty: number) {
   if (isWholeUnit(p.unit, s.units) && !Number.isInteger(roundQty(qty))) throw new ErpError(`${p.name} is counted in whole ${p.unit || "pcs"} only`);
 }
 const findProduct = (s: ErpState, id: string) => { const p = s.products.find((x) => x.id === id); if (!p) throw new ErpError("Product not found"); return p; };
@@ -870,11 +882,11 @@ export const splitVariantStock = (id: string, counts: { id: string; qty: number 
   const p = findProduct(s, id);
   c.hereBiz(p);
   c.here(p);
-  if (p.archived || !p.variants?.length || p.serialTracked || p.serials?.length || p.gas ||
+  if (heldUnits(s,id)>0 || p.archived || !p.variants?.length || p.serialTracked || p.serials?.length || p.gas ||
     shopStock(s, p, c.shop) !== p.qty || s.movements.some(m => m.productId === id && (m.batch || m.expiry))) {
     throw new ErpError("Cannot split this stock");
   }
-  if (s.transfers.some(t => t.productId === id && (t.status === "PENDING" || t.status === "SENT"))) throw new ErpError("Product has an open transfer");
+  if (s.transfers.some(t => (t.productId === id || t.lines?.some(l => l.productId === id)) && ["DRAFT","PENDING","APPROVED","SENT"].includes(t.status))) throw new ErpError("Product has an open transfer");
   const amounts = new Map(counts.map(v => [v.id, v.qty]));
   if (amounts.size !== counts.length || amounts.size !== p.variants.length ||
     new Set(p.variants.map(v => v.id)).size !== counts.length ||
@@ -931,7 +943,7 @@ export const setShopPrice = (productId: string, shop: string, price: number | nu
 export function productHistory(s: ErpState, id: string) {
   return s.sales.filter((x) => x.items.some((i) => i.productId === id)).length
     + s.purchases.filter((x) => x.items.some((i) => i.productId === id)).length
-    + s.transfers.filter((t) => t.productId === id).length
+    + s.transfers.filter((t) => t.productId === id || t.lines?.some(l => l.productId === id)).length
     + s.movements.filter((m) => m.productId === id && m.type !== "OPENING").length;
 }
 
@@ -939,7 +951,8 @@ export function productHistory(s: ErpState, id: string) {
 export const deleteProduct = (id: string, reason?: string) => commit((s, c) => {
   requireAdmin();
   const p = s.products.find((x) => x.id === id); if (!p) return;
-  if (s.transfers.some((t) => t.productId === id && (t.status === "PENDING" || t.status === "SENT"))) throw new ErpError("Product has an open transfer");
+  if (heldUnits(s,id)>0) throw new ErpError("Release stock holds first");
+  if (s.transfers.some((t) => (t.productId === id || t.lines?.some(l => l.productId === id)) && ["DRAFT","PENDING","APPROVED","SENT"].includes(t.status))) throw new ErpError("Product has an open transfer");
   if (p.qty > 0) throw new ErpError(`${p.name} still has ${p.qty} in stock. Record a Stock Out or Adjustment to 0 first`);
   if (productHistory(s, id)) throw new ErpError(`${p.name} has transaction history. Archive it instead`);
   s.products = s.products.filter((x) => x.id !== id); c.audit("PRODUCT DELETED", `${p.name}${p.sku ? ` (${p.sku})` : ""}${reason ? ` · Reason: ${reason}` : ""}`);
@@ -949,7 +962,8 @@ export const deleteProduct = (id: string, reason?: string) => commit((s, c) => {
 export const archiveProduct = (id: string, reason?: string) => commit((s, c) => {
   requireAdmin();
   const p = findProduct(s, id);
-  if (s.transfers.some((t) => t.productId === id && (t.status === "PENDING" || t.status === "SENT"))) throw new ErpError("Product has an open transfer");
+  if (heldUnits(s,id)>0) throw new ErpError("Release stock holds first");
+  if (s.transfers.some((t) => (t.productId === id || t.lines?.some(l => l.productId === id)) && ["DRAFT","PENDING","APPROVED","SENT"].includes(t.status))) throw new ErpError("Product has an open transfer");
   if (p.qty > 0) throw new ErpError(`${p.name} still has ${p.qty} in stock. Record a Stock Out or Adjustment to 0 first`);
   p.archived = true;
   c.audit("PRODUCT ARCHIVED", `${p.name}${p.sku ? ` (${p.sku})` : ""}${reason ? ` · Reason: ${reason}` : ""}`);
@@ -958,7 +972,8 @@ export const archiveProduct = (id: string, reason?: string) => commit((s, c) => 
 export const removeProduct = (id: string) => commit((s, c) => {
   requireAdmin();
   const p = findProduct(s, id);
-  if (s.transfers.some((t) => t.productId === id && (t.status === "PENDING" || t.status === "SENT"))) throw new ErpError("Product has an open transfer");
+  if (heldUnits(s,id)>0) throw new ErpError("Release stock holds first");
+  if (s.transfers.some((t) => (t.productId === id || t.lines?.some(l => l.productId === id)) && ["DRAFT","PENDING","APPROVED","SENT"].includes(t.status))) throw new ErpError("Product has an open transfer");
   const label = `${p.name}${p.sku ? ` (${p.sku})` : ""}`;
   if (p.qty > 0) {
     const qty = p.qty;
@@ -1025,18 +1040,18 @@ export const createTransfer = (productId: string, qty: number, to: string, from:
   s.transfers.unshift(t); c.audit("TRANSFER CREATED", `${t.ref} • ${p.name} • ${t.qty} → ${t.to}`); return t;
 });
 export const sendTransfer = (id: string) => commit((s, c) => {
-  const t = s.transfers.find((x) => x.id === id); if (!t || t.status !== "PENDING") throw new ErpError("Transfer can't be sent");
+  const t = s.transfers.find((x) => x.id === id); if (!t || t.lines || t.status !== "PENDING") throw new ErpError("Transfer can't be sent");
   c.move(t.productId, "TRANSFER OUT", -t.qty, `To ${t.to}`, t.ref, t.fromId ?? MAIN_LOCATION); t.status = "SENT"; c.audit("TRANSFER SENT", t.ref);
 });
 export const receiveTransfer = (id: string) => commit((s, c) => {
   const t = s.transfers.find((x) => x.id === id);
-  if (!t || t.status !== "SENT") throw new ErpError("Already received or not sent"); // prevents double receiving
+  if (!t || t.lines || t.status !== "SENT") throw new ErpError("Already received or not sent"); // prevents double receiving
   c.move(t.productId, "TRANSFER IN", t.qty, `From ${t.from}`, t.ref, t.toId ?? MAIN_LOCATION);
   t.status = "RECEIVED"; c.audit("TRANSFER RECEIVED", `${t.ref} at ${t.to}`);
 });
 export const cancelTransfer = (id: string) => commit((s, c) => {
   const t = s.transfers.find((x) => x.id === id);
-  if (!t || t.status === "RECEIVED" || t.status === "CANCELLED") throw new ErpError("Transfer can't be cancelled");
+  if (!t || t.lines || t.status === "RECEIVED" || t.status === "CANCELLED") throw new ErpError("Transfer can't be cancelled");
   if (t.status === "SENT") c.move(t.productId, "TRANSFER CANCEL", t.qty, "Transfer cancelled", t.ref, t.fromId ?? MAIN_LOCATION);
   t.status = "CANCELLED"; c.audit("TRANSFER CANCELLED", t.ref);
 });
@@ -1462,4 +1477,38 @@ export const payPayroll = (payrollId: string, method: Method, amount: number) =>
   s.payrollPayments.unshift({ id: uid(), ref, at: Date.now(), payrollId, employeeId: r.employeeId, method, amount, user: c.user });
   if (method === "cash") s.cash.unshift({ id: uid(), at: Date.now(), type: "CASH OUT", amount, note: `Payroll ${r.ref}`, user: c.user });
   c.audit("PAYROLL PAYMENT", `${ref} • ${r.ref} • ${amount}`);
+});
+
+/** Holds reduce availability, but remain physical assets until written off. */
+export function stockValuation(s: ErpState) {
+  const holds = new Map<string, number>();
+  const shop = selectedShop(s);
+  for (const m of s.movements) {
+    if (!m.stockHold || (shop && !atShop(m, shop))) continue;
+    holds.set(m.productId, roundQty((holds.get(m.productId) ?? 0) - m.qty));
+  }
+  let cost = 0, retail = 0, potential = 0;
+  for (const p of s.products) {
+    if (p.archived) continue;
+    cost += p.buy * (p.qty + (holds.get(p.id) ?? 0));
+    retail += p.sell * p.qty;
+    potential += (p.sell - p.buy) * p.qty;
+  }
+  return { holds, cost, retail, potential };
+}
+export const holdKinds = ["Reserved","Damaged","Quarantined"] as const;
+type HoldKind = typeof holdKinds[number];
+export function heldUnits(s: Pick<ErpState,"movements">, id:string, kind?:HoldKind, shop?:string) {
+  return roundQty(s.movements.reduce((n,m)=> m.productId===id && m.stockHold && (!kind || kind===m.stockHold) && (!shop || atShop(m,shop)) ? n-m.qty : n,0));
+}
+export const changeStockHold = (id:string, kind:HoldKind, qty:number, release:boolean) => commit((s,c)=>{
+  const p=findProduct(s,id);
+  c.hereBiz(p);
+  if (!carriedAt(s,c.shop).has(id)) throw new ErpError('Product is unavailable at this shop');
+  if (p.archived || !holdKinds.includes(kind) || !(qty>0) || !Number.isFinite(qty) || qty!==roundQty(qty)) throw new ErpError("Check product, status and quantity");
+  checkWhole(s,p,qty);
+  if (release && heldUnits(s,id,kind,c.shop)<qty) throw new ErpError("Not enough units held at this shop");
+  const ref=c.nextRef("HLD");
+  c.move(id,release?"STOCK IN":"STOCK OUT",release?qty:-qty,release?"Released from "+kind:kind,ref).stockHold=kind;
+  c.audit(release?"STOCK RELEASE":"STOCK HOLD",[ref,kind,p.name,qty].join(" / "));
 });

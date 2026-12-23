@@ -59,6 +59,7 @@ import { ALERT_GO, businessAlerts, dashboardView } from "@/lib/dashboard";
 import { cardFigure, toCurrencySymbol } from "@/lib/exact-amount";
 import { useSyncStatus } from "@/lib/shop-sync";
 import { AnnouncementTicker, RecentTransactions } from "@/components/shopbook/dash-extras";
+import { PhoneDashboard, usePhoneDashboard } from "@/components/shopbook/phone-dashboard";
 import { useFitFont } from "@/lib/fit-font";
 import { batchFit } from "@/lib/layout-batch";
 import { useFitBalanceTiles } from "@/lib/fit-balance-tiles";
@@ -321,6 +322,8 @@ export default function Dashboard() {
     return () => query.removeEventListener?.("change", update);
   }, []);
   const scaled = scaledLaptopLayout();
+  // A phone held upright gets its own arrangement (owner's picture, 2026-12-22); iPads, laptops and sideways phones keep the laptop one.
+  const phoneView = usePhoneDashboard();
   const compact = phoneWidth && !scaled;
   const phoneDashboard = compact;
   // One page on every screen (owner, 2026-11-26): shrinks until nothing in the page needs scrolling; the transactions list scrolls inside.
@@ -336,8 +339,9 @@ export default function Dashboard() {
   const laptopDefault = !compact;
   const tablet = typeof window !== "undefined" && (/iPad|Android/i.test(navigator.userAgent) || (/Macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1));
   const laptopReference = laptopDefault && (!tablet || scaled);
-  // A real laptop or desktop (not a phone or tablet drawing the laptop layout): the owner's 2026-12-05 laptop wording applies here only.
-  const laptopOnly = laptopDefault && !scaled;
+  // The laptop wording (owner, 2026-12-05) on every device drawing the laptop layout: since 2026-12-22 a phone or tablet shows the
+  // Dashboard exactly as a laptop does.
+  const laptopOnly = laptopDefault;
   const laptopEdgeTabs = laptopReference && (scaled || (typeof window !== "undefined" && !!window.matchMedia?.("(min-width: 1100px) and (pointer: fine) and (hover: hover)").matches));
   const per = usePeriod("This Month", false);
 
@@ -439,7 +443,12 @@ export default function Dashboard() {
 
 
   return (
-    <div ref={screenRef} data-fitted="" data-trial-open={showTrial ? "true" : undefined} className={cn("dashboard-screen relative min-h-screen w-full text-foreground pb-20 font-sans select-none antialiased bg-background bg-[radial-gradient(ellipse_80%_50%_at_50%_-10%,rgba(56,189,248,0.08),transparent_70%),radial-gradient(ellipse_60%_40%_at_100%_100%,rgba(16,185,129,0.05),transparent_70%)] dark:bg-[radial-gradient(ellipse_80%_50%_at_50%_-10%,rgba(56,189,248,0.10),transparent_70%),radial-gradient(ellipse_60%_40%_at_100%_100%,rgba(16,185,129,0.07),transparent_70%)] bg-fixed", compact && "is-compact-dashboard", laptopReference && "is-laptop-reference")}>
+    <div ref={screenRef} data-fitted="" data-trial-open={showTrial ? "true" : undefined} className={cn("dashboard-screen relative min-h-screen w-full text-foreground pb-20 font-sans select-none antialiased bg-background bg-[radial-gradient(ellipse_80%_50%_at_50%_-10%,rgba(56,189,248,0.08),transparent_70%),radial-gradient(ellipse_60%_40%_at_100%_100%,rgba(16,185,129,0.05),transparent_70%)] dark:bg-[radial-gradient(ellipse_80%_50%_at_50%_-10%,rgba(56,189,248,0.10),transparent_70%),radial-gradient(ellipse_60%_40%_at_100%_100%,rgba(16,185,129,0.07),transparent_70%)] bg-fixed", compact && "is-compact-dashboard", laptopReference && "is-laptop-reference", phoneView && "is-phone-view")}>
+      {phoneView && <PhoneDashboard s={s} business={businessState} moves={v.allMoves} cur={cur} tr={tr} shopName={account.shopName || ""} period={per} periodName={periodName}
+        kpis={{ sales: k.sales, purchases: k.purchases, expenses: k.expenses, profit: k.profit, returned: v.returned, lowStock: v.lowStock, stockValue: v.stockValue }}
+        working={v.working} payRows={payRows} payTotal={v.payTotal} approvals={reviews} duePayments={v.payables.count} alerts={actionableAlerts}
+        go={{ sales: GO.sales, purchases: GO.purchases, expenses: GO.expenses, profit: GO.profit, returns: GO.returns, lowStock: GO.lowStock, stockValue: GO.stockValue, float: GO.float, payMethods: GO.payMethods, payables: GO.payables, locations: { to: "/settings", search: { menu: "Organisation Management", sub: "Locations" } }, transactions: GO.sales }}
+        onSale={setViewSale} onApprovals={() => setShowApprovals(true)} />}
       {/* 1. HEADER: the one shared application header; the Dashboard adds its period picker */}
       <header className="sticky top-0 z-40">
         <GlobalApplicationHeader

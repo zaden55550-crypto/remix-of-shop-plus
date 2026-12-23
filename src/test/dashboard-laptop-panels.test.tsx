@@ -99,54 +99,39 @@ describe("owner withdrawal destination", () => {
 });
 
 describe("laptop news panels", () => {
-  it("keeps all alerts beneath the floating laptop menu", () => {
+  it("shows every alert in the box under the buttons, never in a floating panel", () => {
     const alerts = Array.from({ length: 12 }, (_, i) => ({ id: `a${i}`, title: `Fixture alert ${i + 1}`, tone: "warn", go: { to: "/inventory", search: {} } })) as unknown as Parameters<typeof LaptopNews>[0]["alerts"];
     const view = render(<LaptopNews alerts={alerts} tr={(s) => s} floating />);
     const list = view.container.querySelector(".dash-glass-alert-list")!;
     expect(list.querySelectorAll("a")).toHaveLength(12);
     fireEvent.click(screen.getByRole("button", { name: /Actionable Alerts/ }));
     expect(view.container.querySelector(".dash-glass-alert-list")).toBe(list);
-    expect(view.container.querySelectorAll(".dash-laptop-news-panel .dash-laptop-news-item")).toHaveLength(12);
+    expect(view.container.querySelector(".dash-laptop-news-panel")).toBeNull();
+    expect(screen.getByRole("link", { name: /Fixture alert 12/ }).getAttribute("href")).toBe("/inventory");
     view.unmount();
   });
-  it("keeps all alert details and destinations in the opened card", () => {
-    const alerts = Array.from({ length: 6 }, (_, i) => ({ id: `a${i}`, title: `Full alert ${i + 1}`, tone: "warn", go: { to: "/inventory", search: {} } })) as unknown as Parameters<typeof LaptopNews>[0]["alerts"];
-    render(<LaptopNews alerts={alerts} tr={(s) => s} />);
-    fireEvent.click(screen.getByRole("button", { name: /Actionable Alerts/ }));
-    const region = screen.getByRole("region", { name: "Actionable Alerts" });
-    expect(region.querySelectorAll(".dash-laptop-news-item")).toHaveLength(6);
-    expect(screen.getByRole("link", { name: /Full alert 6/ }).getAttribute("href")).toBe("/inventory");
-  });
-  it("toggles, switches, closes outside and keeps alert destinations", async () => {
+  it("switches the same box between alerts, approvals and announcements, and comes back to alerts", () => {
     const alerts = [{id: "lowstock", title: "Low stock", tone: "warn", go: {to: "/inventory", search: {}}}] as unknown as Parameters<typeof LaptopNews>[0]["alerts"];
-    render(<LaptopNews alerts={alerts} tr={(x) => x} />);
-    await waitFor(() => expect(screen.getByRole("button", {name: /Actionable Alerts/})).toBeTruthy());
+    const view = render(<LaptopNews alerts={alerts} reviews={[{ id: "r1", text: "RET-1: return of 50" }]} tr={(x) => x} />);
+    const list = view.container.querySelector(".dash-glass-alert-list")!;
     const alertButton = screen.getByRole("button", {name: /Actionable Alerts/});
-    const row = alertButton.parentElement!;
-    for (const button of row.querySelectorAll("button")) expect(button.querySelector("svg:last-child")?.classList.contains("lucide-chevron-down")).toBe(true);
-    fireEvent.click(alertButton);
-    expect(alertButton.getAttribute("aria-expanded")).toBe("true");
-    expect(row.getAttribute("data-news-open")).toBe("true");
-    expect(row.lastElementChild?.classList.contains("dash-laptop-news-panel")).toBe(true);
-    expect(row.querySelector(".dash-glass-alert-list")).toBeNull();
-    expect(row.lastElementChild?.previousElementSibling).toBe(screen.getByRole("button", {name: "Approvals"}));
-    expect(screen.getByRole("region", {name: "Actionable Alerts"}).getAttribute("tabindex")).toBe("0");
+    expect(alertButton.getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByRole("link", {name: /Low stock/}).getAttribute("href")).toBe("/inventory");
-    fireEvent.click(screen.getByRole("button", {name: "Approvals"}));
+    const approvals = screen.getByRole("button", {name: /Approvals/});
+    fireEvent.click(approvals);
+    expect(approvals.getAttribute("aria-pressed")).toBe("true");
+    expect(view.container.querySelector(".dash-glass-alert-list")).toBe(list);
     expect(screen.queryByRole("link", {name: /Low stock/})).toBeNull();
-    expect(screen.getByText("Nothing to review")).toBeTruthy();
+    expect(screen.getByRole("link", {name: /RET-1/}).getAttribute("href")).toBe("/sales");
     fireEvent.pointerDown(document.body);
-    expect(screen.queryByText("Nothing to review")).toBeNull();
+    expect(screen.getByRole("link", {name: /Low stock/})).toBeTruthy();
     const announcements = screen.getByRole("button", {name: "Announcements"});
     fireEvent.click(announcements);
-    expect(announcements.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByText("No announcements right now")).toBeTruthy();
     fireEvent.click(announcements);
-    expect(announcements.getAttribute("aria-expanded")).toBe("false");
-    expect(row.hasAttribute("data-news-open")).toBe(false);
-    expect(row.querySelector(".dash-glass-alert-list")).toBeTruthy();
-    fireEvent.click(alertButton);
+    expect(alertButton.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(approvals);
     fireEvent.keyDown(document, {key: "Escape"});
-    expect(alertButton.getAttribute("aria-expanded")).toBe("false");
-    expect(row.hasAttribute("data-news-open")).toBe(false);
+    expect(alertButton.getAttribute("aria-pressed")).toBe("true");
   });
 });

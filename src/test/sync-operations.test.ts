@@ -1,3 +1,4 @@
+import * as flow from "@/lib/inventory-flow";
 // Every kind of ERP action, made by the real engine and outbox, sent in order through the real sync function on a real
 // PostgreSQL engine (PGlite), with every migration applied in deployment order (migration-chain.ts).
 import { PGlite } from "@electric-sql/pglite";
@@ -6,7 +7,7 @@ import * as erp from "@/lib/erp";
 import { saveCatalogItem, saveUnit } from "@/lib/catalog";
 import { loadDemoData } from "@/lib/demo";
 import { addExpense, addMoneyAccount, addSupplier, confirmPurchase, floatDeposit, floatTransfer, payExpense, payPurchase, paySupplier, moveMoneyAccount, renameMoneyAccount, returnPurchase, setMoneyAccountActive, setMoneyAccountCategory } from "@/lib/finance";
-import { saveLocation } from "@/lib/locations";
+import { saveLocation, saveStorageBin } from "@/lib/locations";
 import { getOutbox, persistErp, type Operation } from "@/lib/outbox";
 import { cancelOrder, cancelPurchase, receiveOrder, recordSupplierPayment, saveInvoice, saveOrder, sendOrder } from "@/lib/purchasing";
 import { resetData } from "@/lib/reset-data";
@@ -49,6 +50,38 @@ beforeEach(async () => {
 });
 
 describe("server sync accepts what the engine produces", () => {
+  it("syncs transfer receipts and approved return settlements exactly once", async () => {
+    const dest=saveLocation({ name:"Depot", type:"warehouse" });
+    const p=erp.addProduct({name:"Rice",qty:10,buy:5,sell:10});
+    const t=flow.requestTransfer({fromId:erp.MAIN_LOCATION,toId:dest.id,date:"2026-12-23",priority:"Normal",reason:"Restock",note:"",items:[{productId:p.id,qty:4}]});
+    expect(()=>flow.advanceTransfer(t.id,"Dispatch")).toThrow();
+    flow.advanceTransfer(t.id,"Approve");
+    flow.advanceTransfer(t.id,"Dispatch");
+    expect(()=>flow.advanceTransfer(t.id,"Receive",[{received:4,damaged:1,missing:0}])).toThrow();
+    flow.advanceTransfer(t.id,"Receive",[{received:1,damaged:0,missing:0}]);
+    flow.advanceTransfer(t.id,"Receive",[{received:1,damaged:1,missing:1}]);
+    flow.advanceTransfer(t.id,"Complete");
+    saveStorageBin(dest.id,p.id,"A","12");
+    floatDeposit("cash",100,"DEPOSIT","Opening");
+    const pur=confirmPurchase({lines:[{productId:p.id,qty:2,cost:5}],pay:pay(10),updateCost:false});
+    const input={productId:p.id,qty:2,settlement:"cash",reason:"Broken seal",condition:"Damaged"} as const;
+    const ret=flow.requestReturn("Supplier Return",pur.id,input);
+    const act=(action:string)=>flow.advanceReturn("Supplier Return",pur.id,ret.id,action);
+    act("Approve");act("Dispatch");
+    expect(()=>returnPurchase(pur.id,[input],"cash")).toThrow();
+    act("Confirm Supplier Receipt");
+    expect(()=>act("Confirm Supplier Receipt")).toThrow();
+    const sale=erp.confirmSale({cart:[{productId:p.id,qty:2}],discount:0,pay:pay(20),channel:"POS"});
+    const cr=flow.requestReturn("Customer Return",sale.id,input);
+    for(const action of ["Approve","Complete"])flow.advanceReturn("Customer Return",sale.id,cr.id,action);
+    expect(await flush()).toEqual([]);
+    const remote=(await server())!;
+    expect(remote.products[0]?.qty).toBe(6);
+    expect(remote.locations.find(l=>l.id===dest.id)?.storageBins?.[p.id]).toEqual({shelf:"A",bin:"12"});
+    expect(remote.transfers[0]?.lines?.[0]).toMatchObject({received:2,damaged:1,missing:1});
+    expect(remote.purchaseReturns).toHaveLength(1);
+    expect(remote.returns).toHaveLength(1);
+  });
   it("syncs separately stocked variants and counted legacy splits", async () => {
     const base = { name: "Shirt", buy: 5, sell: 10 };
     const rows = [{ id: "a", name: "Blue", qty: 2 }, { id: "b", name: "Pink", qty: 1 }];
@@ -99,7 +132,9 @@ describe("server sync accepts what the engine produces", () => {
   it("takes every kind of ERP action, in order, and ends with the same records as the device", async () => {
     const p = erp.addProduct({ name: "A", buy: 5, sell: 10, qty: 100, unit: "pcs" });
     const kg = erp.addProduct({ name: "Sugar", buy: 90.5, sell: 120.25, qty: 7.5, unit: "kg" });
-    erp.stockIn(p.id, 5, "Found"); erp.stockOut(p.id, 1, "Damaged"); erp.adjustStock(p.id, 100, "Count");
+    erp.stockIn(p.id, 5, "Found");
+    erp.changeStockHold(p.id, "Reserved", 1, false);
+    erp.changeStockHold(p.id, "Reserved", 1, true); erp.stockOut(p.id, 1, "Damaged"); erp.adjustStock(p.id, 100, "Count");
     const t = erp.createTransfer(p.id, 2, "Branch", "Main"); erp.sendTransfer(t.id); erp.receiveTransfer(t.id);
     const t2 = erp.createTransfer(p.id, 1, "Branch", "Main"); erp.sendTransfer(t2.id); erp.cancelTransfer(t2.id);
     saveCatalogItem("categories", { name: "Food" }); saveUnit({ name: "Sack", abbr: "sk", type: "quantity" });

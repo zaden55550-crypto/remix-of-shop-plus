@@ -8,7 +8,7 @@ import { SampleShopBar } from "@/components/shopbook/try-and-tour";
 import { OnePageFit } from "@/components/shopbook/one-page-fit";
 import { IdleLogout } from "@/components/shopbook/idle-logout";
 import { applyLaptopView } from "@/lib/laptop-view";
-import { followCanvas } from "@/lib/canvas-frame";
+import { canvasWanted, followCanvas, revealPage, startCanvas } from "@/lib/canvas-frame";
 import {
   Outlet,
   Link,
@@ -19,7 +19,7 @@ import {
   Scripts,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { useEffect, useLayoutEffect, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 // The viewport is set before the new screen is drawn, so a screen never shows at the previous page's scale.
 const useBeforePaint = typeof window === "undefined" ? useEffect : useLayoutEffect;
 import { applyUiSize } from "@/lib/prefs";
@@ -44,6 +44,8 @@ import "./dashboard-glass-laptop.css";
 import "./dashboard-phone.css";
 import "./dashboard-picture.css";
 import "./dashboard-laptop-reference.css";
+import "./dashboard-phone-picture.css";
+import "./phone-headers.css";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { Toaster } from "@/components/ui/sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -149,7 +151,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   errorComponent: ErrorComponent,
 });
 
-const CANVAS_HIDE = `try{if(window.name!=="dq-canvas"&&innerWidth<1100&&matchMedia("(pointer: fine)").matches&&!matchMedia("(pointer: coarse)").matches){var d=document.documentElement;d.style.visibility="hidden";setTimeout(function(){d.style.visibility=""},3000)}}catch(e){}`;
+const CANVAS_HIDE = `try{var p=location.pathname;if(window.name!=="dq-canvas"&&!/^\\/(signup|terms|privacy|welcome|auth|shop\\/|invite)/.test(p)&&p!=="/"&&(innerWidth<1100||matchMedia("(pointer: coarse)").matches)){var s=document.createElement("style");s.id="dq-canvas-hide";s.textContent="html{visibility:hidden}";document.head.appendChild(s);setTimeout(function(){s.remove()},3000)}}catch(e){}`;
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
@@ -168,7 +170,23 @@ function RootShell({ children }: { children: ReactNode }) {
   );
 }
 
+/** Decided once, before the first client render: a narrow desktop window whose server still uses the default client start (Lovable's
+ *  preview server keeps running from before src/client.tsx existed) draws the 1280px frame here instead of the app. Nothing of the
+ *  app mounts in this window, so it runs only once, inside the frame. */
+const CANVAS_HERE = typeof window !== "undefined" && canvasWanted();
+
 function RootComponent() {
+  return CANVAS_HERE ? <CanvasHost /> : <AppRoot />;
+}
+
+function CanvasHost() {
+  const ref = useRef<HTMLDivElement>(null);
+  useBeforePaint(() => { if (ref.current && !ref.current.firstChild) startCanvas(ref.current); }, []);
+  return <div ref={ref} className="canvas-host-root" />;
+}
+
+function AppRoot() {
+  useEffect(() => revealPage(), []);
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
   useEffect(() => { applyUiSize(); applySettings(); window.addEventListener("resize", applyUiSize); return () => window.removeEventListener("resize", applyUiSize); }, []);

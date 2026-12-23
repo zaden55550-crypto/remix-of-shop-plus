@@ -1,3 +1,4 @@
+import {ProductTrade} from "./trade-inventory";
 // Inventory › Products & Stock › All Products: the product table, read-only Product Details, one-page Edit Product,
 // and the Import and Export workflows. Every change goes through the ERP engine (src/lib/erp.ts).
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -186,6 +187,7 @@ function ProductDetails({ p, s, tr, money, onBack }: Base & { p: erp.Product; on
         {p.wholesale && <Card label={tr("Wholesale price")} value={`${money(p.wholesale.price)} · ${p.wholesale.from}+`} money />}
         <Card label={tr("Description")} value={p.description} wrap />
       </div>
+      <ProductTrade p={p} s={s} money={money}/>
       {!!p.variants?.length && (
         <div className="pw-card pw-desc">
           <span>{tr("Variants / Sizes")} ({p.variants.length}) · {tr("opening breakdown")}</span>

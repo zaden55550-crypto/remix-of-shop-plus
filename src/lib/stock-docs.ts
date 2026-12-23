@@ -18,7 +18,7 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 export const RECEIPT_CONDITIONS: readonly ReceiptCondition[] = ["Good", "Damaged", "Expired", "Rejected"];
 /** The built-in reasons. Businesses add their own in Inventory › Configuration › Stock Setup (settings `stockOutReasons`). */
-export const STOCK_OUT_REASONS: readonly string[] = ["Damaged Goods", "Expired Goods", "Lost / Missing", "Internal Use", "Donation / Giveaway", "Staff Issue", "Transfer to Another Branch", "Other"];
+export const STOCK_OUT_REASONS: readonly string[] = ["Damaged Goods", "Expired Goods", "Lost / Missing", "Theft", "Breakage", "Leakage", "Spoilage", "Internal Use", "Donation / Giveaway", "Staff Issue", "Transfer to Another Branch", "Other"];
 export function stockOutReasons(extra: readonly string[] | undefined): string[] {
   const seen = new Set<string>(), out: string[] = [];
   for (const r of [...STOCK_OUT_REASONS.filter((x) => x !== "Other"), ...(extra ?? []), "Other"]) {

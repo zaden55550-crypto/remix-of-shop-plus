@@ -87,7 +87,7 @@ export function ErpShell({
   useEffect(() => {
     if (title !== "Summary" || !window.matchMedia) return;
     const laptop = window.matchMedia("(min-width: 1100px) and (pointer: fine) and (hover: hover)");
-    const update = () => setSummaryLaptop(laptop.matches && !scaledLaptopLayout());
+    const update = () => setSummaryLaptop(laptop.matches || scaledLaptopLayout());
     update();
     window.addEventListener("resize", update);
     return () => window.removeEventListener("resize", update);

@@ -1301,7 +1301,7 @@
   :root:not(#dq-dash) .dashboard-screen:not(.is-compact-dashboard) .dash-laptop-news-panel {
     position: static; grid-column: 1 / -1; max-height: none; overflow: visible; padding-right: 8em;
   }
-  :root:not(#dq-dash) .dashboard-screen:not(.is-compact-dashboard) .dash-laptop-news > button[aria-expanded="true"] > svg:last-child { transform: rotate(180deg); }
+  :root:not(#dq-dash) .dashboard-screen:not(.is-compact-dashboard) .dash-laptop-news > button:is([aria-expanded="true"],[aria-pressed="true"]) > svg:last-child { transform: rotate(180deg); }
   :root:not(#dq-dash) .dashboard-screen:not(.is-compact-dashboard):has(.dash-laptop-news[data-news-open="true"]) .dash-tx[data-columns="2"] .dash-tx-table { max-height: none !important; }
   /* Keep ordinary dashboard text readable without the extra-heavy total emphasis. */
   :root:not(#dq-dash) .dashboard-screen:not(.is-compact-dashboard) :is(.dash-kpi-label, .dash-kpi-value, .dash-kpi-value > *, .dash-wb-total .dash-fin-value, .dash-wb-total .dash-fin-value > *, .dash-wb-total-text > small, .dash-wb-shortcut, .dash-wb-foot .dash-wb-tile-text, .dash-wb-foot .dash-money, .dash-wb-foot .dash-wb-tile-text > *, .dash-wb-foot .dash-money > *, .dash-wb-list .dash-money, .dash-wb-list .dash-money > *, .dash-laptop-news > button, .dash-laptop-news > button > strong, .dash-period-pill, .dash-period-pill > span, .dash-period-pick) { font-weight: 700 !important; }
@@ -1310,7 +1310,7 @@
   :root:not(#dq-dash) .dashboard-screen:not(.is-compact-dashboard) .dash-wb-total { grid-template-columns: auto minmax(0, 1fr) auto; }
   :root:not(#dq-dash) .dashboard-screen:not(.is-compact-dashboard) .dash-wb-total-text { gap: .35em; }
   :root:not(#dq-dash) .dashboard-screen:not(.is-compact-dashboard) .dash-wb-total .dash-fin-value { flex: 0 0 auto; font-size: 1.9em !important; }
-  :root:not(#dq-dash) .dashboard-screen:not(.is-compact-dashboard) .dash-laptop-news > button[aria-expanded="true"] { background: #086b3b !important; border-color: #4ade80 !important; color: #fff !important; }
+  :root:not(#dq-dash) .dashboard-screen:not(.is-compact-dashboard) .dash-laptop-news > button:is([aria-expanded="true"],[aria-pressed="true"]) { background: #086b3b !important; border-color: #4ade80 !important; color: #fff !important; }
   :root:not(#dq-dash) .dashboard-screen:not(.is-compact-dashboard) .dash-tx-tab.is-on[data-filter="Sales"] { background: #086b3b !important; border-color: #4ade80 !important; color: #fff !important; }
   :root:not(#dq-dash) .dashboard-screen:not(.is-compact-dashboard) .dash-tx-tab.is-on[data-filter="Purchases"] { background: #f5bd24 !important; border-color: #ffe08a !important; color: #201800 !important; }
   :root:not(#dq-dash) .dashboard-screen:not(.is-compact-dashboard) .dash-tx-tab.is-on[data-filter="Cash Moves"] { background: #1d4ed8 !important; border-color: #93c5fd !important; color: #fff !important; }

@@ -133,7 +133,7 @@ export function SampleShopBar() {
       const b = bar.getBoundingClientRect();
       // On the glass laptop dashboard the bar unfolds from the right, below the header controls.
       // Dragging still supplies an explicit position; other pages and touch layouts retain their existing home.
-      const laptopDashboard = document.querySelector(".dashboard-screen:not(.is-compact-dashboard) .dash-header") && window.matchMedia?.("(min-width: 1100px) and (pointer: fine) and (hover: hover)").matches;
+      const laptopDashboard = document.querySelector(".dashboard-screen:not(.is-compact-dashboard) .dash-header") && (document.documentElement.classList.contains("scaled-laptop-layout") || !!window.matchMedia?.("(min-width: 1100px) and (pointer: fine) and (hover: hover)").matches);
       if (laptopDashboard) {
         const header = document.querySelector(".dashboard-screen .dash-header")!.getBoundingClientRect();
         // The app may be CSS-zoomed: fixed-position style coordinates use its local pixels.
@@ -142,7 +142,7 @@ export function SampleShopBar() {
         return;
       }
       // The laptop Apps launcher keeps Sample tucked at the right below the profile.
-      const laptopApps = document.querySelector(".apps-glass .apps-header") && window.matchMedia?.("(min-width: 1100px) and (pointer: fine) and (hover: hover)").matches;
+      const laptopApps = document.querySelector(".apps-glass .apps-header") && (document.documentElement.classList.contains("scaled-laptop-layout") || !!window.matchMedia?.("(min-width: 1100px) and (pointer: fine) and (hover: hover)").matches);
       if (laptopApps) {
         const header = document.querySelector(".apps-glass .apps-header")!.getBoundingClientRect();
         const scale = b.width / (bar.offsetWidth || b.width) || 1;

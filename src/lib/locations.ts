@@ -101,7 +101,7 @@ export const saveLocation = (input: LocationInput) => commit((s, c) => {
   const defaultWarehouse = input.type !== "shop" ? undefined : input.defaultWarehouse === undefined ? old?.defaultWarehouse : input.defaultWarehouse || undefined;
   if (defaultWarehouse && !connected.includes(defaultWarehouse)) throw new ErpError("The usual warehouse must be one this shop is connected to");
   const placeType = input.type !== "shop" ? undefined : input.placeType === undefined ? old?.placeType : input.placeType.trim().slice(0, 80) || undefined;
-  const record: Location = { id: old?.id ?? uid(), name, code, type: input.type, address, phone, managerId, ...(connected.length ? { connected } : {}), ...(photos.length ? { photos } : {}), ...(logo ? { logo } : {}), ...(counters > 1 ? { counters } : {}), ...(placeType ? { placeType } : {}), ...(receiptHeader ? { receiptHeader } : {}), ...(hours ? { hours } : {}), ...(taxPin ? { taxPin } : {}), ...(defaultWarehouse ? { defaultWarehouse } : {}), createdAt: old?.createdAt || Date.now() };
+  const record: Location = { id: old?.id ?? uid(), name, code, type: input.type, address, phone, managerId, ...(connected.length ? { connected } : {}), ...(old?.storageBins ? {storageBins:old.storageBins} : {}), ...(photos.length ? { photos } : {}), ...(logo ? { logo } : {}), ...(counters > 1 ? { counters } : {}), ...(placeType ? { placeType } : {}), ...(receiptHeader ? { receiptHeader } : {}), ...(hours ? { hours } : {}), ...(taxPin ? { taxPin } : {}), ...(defaultWarehouse ? { defaultWarehouse } : {}), createdAt: old?.createdAt || Date.now() };
   if (old?.active === false) record.active = false;
   // Kept on every save, so editing another business's location never moves it into the first business.
   if (business !== MAIN_BUSINESS) record.businessId = business;
@@ -140,6 +140,7 @@ export const setLocationActive = (id: string, active: boolean) => commit((s, c) 
   const u = locationUsage(s);
   if (active && !isActiveLocation(loc) && u.active >= u.max) throw new ErpError(`Your plan allows ${u.max} active location${u.max === 1 ? "" : "s"}. Upgrade your plan or archive another location first`);
   if (!active && isActiveLocation(loc) && u.active <= 1) throw new ErpError("At least one location must stay active");
+  if (!active && s.transfers.some(t => t.status === "SENT" && (t.fromId === id || t.toId === id))) throw new ErpError("Finish transfers in transit before archiving this location");
   const next: Location = { ...loc }; if (active) delete next.active; else next.active = false;
   const i = s.locations.findIndex((l) => l.id === id);
   if (i >= 0) s.locations[i] = next; else s.locations.push(next);
@@ -147,6 +148,22 @@ export const setLocationActive = (id: string, active: boolean) => commit((s, c) 
 });
 
 export type StorageStock = { key: string; location: Location; productId: string; name: string; unit: string; qty: number };
+export function saveStorageBin(locationId:string, productId:string, shelf:string, bin:string) {
+  return commit((s,c)=>{
+    if (!isAdmin()) throw new ErpError("Only an administrator can edit storage labels");
+    const location=s.locations.find(l=>l.id===locationId && isStorageLocation(l) && isActiveLocation(l));
+    const product=s.products.find(p=>p.id===productId && !p.archived);
+    if (!location || !product || heldAt(s,productId,locationId)<=0) throw new ErpError("Stock unavailable at this warehouse");
+    c.hereBiz(location);
+    c.hereBiz(product);
+    const labels={shelf:shelf.trim(),bin:bin.trim()};
+    if (labels.shelf.length>60 || labels.bin.length>60) throw new ErpError("Use up to 60 characters for each label");
+    const bins=location.storageBins??={};
+    if (labels.shelf || labels.bin) bins[productId]=labels;
+    else delete bins[productId];
+    c.audit("WAREHOUSE LABEL",[location.name,product.name,labels.shelf,labels.bin].join(" / "));
+  });
+}
 /** Read-only: what each store and warehouse this device can see is holding. An employee's copy has only their own and their connected ones. */
 export function storageStock(s: ErpState): StorageStock[] {
   const rows: StorageStock[] = [];

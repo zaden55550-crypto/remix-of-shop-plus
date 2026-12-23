@@ -6,18 +6,21 @@ import { QueryClient } from "@tanstack/react-query";
 import { createRouter } from "@tanstack/react-router";
 import { routeTree } from "./routeTree.gen";
 
-// A page file updated while the tab was open can no longer be fetched; reload once to get the fresh copy.
+// A page file updated while the tab was open can no longer be fetched; reload to get the fresh copy, but at most once a minute
+// and twice in all per tab, so a page that keeps failing (a weak phone connection) shows its error instead of reloading forever.
 if (typeof window !== "undefined") {
+  const KEY = "shopbook.chunk-reloads";
   const reloadOnce = (msg: string) => {
     if (!/dynamically imported module|Importing a module script failed/i.test(msg)) return;
-    if (sessionStorage.getItem("shopbook.chunk-reload")) return;
-    sessionStorage.setItem("shopbook.chunk-reload", "1");
+    let list: number[] = [];
+    try { list = JSON.parse(sessionStorage.getItem(KEY) || "[]"); } catch { /* none kept */ }
+    if (list.length >= 2 || (list.length && Date.now() - list[list.length - 1]! < 60_000)) return;
+    try { sessionStorage.setItem(KEY, JSON.stringify([...list, Date.now()])); } catch { return; }
     window.location.reload();
   };
   window.addEventListener("vite:preloadError", () => reloadOnce("dynamically imported module"));
   window.addEventListener("unhandledrejection", e => reloadOnce(String(e.reason?.message ?? e.reason)));
   window.addEventListener("error", e => reloadOnce(String(e.message)));
-  window.addEventListener("load", () => setTimeout(() => sessionStorage.removeItem("shopbook.chunk-reload"), 10000));
 }
 
 export const getRouter = () => {

@@ -4,14 +4,11 @@
 import { StrictMode, startTransition } from "react";
 import { hydrateRoot } from "react-dom/client";
 import { StartClient } from "@tanstack/react-start/client";
-import { canvasWanted, mountCanvas } from "@/lib/canvas-frame";
+import { canvasWanted, mountCanvas, revealPage } from "@/lib/canvas-frame";
 
 if (canvasWanted()) mountCanvas();
 else {
-  // Undo the head script's hiding without leaving a style attribute the server didn't send.
-  const html = document.documentElement;
-  html.style.removeProperty("visibility");
-  if (!html.getAttribute("style")) html.removeAttribute("style");
+  revealPage();
   startTransition(() => {
     hydrateRoot(
       document,

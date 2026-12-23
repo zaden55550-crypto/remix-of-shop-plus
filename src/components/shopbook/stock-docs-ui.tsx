@@ -1,3 +1,4 @@
+import {countLabel} from "@/lib/catalog";
 // Inventory › Products & Stock › Stock In (2.2) and Stock Out (2.3). Screens only: every change goes through src/lib/stock-docs.ts,
 // which moves stock once, on confirm or approve. Forms and details float over the page through GlassPage; printing goes through
 // PrintPreview. No KPI cards on either page (owner's specification).
@@ -606,28 +607,28 @@ export function StockOutPage({ s, tr, money, shop }: StockDocProps) {
     <div className="sd-page">
       <header className="sd-head">
         <div><h2>{tr("Stock Out")}</h2><p>{tr("Record and manage outgoing stock.")}</p></div>
-        <div className="sd-head-actions">
-          <StatusChips label="Stock out status" tr={tr} value={status} onChange={setStatus} items={[["all", "All"], ["pending", "Pending"], ["approved", "Approved"], ["rejected", "Rejected"]] as const} />
-          <button type="button" className="sd-btn is-primary" onClick={() => setForm({})}><Plus size={18} />{tr("Record Stock Out")}</button>
-        </div>
       </header>
-      <div className="inventory-search sd-search is-full"><Search className="h-4 w-4 shrink-0 text-muted-foreground" />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("Search product, reference or reason…")} aria-label={tr("Search product, reference or reason…")} />
-        {q && <button type="button" className="inventory-search-clear" aria-label={tr("Clear")} onClick={() => setQ("")}><X className="h-3.5 w-3.5" /></button>}
+      <div className="sd-toolbar is-one-row">
+        <div className="inventory-search sd-search"><Search className="h-4 w-4 shrink-0 text-muted-foreground" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("Search product, reference or reason…")} aria-label={tr("Search product, reference or reason…")} />
+          {q && <button type="button" className="inventory-search-clear" aria-label={tr("Clear")} onClick={() => setQ("")}><X className="h-3.5 w-3.5" /></button>}
+        </div>
+        <StatusChips label="Stock out status" tr={tr} value={status} onChange={setStatus} items={[["all", "All"], ["pending", "Pending"], ["approved", "Approved"], ["rejected", "Rejected"]] as const} />
+        <button type="button" className="sd-btn is-primary sd-row-action" onClick={() => setForm({})}><Plus size={18} />{tr("Record Stock Out")}</button>
       </div>
       <div className="sd-records-head"><h3>{tr("Stock Out Records")}</h3><span>{tr("Recent records")}</span></div>
       {rows.length ? (
-        <ul className="sd-records">
-          {rows.map((r) => (
-            <li key={r.id} className="sd-record">
-              <div className="sd-record-top"><span className="sd-ref">{r.ref}</span><StatusBadge status={r.status} tr={tr} /></div>
-              <div className="sd-record-mid"><strong translate="no">{r.lines[0]?.name ?? "—"}{r.lines.length > 1 ? ` +${r.lines.length - 1} ${tr("more")}` : ""}</strong>
-                <span>{qtyText(r.totalQty)} {unitOf(r)}</span></div>
-              <div className="sd-record-foot"><span>{tr(r.reason)} · {dayLabel(r.date)}</span>
-                <button type="button" className="sd-btn is-ghost is-small" onClick={() => setView(r.id)}>{tr("View Details")}<ArrowRight size={15} /></button></div>
-            </li>
-          ))}
-        </ul>
+        <div className="inventory-box dash-panel sd-table-card pv-stock-out">
+     <div className="sd-table-scroll"><table className="sd-table">
+     <thead><tr>{["Reference","Item","Reason","Date","Status","Quantity","Actions"].map(h=><th key={h}>{tr(h)}</th>)}</tr></thead>
+     <tbody>{rows.map(r=><tr className="sd-record" key={r.id}>
+       <td className="sd-ref">{r.ref}</td>
+       <td translate="no">{r.lines.map(l=>l.name).join(" / ")}</td>
+       <td>{tr(r.reason)}</td><td>{dayLabel(r.date)}</td>
+       <td><StatusBadge status={r.status} tr={tr}/></td>
+       <td>{r.lines.map(l=>countLabel(s,l.qty,l.unit || s.products.find(p=>p.id===l.productId)?.unit)).join(" / ")}</td>
+       <td className="is-actions"><button type="button" className="sd-btn is-ghost is-small" onClick={()=>setView(r.id)}>{tr("View Details")}<ArrowRight size={15}/></button></td>
+     </tr>)}</tbody></table></div></div>
       ) : (
         <div className="inventory-box dash-panel sd-empty"><p>{s.stockOuts.length ? tr("No records match") : tr("No stock out recorded yet")}</p></div>
       )}

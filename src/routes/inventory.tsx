@@ -1,3 +1,5 @@
+import {Extra,overviewTabs,productTabs,configTabs,reportTabs,TradeFields,RuleEditor} from "@/components/shopbook/trade-inventory";
+import { ReturnsDesk } from "@/components/shopbook/returns-desk";
 import { clean } from "@/lib/format";
 import { currencyMarker, wholeAmount } from "@/lib/money-format";
 import { openBusinessTypes, useFeature, useFeatures } from "@/lib/use-features";
@@ -79,7 +81,7 @@ import { moneyAmountLabel } from "@/components/shopbook/money-amount";
 import { ProductSetup } from "@/components/shopbook/product-setup";
 import { activeAttributes, countLabel, unitNames } from "@/lib/catalog";
 import { useSettings } from "@/lib/settings-config";
-import { connectedShops, isActiveLocation, listLocations, storageStock, type StorageStock } from "@/lib/locations";
+import { connectedShops, isActiveLocation, listLocations, saveStorageBin, storageStock, type StorageStock } from "@/lib/locations";
 import { ListScreen, type Col } from "@/components/shopbook/purchase-ui";
 import { BarcodeLabels } from "@/components/shopbook/daily-tools";
 import {
@@ -108,7 +110,7 @@ export const Route = createFileRoute("/inventory")({
   component: Inventory,
 });
 
-/** 4-Menu Architecture matching specification */
+/** Inventory navigation */
 const TOOL_GROUPS = [
   { label: "Stock", items: ["Stock Count", "Reorder", "Expiry", "Breakdown"] },
   { label: "Products", items: ["Variant Manager", "Shop Prices", "Quick Add", "Labels"] },
@@ -148,7 +150,7 @@ function ConfigurationNav({ sub, setSub, tr, owner }: { sub: string; setSub: (va
   };
   return (
     <div className="inv-config-nav">
-      <Tabs small ariaLabel="Inventory submenu" items={["Product Setup", "Stock Setup", ...visible]} value={sub} onChange={setSub} tr={tr} />
+      <Tabs small ariaLabel="Inventory submenu" items={["Product Setup", "Stock Setup", configTabs[0], "Barcode & Labels", configTabs[1], ...visible]} value={sub} onChange={setSub} tr={tr} />
       {(owner || count > 0) && <div className="flex items-center gap-1">
         {count > 0 && <select className="inventory-input" aria-label={tr("More tools")}
           value={!visible.includes(sub) && choices.some(tool => tool === sub) ? sub : ""} onChange={e => setSub(e.target.value)}>
@@ -182,21 +184,22 @@ function ConfigurationNav({ sub, setSub, tr, owner }: { sub: string; setSub: (va
   );
 }
 const MENUS = {
-  overview: [],
-  "products & stock": ["All Products", "Add Product", "Stock In", "Stock Out", "Stock History", "Stock Adjustment"],
-  "returns & transfers": ["Customer Returns", "Supplier Returns", "New Transfer", "Transfer History", "Warehouse Stock"],
-  configuration: ["Product Setup", "Stock Setup", ...CONFIG_TOOLS],
+  overview: overviewTabs,
+  "products & stock": ["All Products", "Add Product", "Stock In", "Stock Out", "Stock History", "Stock Adjustment", ...productTabs, "Warehouse Stock"],
+  "returns & transfers": ["All", "Customer Returns", "Supplier Returns", "Transfers", "Sent", "Received"],
+  reports: reportTabs,
+  configuration: ["Product Setup", "Stock Setup", ...configTabs, "Barcode & Labels", ...CONFIG_TOOLS],
 } as const;
 
 type Menu = keyof typeof MENUS;
 const INVENTORY_VIEWS: Record<string, (ctx: Ctx) => React.ReactElement> = {
   "Stock In": StockInScreen, "Stock Out": StockOutScreen, "Stock History": StockHistoryScreen, "Stock Adjustment": AdjustmentsScreen,
-  "Customer Returns": CustomerReturnsScreen, "Supplier Returns": SupplierReturnsScreen, "New Transfer": NewTransferScreen,
-  "Transfer History": TransferHistoryScreen, "Warehouse Stock": WarehouseStockScreen, "Stock Setup": StockSetupScreen,
+  "Warehouse Stock": WarehouseStockScreen, "Stock Setup": StockSetupScreen,
   "Stock Count": StockCount,
   Reorder: ({ s }) => <ReorderPanel s={s} />,
   "Shop Prices": ({ s, money }) => <ShopPrices s={s} money={money} />,
   "Quick Add": () => <VoiceAdd />,
+  "Barcode & Labels": ({ s, money }) => <BarcodeLabels s={s} money={money} />,
   Labels: ({ s, money }) => <BarcodeLabels s={s} money={money} />,
   Breakdown: ({ s, money }) => <BreakdownPage s={s} money={money} />,
   Prescriptions: ({ s }) => <PrescriptionsPage s={s} />,
@@ -215,8 +218,6 @@ const run = (fn: () => unknown, ok: string) => {
   }
 };
 
-const activeStorage = (s: erp.ErpState) => s.locations.filter((l) => erp.isStorageLocation(l) && isActiveLocation(l));
-
 const dt = (n: number) =>
   new Date(n).toLocaleString("en-GB", {
     day: "2-digit",
@@ -224,18 +225,6 @@ const dt = (n: number) =>
     hour: "2-digit",
     minute: "2-digit",
   });
-
-function inventoryLocations(s: erp.ErpState, shop: string, branches: { name: string }[]) {
-  const seen = new Set<string>();
-  return [shop, ...listLocations(s).filter(isActiveLocation).map((l) => l.name), ...branches.map((branch) => branch.name)]
-    .map((name) => name.trim())
-    .filter((name) => {
-      const key = name.toLocaleLowerCase();
-      if (!key || seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    });
-}
 
 /** Compact number formatter: full numbers with commas on big screens; elsewhere M for >=1M, B for >=1B */
 function compactFmt(n: number): string {
@@ -355,10 +344,10 @@ function Inventory() {
   // A Dashboard link may name the starting tab and a product filter (?menu=…&sub=…&filter=LOW).
   const search = Route.useSearch();
   const [start] = useState(() => startView(MENUS,
-    search.menu === "products & stock" && CONFIG_TOOLS.some((tool) => tool === search.sub)
+    search.menu === "products & stock" && search.sub !== "Stock Count" && CONFIG_TOOLS.some((tool) => tool === search.sub)
       ? { ...search, menu: "configuration" }
       : search,
-    "overview"));
+    "overview", "Summary"));
   const [menu, setMenu] = useState<Menu>(start[0] as Menu);
   const [sub, setSub] = useState<string>(start[1]);
   const [linkFilter, setLinkFilter] = useState(search.filter ?? "all");
@@ -382,6 +371,7 @@ function Inventory() {
   }, [nav]);
 
   const s = useShopErp();
+  const [inventorySettings] = useSettings();
   const cur = acct?.currency || "USD";
   const currencyLabel = /^[A-Za-z]{3,5}$/.test(cur) ? cur.toLocaleLowerCase() : cur;
   // Read-only prices on screen are whole units (900.00 → 900); the stored price keeps its decimals.
@@ -420,7 +410,7 @@ function Inventory() {
 
   const InventoryView = Object.hasOwn(INVENTORY_VIEWS, sub) ? INVENTORY_VIEWS[sub] : undefined;
   return (
-    <main ref={screenRef} data-fitted="" data-erp-account-layout="" data-products-stock={menu === "products & stock" ? "" : undefined} className="shop-app inventory-app inventory-screen app-screen fit-screen dashboard-app-shell flex flex-col min-h-screen">
+    <main ref={screenRef} data-inventory-compact={inventorySettings.compactInventory ? "" : undefined} data-fitted="" data-erp-account-layout="" data-products-stock={menu === "products & stock" ? "" : undefined} className="shop-app inventory-app inventory-screen app-screen fit-screen dashboard-app-shell flex flex-col min-h-screen">
       {/* 1. The shared app header (the Dashboard's), with Inventory's working date filter */}
       <header className="sticky top-0 z-30">
         <GlobalApplicationHeader
@@ -428,7 +418,7 @@ function Inventory() {
           shop={acct?.shopName || ""}
           pills
           hideSampleBadge
-          period={menu === "overview" || sub === "Transfer History" ? per : undefined}
+          period={menu === "overview" && sub === "Summary" ? per : undefined}
         />
       </header>
 
@@ -446,7 +436,7 @@ function Inventory() {
                 ? tr("Products & Stock")
                 : k === "returns & transfers"
                   ? tr("Returns & Transfers")
-                  : tr("Configuration")
+                  : k === "reports" ? tr("Reports") : tr("Configuration")
           }
         />
         <AppAccountTabs erp />
@@ -460,8 +450,12 @@ function Inventory() {
 
       {/* 3. Stock workflows take the same content area as the product list. */}
       <section className="inventory-content flex-1">
-        {menu === "overview" ? (
+        {(menu === "reports" || (menu === "overview" && sub !== "Summary") || (menu === "products & stock" && productTabs.includes(sub)) || (menu === "configuration" && configTabs.some(t=>t===sub))) ? (
+          <Extra key={JSON.stringify([sub, erp.activeBusiness(s), erp.activeShop(s), acct.email])} tab={sub} {...ctx}/>
+        ) : menu === "overview" ? (
           <Overview {...ctx} />
+        ) : menu === "returns & transfers" ? (
+          <div className="inventory-stock-view inventory-workflow"><ReturnsDesk key={sub} {...ctx} tab={sub} /></div>
         ) : InventoryView ? (
           <div className="inventory-stock-view inventory-workflow"><InventoryView {...ctx} /></div>
         ) : menu === "configuration" ? (
@@ -523,7 +517,7 @@ function Inventory() {
     </main>
   );
 }
-type Ctx = {
+export type Ctx = {
   s: erp.ErpState;
   money: (n: number) => string;
   tr: (t: string) => string;
@@ -601,7 +595,7 @@ function Empty({ children, compact }: { children: ReactNode; compact?: boolean }
    ========================================================================= */
 
 function Overview({ s, tr, go, cur, since, until, showProducts }: Ctx) {
-  const totalStockVal = s.products.reduce((acc, p) => acc + (p.qty || 0) * (p.buy || 0), 0);
+  const {cost: totalStockVal, potential} = erp.stockValuation(s);
   const lowStock = s.products.filter((p) => erp.stockStatus(p) === "LOW");
   const outOfStock = s.products.filter((p) => erp.stockStatus(p) === "OUT");
   const attention = [...outOfStock, ...lowStock];
@@ -613,10 +607,11 @@ function Overview({ s, tr, go, cur, since, until, showProducts }: Ctx) {
   const recentOut = s.movements.filter((m) => m.at >= since && m.at <= until && m.qty < 0 && m.type !== "SALE").slice(0, 12);
   const name = (id: string) => s.products.find((p) => p.id === id)?.name || tr("Deleted product");
 
-  // Same four cards in one row on every screen; each opens the product list behind its figure.
+  // Same five cards in one row on every screen; each opens the product list behind its figure.
   const kpis = [
     { label: "Total Products", icon: Package, tone: KPI_COLOR.info, value: compactFmt(s.products.filter((p) => !p.archived).length), curr: "", open: () => showProducts("all") },
     { label: "Stock Value", icon: Database, tone: KPI_COLOR.good, value: compactFmt(totalStockVal), curr: toCurrencySymbol(cur), open: () => showProducts("all") },
+    { label: "Potential Profit", icon: Coins, tone: KPI_COLOR.profit, value: compactFmt(potential), curr: toCurrencySymbol(cur), open: () => go("reports","Stock Valuation") },
     { label: "Low Stock", icon: TriangleAlert, tone: KPI_COLOR.warn, value: compactFmt(lowStock.length), curr: "", open: () => showProducts("LOW") },
     { label: "Out of Stock", icon: Ban, tone: KPI_COLOR.bad, value: compactFmt(outOfStock.length), curr: "", open: () => showProducts("OUT") },
   ];
@@ -756,7 +751,7 @@ function Overview({ s, tr, go, cur, since, until, showProducts }: Ctx) {
 /** 2.2 Add Product */
 /** An unfinished Add Product form, kept while its category or brand is being registered. */
 type AddDraft = {
-  f: { name: string; buy: string; sell: string; qty: string; categoryId: string; brandId: string; sku: string; barcode: string; unit: string; pieces: string; description: string; image: string };
+  f: { tradeFields: Record<string,string>; name: string; buy: string; sell: string; qty: string; categoryId: string; brandId: string; sku: string; barcode: string; unit: string; pieces: string; description: string; image: string };
   ticks: { category: boolean; brand: boolean; sku: boolean; barcode: boolean };
   hasVariants: boolean;
   variants: { id: string; name: string; qty: string; sell?: string; barcode?: string; attributes?: Record<string, string[]> }[];
@@ -766,6 +761,7 @@ type AddDraft = {
 
 function AddProduct({ s, tr, barcode, done, draft, onRegister }: Ctx & { barcode: string; done: () => void; draft: AddDraft | null; onRegister: (kind: "categories" | "brands", name: string, draft: AddDraft) => void }) {
   const blank = {
+    tradeFields: {} as Record<string,string>,
     name: "",
     buy: "0",
     sell: "0",
@@ -893,7 +889,7 @@ function AddProduct({ s, tr, barcode, done, draft, onRegister }: Ctx & { barcode
     saving.current = true;
     const made = run(() => {
       const base = {
-        name: f.name,
+        name: f.name, tradeFields: f.tradeFields,
         buy: Number(f.buy) || 0,
         sell: Number(f.sell) || 0,
         categoryId: f.categoryId || undefined,
@@ -1175,6 +1171,7 @@ function AddProduct({ s, tr, barcode, done, draft, onRegister }: Ctx & { barcode
           )}
         </div>
       </div>
+      <TradeFields value={f.tradeFields} onChange={tradeFields=>setF({...f,tradeFields})}/>
       <div className="pw-foot">
         <span />
         <span className="pw-foot-right">
@@ -1192,267 +1189,6 @@ function AddProduct({ s, tr, barcode, done, draft, onRegister }: Ctx & { barcode
     </div>
   );
 }
-function InlineProductPicker({
-  s,
-  value,
-  onChange,
-  tr,
-  label,
-  required = true,
-}: {
-  s: erp.ErpState;
-  value: string;
-  onChange: (id: string) => void;
-  tr: (t: string) => string;
-  label?: string;
-  required?: boolean;
-}) {
-  const [q, setQ] = useState("");
-  const [open, setOpen] = useState(false);
-  const [showAddModal, setShowAddModal] = useState(false);
-  const [newProdName, setNewProdName] = useState("");
-  const [newProdQty, setNewProdQty] = useState("0");
-  const [newProdUnit, setNewProdUnit] = useState("Piece");
-  const [newProdBuy, setNewProdBuy] = useState("0");
-  const [newProdSell, setNewProdSell] = useState("0");
-
-  const selectedProduct = s.products.find((p) => p.id === value);
-  const rows = inventoryProducts(s, q);
-
-  const handleQuickAdd = () => {
-    if (!newProdName.trim()) {
-      toast.error(tr("Product name is required"));
-      return;
-    }
-    // addProduct rejects negative quantities/prices and records opening stock once, as a movement.
-    let createdId = "";
-    const created = run(() => {
-      createdId = erp.addProduct({
-        name: newProdName.trim(),
-        buy: Number(newProdBuy) || 0,
-        sell: Number(newProdSell) || 0,
-        qty: Number(newProdQty) || 0,
-        unit: newProdUnit,
-        minStock: 5,
-      }).id;
-    }, tr("Product registered & selected"));
-
-    if (created) {
-      onChange(createdId);
-      setShowAddModal(false);
-      setOpen(false);
-      setQ("");
-    }
-  };
-
-  return (
-    <div className="relative w-full">
-      <InventoryField label={label ?? tr("Select Product")} required={required}>
-        <div className="relative flex items-center">
-          {selectedProduct ? (
-            <div
-              className={cn(inventoryInput, "flex items-center justify-between pr-2 cursor-pointer")}
-              onClick={() => setOpen(true)}
-            >
-              <div className="flex items-center gap-2 truncate">
-                <span className="inv-product-name font-semibold text-foreground truncate">{selectedProduct.name}</span>
-                <span className="text-xs text-muted-foreground shrink-0 font-mono">
-                  ({selectedProduct.qty} {selectedProduct.unit || "pcs"})
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onChange("");
-                  setQ("");
-                  setOpen(true);
-                }}
-                className="h-6 w-6 rounded flex items-center justify-center hover:bg-muted text-muted-foreground hover:text-foreground"
-                title={tr("Change product")}
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-          ) : (
-            <div className="relative w-full">
-              <input
-                type="text"
-                className={cn(inventoryInput, "pr-10")}
-                placeholder={tr("Select, search or scan product...")}
-                value={q}
-                onFocus={() => setOpen(true)}
-                onChange={(e) => {
-                  setQ(e.target.value);
-                  setOpen(true);
-                }}
-              />
-              <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => setOpen(!open)}
-                  className="p-1 rounded text-muted-foreground hover:text-foreground"
-                >
-                  <ChevronDown className="h-4 w-4" />
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
-      </InventoryField>
-
-      {/* Dropdown list: the shared POS product rows; picking selects the product for this stock action */}
-      {open && <div className="fixed inset-0 z-40" aria-hidden="true" onClick={() => setOpen(false)} />}
-      {open && (
-        <div className="absolute left-0 right-0 top-full mt-1 z-50 rounded-xl border border-border bg-card/95 backdrop-blur-md shadow-2xl p-1.5 max-h-60 overflow-y-auto">
-          {rows.length > 0 && <ProductListHead tr={tr} />}
-          {rows.length > 0 ? (
-            rows.map((p) => (
-              <ProductRow
-                key={p.id}
-                p={p}
-                tr={tr}
-                price={p.sell}
-                action="select"
-                selected={value === p.id}
-                onPick={() => {
-                  onChange(p.id);
-                  setOpen(false);
-                  setQ("");
-                }}
-              />
-            ))
-          ) : (
-            <div className="p-2 text-center text-xs text-muted-foreground">{tr("No existing product found")}</div>
-          )}
-
-          {/* Quick Add Option */}
-          <div className="pt-1 border-t border-border/50">
-            <button
-              type="button"
-              onClick={() => {
-                setNewProdName(q.trim());
-                setNewProdQty("0");
-                setNewProdUnit("Piece");
-                setNewProdBuy("0");
-                setNewProdSell("0");
-                setShowAddModal(true);
-                setOpen(false);
-              }}
-              className="w-full text-start px-2.5 py-2 rounded-lg flex items-center gap-2 text-xs font-semibold text-emerald-500 hover:bg-emerald-500/10 transition-colors"
-            >
-              <Plus className="h-4 w-4" />
-              <span>{q.trim() ? `${tr("Add new product")} "${q.trim()}"` : tr("Register New Product")}</span>
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Inline Quick Add Modal */}
-      {showAddModal && (
-        <div className="glass-scrim fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="glass-card w-full max-w-lg rounded-2xl border border-border bg-card p-4 sm:p-5 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b border-border/50 pb-2">
-              <span className="font-bold text-sm text-foreground">{tr("Quick Register Product")}</span>
-              <button
-                type="button"
-                onClick={() => setShowAddModal(false)}
-                className="h-7 w-7 rounded-full flex items-center justify-center hover:bg-muted text-muted-foreground"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="space-y-3">
-              {/* Product Name */}
-              <InventoryField label={tr("Product Name")} required>
-                <input
-                  className={inventoryInput}
-                  value={newProdName}
-                  onChange={(e) => setNewProdName(e.target.value)}
-                  placeholder={tr("e.g. Sugar 1kg, Milk 1L")}
-                  autoFocus
-                />
-              </InventoryField>
-
-              {/* Quantity & Unit in 1 row */}
-              <div className="grid grid-cols-2 gap-2">
-                <InventoryField label={tr("Quantity")} required>
-                  <input
-                    type="number"
-                    step="any"
-                    className={inventoryInput}
-                    value={newProdQty}
-                    onChange={(e) => setNewProdQty(e.target.value)}
-                    placeholder="0"
-                  />
-                </InventoryField>
-                <InventoryField label={tr("Unit of Measurement")} required>
-                  <select
-                    className={inventoryInput}
-                    value={newProdUnit}
-                    onChange={(e) => setNewProdUnit(e.target.value)}
-                  >
-                    {unitNames(s, newProdUnit).map((u) => (
-                      <option key={u} value={u}>
-                        {tr(u)}
-                      </option>
-                    ))}
-                  </select>
-                </InventoryField>
-              </div>
-
-              {/* Buying & Selling Price in 1 row */}
-              <div className="grid grid-cols-2 gap-2">
-                <InventoryField label={tr("Buying Price")}>
-                  <input
-                    type="number"
-                    step="any"
-                    className={inventoryInput}
-                    value={newProdBuy}
-                    onChange={(e) => setNewProdBuy(e.target.value)}
-                    placeholder="0"
-                  />
-                </InventoryField>
-                <InventoryField label={tr("Selling Price")}>
-                  <input
-                    type="number"
-                    step="any"
-                    className={inventoryInput}
-                    value={newProdSell}
-                    onChange={(e) => setNewProdSell(e.target.value)}
-                    placeholder="0"
-                  />
-                </InventoryField>
-              </div>
-            </div>
-
-            {/* Footer buttons */}
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-border/50">
-              <ShopButton
-                variant="bare"
-                type="button"
-                onClick={() => setShowAddModal(false)}
-                className="h-8 px-3 rounded-lg border border-border text-xs text-muted-foreground hover:text-foreground"
-              >
-                {tr("Cancel")}
-              </ShopButton>
-              <ShopButton
-                variant="primary"
-                type="button"
-                onClick={handleQuickAdd}
-                className="h-8 px-3.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs"
-              >
-                {tr("Save & Select")}
-              </ShopButton>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
 /** 2.2 Stock In and 2.3 Stock Out: receipts and stock-out records (stock-docs-ui.tsx, engine stock-docs.ts). */
 function StockInScreen({ s, tr, shop, money }: Ctx) {
   return <StockInPage s={s} tr={tr} shop={shop} money={money} />;
@@ -1469,600 +1205,37 @@ function AdjustmentsScreen({ s, tr, shop, money }: Ctx) {
    3. RETURNS & TRANSFERS
    ========================================================================= */
 
-/** 3.1 Customer Returns */
-function CustomerReturnsScreen({ s, tr }: Ctx) {
-  const [saleRef, setSaleRef] = useState("");
-  const [pid, setPid] = useState("");
-  const [qty, setQty] = useState("");
-  const [reason, setReason] = useState("Faulty or not working");
-  const [condition, setCondition] = useState("Good (Resalable)");
-  const [resolution, setResolution] = useState("Refund");
-  const [refundMethod, setRefundMethod] = useState<erp.Method>(() => erp.defaultMethod(erp.load()));
-  const [outcome, setOutcome] = useState("Return to available stock");
-
-  const ref = saleRef.trim().toLowerCase();
-  const sale = ref ? s.sales.find((x) => x.ref.toLowerCase() === ref) : undefined;
-  const line = sale?.items.find((i) => i.productId === pid);
-  const returnable = line ? erp.roundQty(line.qty - line.returned) : 0;
-  const product = s.products.find((p) => p.id === pid);
-
-  const resetForm = () => {
-    setQty("");
-    setSaleRef("");
-    setPid("");
-  };
-
-  const submit = () => {
-    if (!pid) {
-      toast.error(tr("Select a product to return"));
-      return;
-    }
-    const qNum = Number(qty);
-    if (!qNum || qNum <= 0) {
-      toast.error(tr("Enter return quantity"));
-      return;
-    }
-
-    const detail = `Customer Return • ${sale?.ref || saleRef.trim() || "Direct"} • ${reason} • ${condition} • ${resolution}`;
-    const restock = outcome === "Return to available stock";
-
-    // A rejected return sends the goods back to the customer: nothing changes but the audit trail.
-    if (resolution === "Reject") {
-      if (run(() => erp.commit((_s, c) => c.audit("RETURN REJECTED", `${product?.name ?? pid} • ${qNum} • ${detail}`)), tr("Return rejected — stock unchanged"))) resetForm();
-      return;
-    }
-
-    if (sale) {
-      // Returns against a recorded sale go through the shared Sales return: stock, refund, the sale's returned
-      // counter and commission move together, so the same items can't be returned twice from Sales.
-      if (!line) {
-        toast.error(`${tr("This product is not on sale")} ${sale.ref}`);
-        return;
-      }
-      const method: erp.Method = resolution === "Store Credit" ? "credit" : refundMethod;
-      const done = run(
-        () =>
-          erp.runErpTransaction(() => {
-            erp.returnSale(sale.id, [{ productId: pid, qty: qNum }], method);
-            erp.commit((_s, c) => c.audit("RETURN DETAILS", detail));
-            if (!restock) erp.stockOut(pid, qNum, `Returned not resaleable • ${sale.ref} • ${condition}`);
-          }),
-        tr("Customer return processed"),
-      );
-      if (done) resetForm();
-      return;
-    }
-
-    if (
-      run(() => {
-        erp.commit((_state, c) => {
-          if (restock) {
-            // The movement adds the stock; adding it here as well counted every return twice.
-            c.move(pid, "RETURN", qNum, detail, c.nextRef("RET"));
-          } else {
-            c.audit("RETURN QUARANTINED", `${product?.name ?? pid} • ${qNum} • ${detail}`);
-          }
-        });
-      }, tr("Customer return processed"))
-    ) {
-      resetForm();
-    }
-  };
-
-  return (
-    <div className="w-full space-y-3">
-      {/* Header with right-aligned Cancel & Save buttons */}
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-sm sm:text-base font-bold text-foreground truncate">
-          {tr("Customer Returns — Receive Returned Goods")}
-        </h2>
-        <div className="flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={resetForm}
-            className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-rose-500/15 text-rose-500 hover:bg-rose-500/25 border border-rose-500/30 transition-colors"
-          >
-            {tr("Cancel")}
-          </button>
-          <button
-            type="button"
-            onClick={submit}
-            className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-emerald-500 text-white hover:bg-emerald-600 transition-colors shadow-sm"
-          >
-            {tr("Save")}
-          </button>
-        </div>
-      </div>
-
-      <div className="fluid-form rounded-xl bg-card/65 backdrop-blur-xl border border-border/40 p-4 space-y-3 shadow-sm">
-        {/* Row 1: Receipt, Product, Quantity, Reason */}
-        <div className="stockin-row">
-          <InventoryField label={tr("Receipt Ref No")}>
-            <input
-              className={inventoryInput}
-              value={saleRef}
-              onChange={(e) => setSaleRef(e.target.value)}
-              placeholder="REC-00123"
-            />
-          </InventoryField>
-          <InlineProductPicker label={tr("Product Returned")} s={s} value={pid} onChange={setPid} tr={tr} />
-          <InventoryField label={tr("Quantity Returned")} required>
-            <input
-              type="number"
-              step="any"
-              className={inventoryInput}
-              value={qty}
-              onChange={(e) => setQty(e.target.value)}
-              placeholder="0"
-            />
-          </InventoryField>
-          <InventoryField label={tr("Reason for Return")}>
-            <select className={inventoryInput} value={reason} onChange={(e) => setReason(e.target.value)}>
-              <option value="Faulty or not working">{tr("Faulty or not working")}</option>
-              <option value="Wrong product supplied">{tr("Wrong product supplied")}</option>
-              <option value="Wrong size, colour or variant">{tr("Wrong size, colour or variant")}</option>
-              <option value="Damaged product">{tr("Damaged product")}</option>
-              <option value="Customer changed mind">{tr("Customer changed mind")}</option>
-              <option value="Other">{tr("Other")}</option>
-            </select>
-          </InventoryField>
-        </div>
-
-        <p
-          className={cn(
-            "text-[11px] rounded-lg px-2 py-1.5 border",
-            sale && line && "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
-            sale && !line && pid && "border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-400",
-            !(sale && (line || pid)) && "border-border/40 bg-muted/30 text-muted-foreground",
-          )}
-        >
-          {sale
-            ? line
-              ? `${tr("Linked to sale")} ${sale.ref} · ${tr("can return")} ${returnable} ${product?.unit || "pcs"}`
-              : pid
-                ? `${tr("This product is not on sale")} ${sale.ref}`
-                : `${tr("Linked to sale")} ${sale.ref}`
-            : ref
-              ? tr("No recorded sale has this receipt. Stock only — no refund will be recorded.")
-              : tr("Enter the sale receipt (e.g. S-000012) to record the refund too. Without it, only stock changes.")}
-        </p>
-
-        {/* Row 2: Inspection, Resolution, (refund account), Inventory Outcome */}
-        <div className="stockin-row form-row-even">
-          <InventoryField label={tr("Inspection Condition")}>
-            <select className={inventoryInput} value={condition} onChange={(e) => setCondition(e.target.value)}>
-              <option value="Good (Resalable)">{tr("Good (Resalable)")}</option>
-              <option value="Damaged">{tr("Damaged")}</option>
-              <option value="Faulty">{tr("Faulty")}</option>
-              <option value="Needs Inspection">{tr("Needs Further Inspection")}</option>
-            </select>
-          </InventoryField>
-          <InventoryField label={tr("Resolution")}>
-            <select className={inventoryInput} value={resolution} onChange={(e) => setResolution(e.target.value)}>
-              <option value="Refund">{tr("Refund Cash / M-Pesa")}</option>
-              <option value="Exchange">{tr("Exchange with another product")}</option>
-              <option value="Store Credit">{tr("Store Credit")}</option>
-              <option value="Reject">{tr("Reject Return")}</option>
-            </select>
-          </InventoryField>
-          {sale && (resolution === "Refund" || resolution === "Exchange") && (
-            <InventoryField label={tr("Refund to")}>
-              <select className={inventoryInput} value={refundMethod} onChange={(e) => setRefundMethod(e.target.value as erp.Method)}>
-                {fin.accounts(s).map((m) => (
-                  <option key={m} value={m}>
-                    {tr(erp.methodName(m))}
-                  </option>
-                ))}
-              </select>
-            </InventoryField>
-          )}
-          <InventoryField label={tr("Inventory Outcome")}>
-            <select className={inventoryInput} value={outcome} onChange={(e) => setOutcome(e.target.value)}>
-              <option value="Return to available stock">{tr("Return to Available Stock (Restock)")}</option>
-              <option value="Move to damaged stock">{tr("Quarantine / Move to Damaged (Do Not Restock)")}</option>
-            </select>
-          </InventoryField>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/** 3.2 Supplier Returns */
-function SupplierReturnsScreen({ s, tr }: Ctx) {
-  const [supplier, setSupplier] = useState("");
-  const [purchaseRef, setPurchaseRef] = useState("");
-  const [pid, setPid] = useState("");
-  const [qty, setQty] = useState("");
-  const [reason, setReason] = useState("Damaged on delivery");
-  const [resolution, setResolution] = useState("Supplier Credit Note");
-  const [refundMethod, setRefundMethod] = useState<erp.Method>(() => erp.defaultMethod(erp.load()));
-
-  const ref = purchaseRef.trim().toLowerCase();
-  const purchase = ref ? s.purchases.find((x) => x.ref.toLowerCase() === ref) : undefined;
-  const line = purchase?.items.find((i) => i.productId === pid);
-  const purchaseSupplier = s.suppliers.find((x) => x.id === purchase?.supplierId);
-
-  const resetForm = () => {
-    setQty("");
-    setPurchaseRef("");
-    setSupplier("");
-    setPid("");
-  };
-
-  const submit = () => {
-    if (!pid) {
-      toast.error(tr("Select product"));
-      return;
-    }
-    const qNum = Number(qty);
-    if (!qNum || qNum <= 0) {
-      toast.error(tr("Enter valid quantity"));
-      return;
-    }
-    if (purchase) {
-      // Against a recorded purchase the shared purchase return moves stock and the money together: a refund
-      // into an account, or (credit note, replacement, awaiting) a reduction of what we owe the supplier.
-      if (!line) {
-        toast.error(`${tr("This product is not on purchase")} ${purchase.ref}`);
-        return;
-      }
-      const method: erp.Method = resolution === "Refund" ? refundMethod : "credit";
-      if (run(() => fin.returnPurchase(purchase.id, [{ productId: pid, qty: qNum }], method, `${reason} • ${resolution}`), tr("Supplier return dispatched"))) resetForm();
-      return;
-    }
-    const detail = `Supplier Return • ${supplier || "Supplier"} • ${purchaseRef || "PO"} • ${reason} • ${resolution}`;
-    if (run(() => erp.stockOut(pid, qNum, detail), tr("Supplier return dispatched"))) {
-      resetForm();
-    }
-  };
-
-  return (
-    <div className="w-full space-y-3">
-      {/* Header with right-aligned Cancel & Save buttons */}
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-sm sm:text-base font-bold text-foreground truncate">
-          {tr("Supplier Returns — Return Goods to Supplier")}
-        </h2>
-        <div className="flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={resetForm}
-            className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-rose-500/15 text-rose-500 hover:bg-rose-500/25 border border-rose-500/30 transition-colors"
-          >
-            {tr("Cancel")}
-          </button>
-          <button
-            type="button"
-            onClick={submit}
-            className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-emerald-500 text-white hover:bg-emerald-600 transition-colors shadow-sm"
-          >
-            {tr("Save")}
-          </button>
-        </div>
-      </div>
-
-      <div className="fluid-form rounded-xl bg-card/65 backdrop-blur-xl border border-border/40 p-4 space-y-3 shadow-sm">
-        {/* Row 1: Purchase Order Ref + Supplier + Product to Return in 1 row across all screens */}
-        <div className="grid grid-cols-3 gap-2">
-          <InventoryField label={tr("Purchase Order Ref")}>
-            <input
-              className={inventoryInput}
-              value={purchaseRef}
-              onChange={(e) => setPurchaseRef(e.target.value)}
-              placeholder="PO-0089"
-            />
-          </InventoryField>
-          <InventoryField label={tr("Supplier")}>
-            <input
-              className={cn(inventoryInput, purchase && "bg-muted")}
-              value={purchase ? (purchaseSupplier?.name ?? tr("No supplier")) : supplier}
-              readOnly={!!purchase}
-              list="inventory-return-suppliers"
-              onChange={(e) => setSupplier(e.target.value)}
-              placeholder={tr("Supplier name")}
-            />
-            <datalist id="inventory-return-suppliers">
-              {s.suppliers.map((x) => (
-                <option key={x.id} value={x.name} />
-              ))}
-            </datalist>
-          </InventoryField>
-          <InlineProductPicker label={tr("Product to Return")} s={s} value={pid} onChange={setPid} tr={tr} />
-        </div>
-
-        <p
-          className={cn(
-            "text-[11px] rounded-lg px-2 py-1.5 border",
-            purchase && line && "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
-            purchase && !line && pid && "border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-400",
-            !(purchase && (line || pid)) && "border-border/40 bg-muted/30 text-muted-foreground",
-          )}
-        >
-          {purchase
-            ? line
-              ? `${tr("Linked to purchase")} ${purchase.ref} · ${tr("can return")} ${erp.roundQty(line.qty - line.returned)} · ${tr(resolution === "Refund" ? "refund is recorded in the chosen account" : "reduces what you owe the supplier")}`
-              : pid
-                ? `${tr("This product is not on purchase")} ${purchase.ref}`
-                : `${tr("Linked to purchase")} ${purchase.ref}`
-            : ref
-              ? tr("No recorded purchase has this reference. Stock only — the supplier balance won't change.")
-              : tr("Enter the purchase reference (e.g. PO-000004) to update the supplier balance too. Without it, only stock changes.")}
-        </p>
-
-        {/* Row 2: Quantity + Reason + Supplier Resolution (+ refund account) in 1 row across all screens */}
-        <div className={cn("grid gap-2", purchase && resolution === "Refund" ? "grid-cols-4" : "grid-cols-3")}>
-          <InventoryField label={tr("Quantity Returned")} required>
-            <input
-              type="number"
-              step="any"
-              className={inventoryInput}
-              value={qty}
-              onChange={(e) => setQty(e.target.value)}
-              placeholder="0"
-            />
-          </InventoryField>
-          <InventoryField label={tr("Reason")}>
-            <select className={inventoryInput} value={reason} onChange={(e) => setReason(e.target.value)}>
-              <option value="Damaged on delivery">{tr("Damaged on delivery")}</option>
-              <option value="Faulty or not working">{tr("Faulty or not working")}</option>
-              <option value="Wrong product delivered">{tr("Wrong product delivered")}</option>
-              <option value="Expired goods">{tr("Expired goods")}</option>
-              <option value="Other">{tr("Other")}</option>
-            </select>
-          </InventoryField>
-          <InventoryField label={tr("Supplier Resolution")}>
-            <select className={inventoryInput} value={resolution} onChange={(e) => setResolution(e.target.value)}>
-              <option value="Supplier Credit Note">{tr("Supplier Credit Note")}</option>
-              <option value="Replacement Goods">{tr("Replacement Goods")}</option>
-              <option value="Refund">{tr("Cash / Bank Refund")}</option>
-              <option value="Awaiting Response">{tr("Awaiting Supplier Response")}</option>
-            </select>
-          </InventoryField>
-          {purchase && resolution === "Refund" && (
-            <InventoryField label={tr("Refund to")}>
-              <select className={inventoryInput} value={refundMethod} onChange={(e) => setRefundMethod(e.target.value as erp.Method)}>
-                {fin.accounts(s).map((m) => (
-                  <option key={m} value={m}>
-                    {tr(erp.methodName(m))}
-                  </option>
-                ))}
-              </select>
-            </InventoryField>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/** 3.3 New Transfer */
-function NewTransferScreen({ s, tr, shop }: Ctx) {
-  const [settings] = useSettings();
-  const locations = inventoryLocations(s, shop, settings.branches);
-  // Restocking starts from the shop's usual warehouse (Business Setup › Edit) when it has one: from that warehouse to this shop.
-  const here = listLocations(s).find((l) => l.id === erp.activeShop(s));
-  const usual = here?.defaultWarehouse ? listLocations(s).find((l) => l.id === here.defaultWarehouse)?.name : undefined;
-  const startFrom = usual && here ? usual : shop, startTo = usual && here ? here.name : "";
-  const [pid, setPid] = useState("");
-  const [qty, setQty] = useState("");
-  const [from, setFrom] = useState(startFrom);
-  const [to, setTo] = useState(startTo);
-  const [notes, setNotes] = useState("");
-
-  const resetForm = () => {
-    setQty("");
-    setNotes("");
-    setPid("");
-    setFrom(startFrom);
-    setTo(startTo);
-  };
-
-  const submit = () => {
-    if (!from || !to) {
-      toast.error(tr("Choose both the source and destination locations"));
-      return;
-    }
-    if (from.toLocaleLowerCase() === to.toLocaleLowerCase()) {
-      toast.error(tr("Destination must be a different location"));
-      return;
-    }
-    if (!pid) {
-      toast.error(tr("Select product"));
-      return;
-    }
-    const qNum = Number(qty);
-    if (!qNum || qNum <= 0) {
-      toast.error(tr("Enter valid quantity"));
-      return;
-    }
-    // Created and sent in one step, so the stock leaves now; Transfer History marks it received or cancels it.
-    const ok = run(
-      () =>
-        erp.runErpTransaction(() => {
-          const t = erp.createTransfer(pid, qNum, to, from, notes);
-          erp.sendTransfer(t.id);
-        }),
-      tr("Transfer created and dispatched"),
-    );
-    if (ok) resetForm();
-  };
-
-  return (
-    <div className="w-full space-y-3">
-      {/* Header with right-aligned Cancel & Save buttons */}
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-sm sm:text-base font-bold text-foreground truncate">
-          {tr("New Transfer — Move Stock Between Locations")}
-        </h2>
-        <div className="flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={resetForm}
-            className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-rose-500/15 text-rose-500 hover:bg-rose-500/25 border border-rose-500/30 transition-colors"
-          >
-            {tr("Cancel")}
-          </button>
-          <button
-            type="button"
-            onClick={submit}
-            className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-emerald-500 text-white hover:bg-emerald-600 transition-colors shadow-sm"
-          >
-            {tr("Save")}
-          </button>
-        </div>
-      </div>
-
-      <div className="fluid-form rounded-xl bg-card/65 backdrop-blur-xl border border-border/40 p-4 space-y-3 shadow-sm">
-        {/* Row 1: From, To, Product, Quantity */}
-        <div className="stockin-row form-row-transfer">
-          <InventoryField label={tr("From Location")} required>
-            <select className={inventoryInput} value={from} onChange={(e) => { setFrom(e.target.value); if (e.target.value === to) setTo(""); }}>
-              {locations.map((location) => <option key={location} value={location}>{location}</option>)}
-            </select>
-          </InventoryField>
-          <InventoryField label={tr("To Location")} required>
-            <select className={inventoryInput} value={to} onChange={(e) => setTo(e.target.value)}>
-              <option value="">{tr(locations.length > 1 ? "Select destination" : "Add another shop in Business Profile")}</option>
-              {locations.filter((location) => location !== from).map((location) => <option key={location} value={location}>{location}</option>)}
-            </select>
-          </InventoryField>
-          <InlineProductPicker label={tr("Product")} s={s} value={pid} onChange={setPid} tr={tr} />
-          <InventoryField label={tr("Quantity")} required>
-            <input
-              type="number"
-              step="any"
-              className={inventoryInput}
-              value={qty}
-              onChange={(e) => setQty(e.target.value)}
-              placeholder="0"
-            />
-          </InventoryField>
-        </div>
-
-        {/* Row 2: Notes */}
-        <InventoryField label={tr("Notes")}>
-          <input
-            className={inventoryInput}
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            placeholder={tr("Vehicle, driver, transfer reason...")}
-          />
-        </InventoryField>
-        <p className="text-[11px] text-muted-foreground">
-          {tr(activeStorage(s).length ? "Stock held in a store or warehouse moves only when this transfer is dispatched and then received in Transfer History. Shops share one stock balance." : "Add every shop or store in Business Profile → Branches. Transfers record both locations; stock quantities are currently shared across locations.")}
-        </p>
-      </div>
-    </div>
-  );
-}
-
 /** Read-only. Viewing moves nothing; a transfer is the only way this stock reaches a shop. */
-function WarehouseStockScreen({ s, tr, shop }: Ctx) {
+function WarehouseStockScreen({ s, tr, shop, acct }: Ctx) {
+  const [editing,edit]=useState<StorageStock|null>(null);
+  const labels=(r:StorageStock)=>r.location.storageBins?.[r.productId];
   const columns: Col<StorageStock>[] = [
     { label: "Location", value: (r) => r.location.name }, { label: "Type", value: () => "Warehouse" }, { label: "Product", value: (r) => r.name },
+    { label: "Shelf", value: r=>labels(r)?.shelf || "—" }, { label: "Bin", value: r=>labels(r)?.bin || "—" },
     { label: "Available", value: (r) => `${r.qty}${r.unit ? ` ${r.unit}` : ""}` }, { label: "Connected Shops", value: (r) => connectedShops(s, r.location.id).map((l) => l.name).join(", ") },
   ];
   return (
     <div className="pm-form">
-      <p className="pw-note">{tr("You are only viewing this stock. To bring it to a shop, create a New Transfer, then confirm receipt in Transfer History.")}</p>
-      <ListScreen title="Warehouse Stock" shop={shop} items={storageStock(s)} columns={columns} idOf={(r) => r.key} money={String} tr={tr} empty="No stock recorded in a store or warehouse yet" ph="Search products..." text={(r) => `${r.name} ${r.location.name}`}
+      <p className="pw-note">{tr("You are only viewing this stock. To bring it to a shop, create a New Transfer, then confirm receipt in Transfers.")}</p>
+      <ListScreen title="Warehouse Stock" shop={shop} items={storageStock(s)} columns={columns} idOf={(r) => r.key} money={String} tr={tr} empty="No stock recorded in a store or warehouse yet" ph="Search products..." text={(r) => [r.name,r.location.name,labels(r)?.shelf,labels(r)?.bin].join(" ")}
+        actions={erp.isAdmin() && !acct?.staff ? r=><button className="pw-btn" onClick={()=>edit(r)}>{tr("Shelf & bin")}</button> : undefined}
         filters={[{ label: "Location", get: (r) => r.location.name }]} />
+      {editing && <GlassPage narrow label={tr("Shelf & bin")} onClose={()=>edit(null)}>
+        <form className="pm-form" onSubmit={event=>{
+          event.preventDefault();
+          const data=new FormData(event.currentTarget);
+          if(run(()=>saveStorageBin(editing.location.id,editing.productId,String(data.get("shelf")),String(data.get("bin"))),tr("Storage labels saved"))) edit(null);
+        }}>
+          <h3>{editing.location.name} · {editing.name}</h3>
+          <label>{tr("Shelf")}<input className="inventory-input" name="shelf" maxLength={60} defaultValue={labels(editing)?.shelf}/></label>
+          <label>{tr("Bin")}<input className="inventory-input" name="bin" maxLength={60} defaultValue={labels(editing)?.bin}/></label>
+          <div className="pv-tools"><button className="pw-btn" type="button" onClick={()=>edit(null)}>{tr("Cancel")}</button>
+          <button className="pw-btn is-primary">{tr("Save")}</button></div>
+        </form>
+      </GlassPage>}
     </div>
   );
 }
-
-/** 3.4 Transfer History */
-function TransferHistoryScreen({ s, tr, since, until }: Ctx) {
-  const transfers = s.transfers.filter((t) => t.at >= since && t.at <= until);
-  return (
-    <div className="space-y-3">
-      <h2 className="text-base font-bold text-foreground">{tr("Transfer Audit Trail")}</h2>
-      <div className="inventory-glass-surface rounded-xl bg-card/65 backdrop-blur-xl border border-border/40 overflow-hidden shadow-sm">
-        <div className="divide-y divide-border/30">
-          {transfers.length ? (
-            transfers.map((t) => {
-              const p = s.products.find((prod) => prod.id === t.productId);
-              return (
-                <div
-                  key={t.id}
-                  className="px-3 py-2 flex items-center justify-between gap-2 text-xs hover:bg-muted/40 transition-colors min-h-[36px]"
-                >
-                  <div className="flex items-center gap-2 min-w-0 flex-1">
-                    <span
-                      className={cn(
-                        "text-[10px] px-1.5 py-0.5 rounded font-bold uppercase tracking-wider shrink-0",
-                        t.status === "RECEIVED" && "bg-emerald-500/15 text-emerald-600",
-                        t.status === "SENT" && "bg-amber-500/15 text-amber-600",
-                        t.status === "PENDING" && "bg-blue-500/15 text-blue-600",
-                        t.status === "CANCELLED" && "bg-muted text-muted-foreground",
-                      )}
-                    >
-                      {t.status}
-                    </span>
-                    <span className="font-bold text-foreground text-xs truncate max-w-[160px] sm:max-w-xs">
-                      <span className="inv-product-name">{p?.name || tr("Product")}</span>
-                    </span>
-                    <span className="text-[11px] text-muted-foreground truncate hidden sm:inline" title={t.note}>
-                      {t.ref} · {t.from} → {t.to}
-                      {t.note ? ` · ${t.note}` : ""}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
-                    <span className="font-extrabold text-xs text-foreground tabular-nums">
-                      {t.qty} {p?.unit || "pcs"}
-                    </span>
-                    <span className="text-[11px] text-muted-foreground tabular-nums hidden sm:inline">{dt(t.at)}</span>
-                    {t.status === "PENDING" && (
-                      <ShopButton
-                        variant="outline"
-                        size="sm"
-                        className="h-6 text-[11px] px-2"
-                        onClick={() => run(() => erp.sendTransfer(t.id), tr("Transfer dispatched"))}
-                      >
-                        {tr("Send")}
-                      </ShopButton>
-                    )}
-                    {t.status === "SENT" && (
-                      <ShopButton
-                        variant="outline"
-                        size="sm"
-                        className="h-6 text-[11px] px-2"
-                        onClick={() => run(() => erp.receiveTransfer(t.id), tr("Transfer marked as received"))}
-                      >
-                        {tr("Receive")}
-                      </ShopButton>
-                    )}
-                    {(t.status === "PENDING" || t.status === "SENT") && (
-                      <ShopButton
-                        variant="outline"
-                        size="sm"
-                        className="h-6 text-[11px] px-2 text-rose-600 border-rose-500/30"
-                        onClick={() => {
-                          if (!window.confirm(tr(t.status === "SENT" ? "Cancel this transfer and return the stock?" : "Cancel this transfer?"))) return;
-                          run(() => erp.cancelTransfer(t.id), tr("Transfer cancelled"));
-                        }}
-                      >
-                        {tr("Cancel")}
-                      </ShopButton>
-                    )}
-                  </div>
-                </div>
-              );
-            })
-          ) : (
-            <Empty>{tr("No transfer records found")}</Empty>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/* =========================================================================
-   4. CONFIGURATION
-   ========================================================================= */
 
 /** 4.2 Stock Setup */
 /** Stock In and Stock Out choices, per business. Switching a column off only hides it; recorded documents keep what they hold. */
@@ -2115,14 +1288,14 @@ function StockDocSettings({ tr }: { tr: Ctx["tr"] }) {
   );
 }
 
-function StockSetupScreen({ tr }: Ctx) {
+function StockSetupScreen({ tr, go }: Ctx) {
   // These describe rules the stock engine (erp.ts) always applies; they were toggles that saved nothing.
   const rules: [string, string][] = [
     ["Negative stock is always prevented", "Sales, stock out, transfers and adjustments stop when stock would go below zero"],
     ["Adjustments always need a reason", "Every correction records the previous, new and difference in the audit trail"],
     ["Whole units stay whole", "Pieces, boxes, packets and similar units can't be received, removed or counted in fractions"],
     ["Unique barcodes and SKUs", "A barcode or SKU can belong to one product only"],
-    ["Batch and expiry", "Batch/lot and expiry entered on Stock In are kept in the movement note; FEFO tracking is not available yet"],
+    ["Batch and expiry", "Review recorded batches under Reports > Expiry Report"],
     [`Default reorder level: ${erp.DEFAULT_MIN_STOCK}`, "Used for low-stock alerts when a product has no level of its own"],
   ];
 
@@ -2130,20 +1303,7 @@ function StockSetupScreen({ tr }: Ctx) {
     <div className="w-full space-y-4">
       <h2 className="text-base font-bold text-foreground">{tr("Stock Setup & Warehouse Rules")}</h2>
 
-      {/* Locations: names only — stock is one balance per product */}
-      <Box title={tr("Warehouses & Storage Locations")} sub={tr("Recorded on the Stock In note")}>
-        <div className="flex flex-wrap gap-1.5">
-          {["Main Warehouse", "Front Store", "Backroom", "Shelf A"].map((loc) => (
-            <span key={loc} className="text-xs px-2.5 py-1 rounded-lg bg-muted text-foreground font-medium">
-              {tr(loc)}
-            </span>
-          ))}
-        </div>
-        <p className="mt-2 text-[11px] text-muted-foreground">
-          {tr("Each product keeps one stock balance. Separate stock per location is not available yet.")}
-        </p>
-      </Box>
-
+      <RuleEditor go={go}/>
       {/* Rules the stock engine always applies */}
       <Box title={tr("Stock Management Safeguards")} sub={tr("Always on for every inventory movement")}>
         <ul className="space-y-2.5">

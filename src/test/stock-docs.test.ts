@@ -166,7 +166,7 @@ describe("Stock Out records", () => {
     const s = erp.load();
     for (const t of ["out-", "soap", "sp-1", "staff", "amina"]) expect(findStockOuts(s, { text: t })).toHaveLength(1);
     expect(findStockOuts(s, { status: "approved" })).toHaveLength(0);
-    expect(stockOutReasons(["Theft", "damaged goods"])).toEqual(["Damaged Goods", "Expired Goods", "Lost / Missing", "Internal Use", "Donation / Giveaway", "Staff Issue", "Transfer to Another Branch", "Theft", "Other"]);
+    expect(stockOutReasons(["Shrinkage", "damaged goods"])).toEqual(["Damaged Goods", "Expired Goods", "Lost / Missing", "Theft", "Breakage", "Leakage", "Spoilage", "Internal Use", "Donation / Giveaway", "Staff Issue", "Transfer to Another Branch", "Shrinkage", "Other"]);
   });
 });
 

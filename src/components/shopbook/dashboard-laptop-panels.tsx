@@ -152,23 +152,26 @@ export function ReviewList({ items, tr }: { items: { id: string; text: string }[
   return <ul className="dash-review-list">{items.map((a) => <li key={a.id}><Link to="/sales" search={{ menu: "Alerts" }} title={a.text}>{a.text}</Link></li>)}</ul>;
 }
 
-export function LaptopNews({ alerts, reviews = [], tr, floating = false }: { alerts: Alert[]; reviews?: { id: string; text: string }[]; tr: Tr; floating?: boolean }) {
-  const [open, setOpen] = useState<Panel | null>(null);
+/** Announcements · Actionable Alerts · Approvals (owner, 2026-12-23): the three buttons choose what the box under them shows, in
+ *  that same box: no list floats over the page. Actionable Alerts is the first choice; tapping a chosen button, outside, or Escape
+ *  goes back to it. `floating` is kept for the callers and no longer changes anything. */
+export function LaptopNews({ alerts, reviews = [], tr }: { alerts: Alert[]; reviews?: { id: string; text: string }[]; tr: Tr; floating?: boolean }) {
+  const [open, setOpen] = useState<Panel>("alerts");
   const [list, setList] = useState<Announcement[]>([]);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => { let live = true; const show = (items: Announcement[]) => { if (live) setList(visibleAnnouncements(items, Date.now(), dismissedIds())); }; show(cachedAnnouncements().list); void refreshAnnouncements().then((r) => show(r.list)).catch(() => undefined); return () => { live = false; }; }, []);
-  useEffect(() => { if (!open) return; const outside = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(null); }; const key = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(null); }; document.addEventListener("pointerdown", outside); document.addEventListener("keydown", key); return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", key); }; }, [open]);
-  const toggle = (p: Panel) => setOpen((old) => old === p ? null : p);
-  return <div className="dash-laptop-news dash-laptop-only" data-news-open={open ? "true" : undefined} ref={ref}>
+  useEffect(() => { if (open === "alerts") return; const outside = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen("alerts"); }; const key = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen("alerts"); }; document.addEventListener("pointerdown", outside); document.addEventListener("keydown", key); return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", key); }; }, [open]);
+  const choose = (p: Panel) => setOpen((old) => old === p && p !== "alerts" ? "alerts" : p);
+  const label = tr(open === "alerts" ? "Actionable Alerts" : open === "approvals" ? "Approvals" : "Announcements");
+  return <div className="dash-laptop-news dash-laptop-only" data-news-show={open} ref={ref}>
     <h2 className="dash-glass-alert-title"><Bell aria-hidden />{tr("Alerts & Approvals")} <span className="dash-alerts-count">{alerts.length}</span></h2>
-    <button type="button" onClick={() => toggle("announcements")} aria-expanded={open === "announcements"} aria-controls="dash-laptop-news-panel"><Megaphone aria-hidden/><strong>{tr("Announcements")}</strong>{list[0] && <span className="dash-laptop-headline">{list[0].message}</span>}<ChevronDown aria-hidden/></button>
-    <button type="button" onClick={() => toggle("alerts")} aria-expanded={open === "alerts"} aria-controls="dash-laptop-news-panel"><Bell aria-hidden/><strong>{tr("Actionable Alerts")}</strong><span className="dash-alerts-count">{alerts.length}</span><ChevronDown aria-hidden/></button>
-    <button type="button" onClick={() => toggle("approvals")} aria-expanded={open === "approvals"} aria-controls="dash-laptop-news-panel"><CheckSquare aria-hidden/><strong>{tr("Approvals")}</strong><ChevronDown aria-hidden/></button>
-    {(!open || floating) && <div className="dash-glass-alert-list" tabIndex={0} aria-label={tr("Actionable Alerts")}>{alerts.length ? alerts.map((a) => <Link key={a.id} to={a.go.to} search={a.go.search} className={`dash-glass-alert is-${a.tone}`} title={a.title}><span aria-hidden>●</span><span className="dash-alert-copy">{a.title}</span><span className="dash-alert-action">{a.action}<span aria-hidden> →</span></span></Link>) : <p>{tr("No urgent alerts right now")}</p>}</div>}
-    {open && <section id="dash-laptop-news-panel" className="dash-laptop-news-panel" tabIndex={0} aria-label={tr(open === "alerts" ? "Actionable Alerts" : open === "approvals" ? "Approvals" : "Announcements")}>
-      {open === "announcements" && (list.length ? list.map((a) => <p key={a.id} title={a.message}>{a.message}</p>) : <p>{tr("No announcements right now")}</p>)}
-      {open === "alerts" && (alerts.length ? alerts.map((a) => <Link key={a.id} to={a.go.to} search={a.go.search} className="dash-laptop-news-item" title={a.title}><span className="dash-alert-copy">{a.title}</span><span className="dash-alert-action">{a.action}<span aria-hidden> →</span></span></Link>) : <p>{tr("No urgent alerts right now")}</p>)}
-      {open === "approvals" && <ReviewList items={reviews} tr={tr} />}
-    </section>}
+    <button type="button" onClick={() => choose("announcements")} aria-pressed={open === "announcements"} aria-controls="dash-laptop-news-list"><Megaphone aria-hidden/><strong>{tr("Announcements")}</strong>{list[0] && <span className="dash-laptop-headline">{list[0].message}</span>}<ChevronDown aria-hidden/></button>
+    <button type="button" onClick={() => choose("alerts")} aria-pressed={open === "alerts"} aria-controls="dash-laptop-news-list"><Bell aria-hidden/><strong>{tr("Actionable Alerts")}</strong><span className="dash-alerts-count">{alerts.length}</span><ChevronDown aria-hidden/></button>
+    <button type="button" onClick={() => choose("approvals")} aria-pressed={open === "approvals"} aria-controls="dash-laptop-news-list"><CheckSquare aria-hidden/><strong>{tr("Approvals")}</strong>{reviews.length > 0 && <span className="dash-alerts-count">{reviews.length}</span>}<ChevronDown aria-hidden/></button>
+    <div id="dash-laptop-news-list" className="dash-glass-alert-list" tabIndex={0} aria-label={label} aria-live="polite">
+      {open === "alerts" && (alerts.length ? alerts.map((a) => <Link key={a.id} to={a.go.to} search={a.go.search} className={`dash-glass-alert is-${a.tone}`} title={a.title}><span aria-hidden>●</span><span className="dash-alert-copy">{a.title}</span><span className="dash-alert-action">{a.action}<span aria-hidden> →</span></span></Link>) : <p>{tr("No urgent alerts right now")}</p>)}
+      {open === "announcements" && (list.length ? list.map((a) => <div key={a.id} className="dash-glass-alert is-info" title={a.message}><span aria-hidden>●</span><span className="dash-alert-copy">{a.message}</span></div>) : <p>{tr("No announcements right now")}</p>)}
+      {open === "approvals" && (reviews.length ? reviews.map((a) => <Link key={a.id} to="/sales" search={{ menu: "Alerts" }} className="dash-glass-alert is-warn" title={a.text}><span aria-hidden>●</span><span className="dash-alert-copy">{a.text}</span><span className="dash-alert-action">{tr("Review")}<span aria-hidden> →</span></span></Link>) : <p>{tr("Nothing to review")}</p>)}
+    </div>
   </div>;
 }

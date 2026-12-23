@@ -85,7 +85,7 @@ export function journal(s: ErpState): Entry[] {
   const adjusted = new Map<string, number>();
   (s.stockAdjustments ?? []).forEach((r) => r.lines.forEach((l) => adjusted.set(`${r.ref}|${l.productId}`, Math.sign(l.delta))));
   s.movements.forEach((m) => {
-    if (m.variantSplitId) return; // Same units and cost, assigned to their variant records.
+    if (m.variantSplitId || m.stockHold) return; // Same units and cost, assigned to their variant records.
     const p = s.products.find((x) => x.id === m.productId); const v = Math.abs(m.qty) * (p?.buy ?? 0);
     const linked = m.source?.startsWith("PO") || m.source?.startsWith("PRT") || m.type === "SALE" || (m.source !== undefined && saleReturns.has(m.source)) || m.type.startsWith("TRANSFER");
     if (linked || !v) return;

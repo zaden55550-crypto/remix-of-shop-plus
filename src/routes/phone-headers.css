@@ -1,0 +1,106 @@
+/* ===== PHONE HEADERS, TABS AND SHOPBOT (owner, 2026-12-23) — phones held upright only =====
+   Apps page: the logo, Wi-Fi in a glass circle, the business name, bell, theme and a slightly larger avatar (no "DataQuill Solutions"
+   text); ERP trial and Sample as edge tabs on the left and right, whose details open on one row between them; a smaller ShopBot.
+   App screens drawn in the laptop frame: the header is drawn larger so it reads at phone size, with a smaller Apps pill and Wi-Fi
+   and a slightly larger avatar; the ERP trial / Sample edge tabs read at phone size and open on one row. Laptops, iPads and phones
+   held sideways are unchanged. */
+
+/* ---- Apps page on a phone (laptop picture, 1280 CSS px wide) ---- */
+@media (orientation: portrait) and (max-width: 1400px) {
+  html.apps-phone-compact.scaled-laptop-layout:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-apps):not(#dq-ph6) .apps-glass .apps-brand { display: none !important; }
+  html.apps-phone-compact.scaled-laptop-layout:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-apps):not(#dq-ph6) .apps-glass .apps-header-side { gap: 14px !important; }
+  html.apps-phone-compact.scaled-laptop-layout:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-apps):not(#dq-ph6) .apps-glass button[aria-label="Connection status"] {
+    width: 86px !important; height: 86px !important; min-width: 86px !important; padding: 0 !important; justify-content: center !important;
+    border-radius: 50% !important; border: 2px solid rgb(190 215 255 / .38) !important;
+    background: linear-gradient(155deg, rgb(61 111 187 / .3), transparent 64%), rgb(27 47 78 / .78) !important;
+    box-shadow: inset 0 2px 0 rgb(255 255 255 / .24), 0 6px 18px rgb(2 6 23 / .3) !important;
+  }
+  html.apps-phone-compact.scaled-laptop-layout:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-apps):not(#dq-ph6) .apps-glass button[aria-label="Connection status"] svg { width: 48px !important; height: 48px !important; }
+  html.apps-phone-compact.scaled-laptop-layout:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-apps):not(#dq-ph6) .apps-glass .apps-shop-name { font-size: 28px !important; letter-spacing: .5px !important; }
+  html.apps-phone-compact.scaled-laptop-layout:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-apps):not(#dq-ph6) .apps-glass .apps-gbtn-profile { width: 78px !important; height: 78px !important; min-width: 78px !important; min-height: 78px !important; }
+  html.apps-phone-compact.scaled-laptop-layout:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-apps):not(#dq-ph6) .apps-glass .apps-gbtn-profile svg { width: 50px !important; height: 50px !important; }
+
+  /* ERP trial (left edge) and Sample (right edge); the open one's details on one row between them */
+  html.apps-phone-compact.scaled-laptop-layout:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-apps):not(#dq-ph6) .apps-account-area {
+    position: relative; display: flex; align-items: center; min-height: 66px; margin: 8px -14px 0 !important;
+  }
+  html.apps-phone-compact.scaled-laptop-layout:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-apps):not(#dq-ph6) .apps-account-handles {
+    display: flex !important; position: absolute; inset: 0; align-items: center; justify-content: space-between; pointer-events: none;
+  }
+  html.apps-phone-compact.scaled-laptop-layout:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-apps):not(#dq-ph6) .apps-account-handle {
+    pointer-events: auto; display: inline-flex; align-items: center; gap: 6px; height: 58px; padding: 0 18px; border: 2px solid rgb(255 255 255 / .35);
+    border-radius: 0 999px 999px 0; border-left: 0; background: linear-gradient(#f59e0b, #c2410c); color: #fff; font-size: 28px !important; font-weight: 800; white-space: nowrap; width: auto !important;
+  }
+  html.apps-phone-compact.scaled-laptop-layout:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-apps):not(#dq-ph6) .apps-account-handle.is-sample {
+    flex-direction: row-reverse; border-radius: 999px 0 0 999px; border: 2px solid rgb(255 255 255 / .35); border-right: 0;
+  }
+  html.apps-phone-compact.scaled-laptop-layout:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-apps):not(#dq-ph6) .apps-account-handle svg { width: 30px; height: 30px; transform: rotate(-90deg); }
+  html.apps-phone-compact.scaled-laptop-layout:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-apps):not(#dq-ph6) .apps-account-handle.is-sample svg { transform: rotate(90deg); }
+  html.apps-phone-compact.scaled-laptop-layout:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-apps):not(#dq-ph6) .apps-account-handle[aria-expanded="true"] svg { transform: rotate(90deg); }
+  html.apps-phone-compact.scaled-laptop-layout:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-apps):not(#dq-ph6) .apps-account-handle.is-sample[aria-expanded="true"] svg { transform: rotate(-90deg); }
+  html.apps-phone-compact.scaled-laptop-layout:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-apps):not(#dq-ph6) .apps-account-details-row {
+    display: flex !important; flex-direction: row !important; flex-wrap: nowrap; justify-content: center; align-items: center; gap: 10px !important;
+    width: 100%; padding-inline: 190px; min-width: 0;
+  }
+  html.apps-phone-compact.scaled-laptop-layout:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-apps):not(#dq-ph6) .apps-account-detail[data-open="false"] { display: none !important; }
+  html.apps-phone-compact.scaled-laptop-layout:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-apps):not(#dq-ph6) .apps-account-detail {
+    display: flex !important; flex-wrap: nowrap; align-items: center; justify-content: center; gap: 12px; min-height: 58px !important; min-width: 0;
+    padding: 0 14px !important; border-radius: 999px; font-size: 24px !important; white-space: nowrap; flex: none !important;
+    border: 2px solid rgb(190 215 255 / .3); background: linear-gradient(155deg, rgb(61 111 187 / .3), transparent 64%), rgb(27 47 78 / .85);
+  }
+  html.apps-phone-compact.scaled-laptop-layout:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-apps):not(#dq-ph6) .apps-account-detail :is(button, strong, span) { white-space: nowrap; flex: none; font-size: inherit !important; }
+  html.apps-phone-compact.scaled-laptop-layout:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-apps):not(#dq-ph6) .apps-account-detail button { padding: 4px 16px !important; border-radius: 999px; background: #16a34a !important; color: #fff !important; text-decoration: none !important; }
+  html.apps-phone-compact.scaled-laptop-layout:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-apps):not(#dq-ph6) .apps-account-detail .apps-sample-exit { background: #dc2626 !important; }
+
+  /* A smaller ShopBot on the Apps page */
+  html.apps-phone-compact.scaled-laptop-layout:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-apps):not(#dq-ph6) body:has(.apps-glass) > .shopbot-fab .shopbot-fab-orb { width: 96px !important; height: 96px !important; }
+  html.apps-phone-compact.scaled-laptop-layout:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-apps):not(#dq-ph6) body:has(.apps-glass) > .shopbot-fab .shopbot-fab-label { font-size: 26px !important; padding: 3px 11px !important; }
+}
+
+/* ---- App screens in the laptop frame on an upright phone ---- */
+@media (orientation: portrait) and (max-aspect-ratio: 10/16) {
+  :root.in-canvas:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-ph6) .shop-app .dash-header.app-header-bar { zoom: 2.3; }
+  :root.in-canvas:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-ph6) .shop-app .dash-header.app-header-bar .dash-apps { zoom: .82; }
+  :root.in-canvas:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-ph6) .shop-app .dash-header.app-header-bar button[aria-label="Connection status"] { zoom: .82; padding-inline: 4px !important; }
+  :root.in-canvas:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-ph6) .shop-app .dash-header.app-header-bar button[aria-label="Connection status"] > span { display: none !important; }
+  :root.in-canvas:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-ph6) .shop-app .dash-header.app-header-bar .dash-avatar { zoom: 1.2; }
+  :root.in-canvas:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-ph6) .shop-app .dash-header.app-header-bar :is(.app-header-module, .dash-divider) { display: none !important; }
+
+  /* ERP trial (left edge) · the open one's details · Sample (right edge), all on one row at phone size */
+  :root.in-canvas:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-ph6) [data-erp-account-layout] .erp-account-tabs {
+    zoom: 2.4; display: grid !important; grid-template-columns: auto minmax(0, 1fr) auto !important; grid-template-rows: auto !important;
+    align-items: center !important; gap: 0 4px !important; margin: 2px 0 !important;
+  }
+  :root.in-canvas:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-ph6) [data-erp-account-layout] .erp-account-tabs .app-account-tab { grid-row: 1 !important; transform: none !important; }
+  :root.in-canvas:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-ph6) [data-erp-account-layout] .erp-account-tabs .app-account-tab.is-trial { grid-column: 1 !important; justify-self: start !important; }
+  :root.in-canvas:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-ph6) [data-erp-account-layout] .erp-account-tabs .app-account-tab.is-sample { grid-column: 3 !important; justify-self: end !important; }
+  :root.in-canvas:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-ph6) [data-erp-account-layout] .erp-account-tabs .app-account-details {
+    grid-row: 1 !important; grid-column: 2 !important; justify-self: center; display: flex !important; flex-wrap: nowrap !important; justify-content: center !important;
+    gap: 6px !important; margin: 0 !important; padding: 1px 8px !important; max-width: 100%; overflow: hidden; white-space: nowrap; font-size: 9px !important;
+    border-radius: 999px !important; background: linear-gradient(155deg, rgb(61 111 187 / .3), transparent 64%), rgb(27 47 78 / .9) !important; color: #fff !important;
+  }
+  :root.in-canvas:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-ph6) [data-erp-account-layout] .erp-account-tabs .app-account-details > * { flex: none; white-space: nowrap; font-size: inherit !important; }
+  :root.in-canvas:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-ph6) [data-erp-account-layout] .erp-account-tabs .app-account-details a { padding: 0 6px; border-radius: 999px; background: #16a34a; color: #fff !important; text-decoration: none !important; }
+  :root.in-canvas:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-ph6) [data-erp-account-layout] .erp-account-tabs .app-account-details.is-sample a[href="/"] { background: #dc2626; }
+}
+
+/* ---- Phone Dashboard header: a smaller Apps pill and Wi-Fi, a slightly larger avatar ---- */
+:root:root:root:root:not(#dq-dash):not(#dq-pd):not(#dq-pd2):not(#dq-ph6) .pdash .pd-apps { height: 30px; padding: 0 10px 0 7px; gap: 4px; font-size: 13px !important; }
+.pdash .pd-apps svg { width: 14px !important; height: 14px !important; }
+.pdash .pd-conn { width: 26px; height: 26px; }
+.pdash .pd-conn svg { width: 15px; height: 15px; }
+:root:root:root:root:not(#dq-dash):not(#dq-pd):not(#dq-pd2):not(#dq-ph6) .pdash .pd-avatar { width: 42px; height: 42px; font-size: 15px !important; }
+
+/* ---- Phone Dashboard: ERP trial (left) and Sample (right) as edge tabs; the open one's details on one row between them ---- */
+.pd-edge { position: relative; display: flex; align-items: center; justify-content: center; min-height: 26px; margin: 0 -7px; }
+:root:root:root:root:not(#dq-dash):not(#dq-pd):not(#dq-pd2):not(#dq-ph6) .pdash .pd-edge-tab {
+  position: absolute; top: 50%; translate: 0 -50%; display: inline-flex; align-items: center; gap: 3px; height: 24px; padding: 0 9px;
+  border: 1px solid rgb(255 255 255 / .35); background: linear-gradient(#f59e0b, #c2410c); color: #fff; font-size: 12px; font-weight: 800 !important; white-space: nowrap;
+}
+.pdash .pd-edge-tab.is-trial { left: 0; border-left: 0; border-radius: 0 999px 999px 0; }
+.pdash .pd-edge-tab.is-sample { right: 0; border-right: 0; border-radius: 999px 0 0 999px; }
+.pdash .pd-edge-row { display: flex; flex-wrap: nowrap; align-items: center; justify-content: center; gap: 5px; max-width: calc(100% - 150px); min-width: 0; height: 24px; padding: 0 6px;
+  border-radius: 999px; border: 1px solid var(--pd-edge); background: var(--pd-panel); overflow: hidden; white-space: nowrap; font-size: 10.5px; }
+.pdash .pd-edge-row > * { flex: none; white-space: nowrap; }
+.pdash .pd-edge-row :is(a, button) { padding: 2px 6px; border-radius: 999px; background: #16a34a !important; color: #fff !important; font-size: 10.5px; }
+.pdash .pd-edge-row .is-exit { background: #dc2626 !important; }

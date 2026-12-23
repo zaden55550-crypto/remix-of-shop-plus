@@ -86,7 +86,7 @@
   :root:not(#dq-dash) .dashboard-screen:not(.is-compact-dashboard) .dash-glass-alert-title { grid-column:1 / -1; display:flex; align-items:center; gap:.5em; font-size:1.22em; font-weight:700; }
   :root:not(#dq-dash) .dashboard-screen:not(.is-compact-dashboard) .dash-glass-alert-title svg { width:1.3em; color:#ff4266; }
   :root:not(#dq-dash) .dashboard-screen:not(.is-compact-dashboard) .dash-laptop-news > button { font-size:.95em; padding:.25em .45em !important; background:#09223c !important; }
-  :root:not(#dq-dash) .dashboard-screen:not(.is-compact-dashboard) .dash-laptop-news > button[aria-expanded='true'] { background:#086b3b !important; }
+  :root:not(#dq-dash) .dashboard-screen:not(.is-compact-dashboard) .dash-laptop-news > button:is([aria-expanded='true'],[aria-pressed='true']) { background:#086b3b !important; }
   :root:not(#dq-dash) .dashboard-screen:not(.is-compact-dashboard) .dash-glass-alert-list { grid-column:1 / -1; display:flex; flex-direction:column; gap:.2em; padding-right:5.8em; }
   :root:not(#dq-dash) .dashboard-screen:not(.is-compact-dashboard) .dash-glass-alert { display:flex; align-items:center; gap:.6em; padding:.18em .5em; border:1px solid #164766; border-radius:.4em; background:#061628; color:white; text-decoration:none; }
   :root:not(#dq-dash) .dashboard-screen:not(.is-compact-dashboard) .dash-glass-alert > span:first-child { color:#ffd631; }

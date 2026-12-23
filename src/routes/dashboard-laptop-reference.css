@@ -325,7 +325,7 @@
 
 :root.dark:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference :is(
   .dash-wb-tile, .dash-wb-footer-link, .dash-wb-net, .dash-loc-counts > span,
-  .dash-laptop-news > button:not([aria-expanded="true"]), .dash-tx-tab:not(.is-on)
+  .dash-laptop-news > button:not([aria-expanded="true"],[aria-pressed="true"]), .dash-tx-tab:not(.is-on)
 ) {
   background: var(--dash-dark-glass) !important;
 }
@@ -990,7 +990,7 @@ body:has(.dashboard-screen) .shopbot-fab .shopbot-fab-orb {
     min-width: 0;
   }
   /* Each open panel starts at the inner edge of its own handle. */
-  html.laptop-layout:not(.scaled-laptop-layout):not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-main:has(> .dash-edge-row) {
+  html.laptop-layout:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-main:has(> .dash-edge-row) {
     --edge-tab-width: 4.5rem;
     --edge-overhang: .5em;
     & > .dash-edge-row {
@@ -1003,7 +1003,7 @@ body:has(.dashboard-screen) .shopbot-fab .shopbot-fab-orb {
       width: var(--edge-tab-width) !important;
     }
   }
-  html.laptop-layout:not(.scaled-laptop-layout):not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-main:has(> .dash-edge-row):has(> .dash-reveals) {
+  html.laptop-layout:not(#dq-dash):not(#dq-weight) .dashboard-screen.is-laptop-reference .dash-main:has(> .dash-edge-row):has(> .dash-reveals) {
     grid-template-rows: auto auto minmax(0, 1.18fr) minmax(0, .92fr) !important;
     grid-template-areas:
       "kpis kpis kpis kpis"
@@ -1070,11 +1070,88 @@ body:has(.dashboard-screen) .shopbot-fab .shopbot-fab-orb {
   .dash-pay, .dash-phone-payment, .dash-pay-table thead th, .dash-phone-pay-list th,
   .dash-pay-header-total, .dash-phone-totals > *,
   .dash-working, .dash-phone-working, .dash-wb-tile, .dash-wb-total,
-  .dash-phone-owed > *, .dash-laptop-news > button:not([aria-expanded="true"]),
+  .dash-phone-owed > *, .dash-laptop-news > button:not([aria-expanded="true"],[aria-pressed="true"]),
   .dash-wb-foot > *, .dash-locations, .dash-loc-table tbody, .dash-loc-counts > span,
   .dash-laptop-news, .dash-glass-alert, .dash-laptop-news-panel, .dash-tx,
   .dash-tx-row.is-head, .dash-loc-table thead th, .dash-period-pill, .dash-period-cal,
   .dash-alerts, .dash-ticker
 ) {
   background: var(--dash-dark-glass) !important;
+}
+
+/* ===== UPRIGHT CANVAS: THE LAPTOP DASHBOARD, STRETCHED TALLER (owner, 2026-12-22) =====
+   A phone or tablet held upright draws the laptop Dashboard in a 1280px frame as tall as its screen (canvas-frame.ts). Instead of
+   showing more rows, every part keeps about the laptop's share of the height and grows into it: taller KPI cards, taller Working
+   Balance and payment rows, the seven shops and seven recent transactions filling the bottom cards (more scroll inside), so the
+   page ends with the Recent Transactions card as the laptop does. The writing is a little larger. Held sideways, nothing here applies. */
+@media (orientation: portrait) {
+  :root.in-canvas:not(#dq-dash):not(#dq-weight):not(#dq-neon):not(#dq-neon2):not(#dq-tall) .dashboard-screen:not(.is-compact-dashboard) { --d-fs: 13px !important; }
+  :root.in-canvas:not(#dq-dash):not(#dq-weight):not(#dq-neon):not(#dq-neon2):not(#dq-tall) .dashboard-screen:not(.is-compact-dashboard) .dash-main {
+    grid-template-rows: minmax(0, .17fr) auto minmax(0, 1.1fr) minmax(0, 1fr) !important;
+    row-gap: 1em !important;
+  }
+  /* Every card fills its row exactly (no taller than the row, so the page never runs past the screen). */
+  :root.in-canvas:not(#dq-dash):not(#dq-weight):not(#dq-neon):not(#dq-neon2):not(#dq-tall) .dashboard-screen:not(.is-compact-dashboard) :is(.dash-kpis, .dash-grid, .dash-laptop-news, .dash-locations, .dash-tx) {
+    height: auto !important; max-height: none !important; min-height: 0 !important; align-self: stretch !important;
+  }
+  :root.in-canvas:not(#dq-dash):not(#dq-weight):not(#dq-neon):not(#dq-neon2):not(#dq-tall) .dashboard-screen:not(.is-compact-dashboard) :is(.dash-grid, .dash-kpis) { grid-template-rows: minmax(0, 1fr) !important; align-items: stretch !important; }
+  :root.in-canvas:not(#dq-dash):not(#dq-weight):not(#dq-neon):not(#dq-neon2):not(#dq-tall) .dashboard-screen:not(.is-compact-dashboard) .dash-kpis { font-size: .95em !important; }
+  :root.in-canvas:not(#dq-dash):not(#dq-weight):not(#dq-neon):not(#dq-neon2):not(#dq-tall) .dashboard-screen:not(.is-compact-dashboard) :is(.dash-kpis > *, .dash-kpis .dash-kpi) { height: 100% !important; max-height: none !important; }
+  :root.in-canvas:not(#dq-dash):not(#dq-weight):not(#dq-neon):not(#dq-neon2):not(#dq-tall) .dashboard-screen:not(.is-compact-dashboard) .dash-kpi-value { font-size: 1.35em !important; }
+  /* Working Balance: the account tiles share the card's height. */
+  :root.in-canvas:not(#dq-dash):not(#dq-weight):not(#dq-neon):not(#dq-neon2):not(#dq-tall) .dashboard-screen:not(.is-compact-dashboard) .dash-wb-scroll { max-height: none !important; height: auto !important; grid-auto-rows: minmax(2.6em, 1fr) !important; grid-template-rows: none !important; align-content: stretch !important; }
+  :root.in-canvas:not(#dq-dash):not(#dq-weight):not(#dq-neon):not(#dq-neon2):not(#dq-tall) .dashboard-screen:not(.is-compact-dashboard) .dash-wb-list .dash-wb-tile { min-height: 0 !important; height: auto !important; font-size: 1em !important; }
+  /* Payment methods: the table's rows share the height. */
+  :root.in-canvas:not(#dq-dash):not(#dq-weight):not(#dq-neon):not(#dq-neon2):not(#dq-tall) .dashboard-screen:not(.is-compact-dashboard) .dash-pay-list > .dash-pay-table { height: 100% !important; }
+  :root.in-canvas:not(#dq-dash):not(#dq-weight):not(#dq-neon):not(#dq-neon2):not(#dq-tall) .dashboard-screen:not(.is-compact-dashboard) .dash-pay-table thead tr { height: 2.2em !important; }
+  /* Shops and Recent Transactions: seven and eight rows fill their cards; the heading row keeps its size. */
+  :root.in-canvas:not(#dq-dash):not(#dq-weight):not(#dq-neon):not(#dq-neon2):not(#dq-tall) .dashboard-screen:not(.is-compact-dashboard) :is(.dash-loc-table, .dash-tx-table) { container-type: size; }
+  /* The size container scopes the row numbers, so they restart inside it. */
+  :root.in-canvas:not(#dq-dash):not(#dq-weight):not(#dq-neon):not(#dq-neon2):not(#dq-tall) .dashboard-screen:not(.is-compact-dashboard) .dash-tx-column { counter-reset: dashboard-transactions; }
+  :root.in-canvas:not(#dq-dash):not(#dq-weight):not(#dq-neon):not(#dq-neon2):not(#dq-tall) .dashboard-screen:not(.is-compact-dashboard) .dash-loc-table tbody tr { height: calc((100cqh - 2.4em) / 7) !important; }
+  :root.in-canvas:not(#dq-dash):not(#dq-weight):not(#dq-neon):not(#dq-neon2):not(#dq-tall) .dashboard-screen:not(.is-compact-dashboard) .dash-tx-row:not(.is-head) { min-height: calc((100cqh - 2.6em) / 7) !important; height: calc((100cqh - 2.6em) / 7) !important; }
+  :root.in-canvas:not(#dq-dash):not(#dq-weight):not(#dq-neon):not(#dq-neon2):not(#dq-tall) .dashboard-screen:not(.is-compact-dashboard) .dash-tx-row.is-head { min-height: 2.4em !important; height: 2.4em !important; }
+  :root.in-canvas:not(#dq-dash):not(#dq-weight):not(#dq-neon):not(#dq-neon2):not(#dq-tall) .dashboard-screen:not(.is-compact-dashboard) .dash-glass-alert-list { font-size: 1.1em !important; }
+  /* Larger writing where the cells have room across. */
+  :root.in-canvas:not(#dq-dash):not(#dq-weight):not(#dq-neon):not(#dq-neon2):not(#dq-tall) .dashboard-screen:not(.is-compact-dashboard) .dash-wb-list .dash-wb-tile { font-size: 1.45em !important; }
+  :root.in-canvas:not(#dq-dash):not(#dq-weight):not(#dq-neon):not(#dq-neon2):not(#dq-tall) .dashboard-screen:not(.is-compact-dashboard) .dash-wb-list .dash-wb-tile :is(.dash-wb-tile-text > span:first-child, .dash-money, .dash-money-full) { font-size: 16px !important; }
+  :root.in-canvas:not(#dq-dash):not(#dq-weight):not(#dq-neon):not(#dq-neon2):not(#dq-tall) .dashboard-screen:not(.is-compact-dashboard) .dash-wb-list .dash-wb-tile .money-marker { font-size: 10px !important; }
+  :root.in-canvas:not(#dq-dash):not(#dq-weight):not(#dq-neon):not(#dq-neon2):not(#dq-tall) .dashboard-screen:not(.is-compact-dashboard) .dash-wb-list .dash-wb-tile > svg { width: 1.6em !important; height: 1.6em !important; }
+  :root.in-canvas:not(#dq-dash):not(#dq-weight):not(#dq-neon):not(#dq-neon2):not(#dq-tall) .dashboard-screen:not(.is-compact-dashboard) .dash-loc-table :is(td, th) { font-size: 1.15em !important; }
+  /* Header (owner, 2026-12-22): as roomy as the Apps page header. Buttons, icons and writing about twice the laptop size; the shop
+     name a little smaller than the rest so everything fits on one line. */
+  :root.in-canvas:not(#dq-dash):not(#dq-weight):not(#dq-neon):not(#dq-neon2):not(#dq-tall) .dashboard-screen:not(.is-compact-dashboard) .dash-header { zoom: 1.9; padding-block: 1.7em !important; }
+  :root.in-canvas:not(#dq-dash):not(#dq-weight):not(#dq-neon):not(#dq-neon2):not(#dq-tall) .dashboard-screen:not(.is-compact-dashboard) .dash-header .dash-shop-pick { font-size: .86em !important; }
+  :root.in-canvas:not(#dq-dash):not(#dq-weight):not(#dq-neon):not(#dq-neon2):not(#dq-tall) .dashboard-screen:not(.is-compact-dashboard) .dash-header :is(.dash-hbtn, .dash-shop-pick, .dash-period-wrap) { font-weight: 800 !important; }
+  /* Bolder writing in every stretched card. */
+  :root.in-canvas:not(#dq-dash):not(#dq-weight):not(#dq-neon):not(#dq-neon2):not(#dq-tall) .dashboard-screen:not(.is-compact-dashboard) :is(.dash-main [role=cell], .dash-main [role=cell] *, .dash-loc-table td, .dash-loc-table td *, .dash-pay-table td, .dash-pay-table td *, .dash-pie-callouts *, .dash-wb-tile *, .dash-glass-alert-list *, .dash-loc-counts *, .dash-wb-foot *) { font-weight: 700 !important; }
+  :root.in-canvas:not(#dq-dash):not(#dq-weight):not(#dq-neon):not(#dq-neon2):not(#dq-tall) .dashboard-screen:not(.is-compact-dashboard) :is(.dash-tx-row.is-head, .dash-tx-row.is-head *, .dash-loc-table th, .dash-pay-table th) { font-weight: 800 !important; }
+  /* Recent Transactions: the seven rows in larger writing. */
+  :root.in-canvas:not(#dq-dash):not(#dq-weight):not(#dq-neon):not(#dq-neon2):not(#dq-tall) .dashboard-screen:not(.is-compact-dashboard) .dash-tx-row:not(.is-head) { font-size: 13.5px !important; }
+  :root.in-canvas:not(#dq-dash):not(#dq-weight):not(#dq-neon):not(#dq-neon2):not(#dq-tall) .dashboard-screen:not(.is-compact-dashboard) .dash-tx-row:not(.is-head) :is([role=cell], [role=cell] *:not(.money-marker)) { font-size: 13.5px !important; }
+  :root.in-canvas:not(#dq-dash):not(#dq-weight):not(#dq-neon):not(#dq-neon2):not(#dq-tall) .dashboard-screen:not(.is-compact-dashboard) .dash-tx-row:not(.is-head) .dash-tx-badge { font-size: 13.5px !important; padding: .2em .55em !important; }
+  :root.in-canvas:not(#dq-dash):not(#dq-weight):not(#dq-neon):not(#dq-neon2):not(#dq-tall) .dashboard-screen:not(.is-compact-dashboard) .dash-tx-row:not(.is-head) .money-marker { font-size: 10px !important; }
+  :root.in-canvas:not(#dq-dash):not(#dq-weight):not(#dq-neon):not(#dq-neon2):not(#dq-tall) .dashboard-screen:not(.is-compact-dashboard) .dash-tx-row.is-head { font-size: 13.5px !important; }
+  :root.in-canvas:not(#dq-dash):not(#dq-weight):not(#dq-neon):not(#dq-neon2):not(#dq-tall) .dashboard-screen:not(.is-compact-dashboard) .dash-tx-row.is-head > * { font-size: 13.5px !important; }
+  /* Shop Locations: larger again. */
+  :root.in-canvas:not(#dq-dash):not(#dq-weight):not(#dq-neon):not(#dq-neon2):not(#dq-tall) .dashboard-screen:not(.is-compact-dashboard) .dash-loc-table td { font-size: 15px !important; }
+  :root.in-canvas:not(#dq-dash):not(#dq-weight):not(#dq-neon):not(#dq-neon2):not(#dq-tall) .dashboard-screen:not(.is-compact-dashboard) .dash-loc-table td *:not(.money-marker) { font-size: inherit !important; }
+  :root.in-canvas:not(#dq-dash):not(#dq-weight):not(#dq-neon):not(#dq-neon2):not(#dq-tall) .dashboard-screen:not(.is-compact-dashboard) .dash-loc-counts { font-size: 1.2em !important; }
+  /* The payment shares under the doughnut, and the payment table. */
+  :root.in-canvas:not(#dq-dash):not(#dq-weight):not(#dq-neon):not(#dq-neon2):not(#dq-tall) .dashboard-screen:not(.is-compact-dashboard) .dash-pie-callouts { font-size: 12.5px !important; }
+  :root.in-canvas:not(#dq-dash):not(#dq-weight):not(#dq-neon):not(#dq-neon2):not(#dq-tall) .dashboard-screen:not(.is-compact-dashboard) .dash-pie-callouts * { font-size: inherit !important; }
+  :root.in-canvas:not(#dq-dash):not(#dq-weight):not(#dq-neon):not(#dq-neon2):not(#dq-tall) .dashboard-screen:not(.is-compact-dashboard) .dash-pay-table td { font-size: 13px !important; }
+  :root.in-canvas:not(#dq-dash):not(#dq-weight):not(#dq-neon):not(#dq-neon2):not(#dq-tall) .dashboard-screen:not(.is-compact-dashboard) .dash-pay-table td *:not(.money-marker):not(.dash-nonc) { font-size: inherit !important; }
+  /* Reconciliations, Cash Closing and Transfers: larger, inside their boxes. */
+  :root.in-canvas:not(#dq-dash):not(#dq-weight):not(#dq-neon):not(#dq-neon2):not(#dq-tall) .dashboard-screen:not(.is-compact-dashboard) .dash-working :is(.dash-recon-button, .dash-wb-shortcut, .dash-phone-actions button) { font-size: 15px !important; font-weight: 800 !important; padding-block: .45em !important; }
+  :root.in-canvas:not(#dq-dash):not(#dq-weight):not(#dq-neon):not(#dq-neon2):not(#dq-tall) .dashboard-screen:not(.is-compact-dashboard) .dash-working :is(.dash-recon-button, .dash-wb-shortcut, .dash-phone-actions button) .dash-action-icon { width: 1.5em !important; height: 1.5em !important; }
+  :root.in-canvas:not(#dq-dash):not(#dq-weight):not(#dq-neon):not(#dq-neon2):not(#dq-tall) .dashboard-screen:not(.is-compact-dashboard) .dash-wb-foot { font-size: 1.15em !important; }
+  /* The seven columns share the row so Amount always shows; long shop names and details end in "…". */
+  :root.in-canvas:not(#dq-dash):not(#dq-weight):not(#dq-neon):not(#dq-neon2):not(#dq-tall) .dashboard-screen:not(.is-compact-dashboard) .dash-tx-row { grid-template-columns: 1.6em 6.9em minmax(0, 1.15fr) 6.8em minmax(0, 1fr) minmax(0, .55fr) 7em !important; }
+  :root.in-canvas:not(#dq-dash):not(#dq-weight):not(#dq-neon):not(#dq-neon2):not(#dq-tall) .dashboard-screen:not(.is-compact-dashboard) .dash-tx-row > [role=cell] { min-width: 0 !important; overflow: hidden !important; text-overflow: ellipsis !important; white-space: nowrap !important; }
+  :root.in-canvas:not(#dq-dash):not(#dq-weight):not(#dq-neon):not(#dq-neon2):not(#dq-tall) .dashboard-screen:not(.is-compact-dashboard) .dash-kpi-label { font-size: 1.3em !important; font-weight: 800 !important; }
+  :root.in-canvas:not(#dq-dash):not(#dq-weight):not(#dq-neon):not(#dq-neon2):not(#dq-tall) .dashboard-screen:not(.is-compact-dashboard) .dash-glass-alert-list { font-size: 1.3em !important; }
+  :root.in-canvas:not(#dq-dash):not(#dq-weight):not(#dq-neon):not(#dq-neon2):not(#dq-tall) .dashboard-screen:not(.is-compact-dashboard) :is(.dash-panel-title, .dash-balances-label) { font-size: 1.2em !important; font-weight: 800 !important; }
+  :root.in-canvas:not(#dq-dash):not(#dq-weight):not(#dq-neon):not(#dq-neon2):not(#dq-tall) .dashboard-screen:not(.is-compact-dashboard) .dash-tx-row { padding-right: 1em !important; }
+  :root.in-canvas:not(#dq-dash):not(#dq-weight):not(#dq-neon):not(#dq-neon2):not(#dq-tall) .dashboard-screen:not(.is-compact-dashboard) .dash-tx-row .dash-tx-when { padding-right: 0 !important; }
 }

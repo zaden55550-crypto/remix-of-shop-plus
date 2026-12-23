@@ -2,6 +2,10 @@ import { useEffect, useState } from "react";
 export type Branch = { name: string; location: string };
 export type SettingsConfig = { taxPin: string; country: string; city: string; website: string; description: string; branches: Branch[]; businessType: string; location: string; owner: string; phone: string; hours: string; receiptFooter: string; timezone: string; dateFormat: string; timeFormat: string; numberFormat: string; searchBarcodes: boolean; paper: string; copies: number; autoPrint: boolean; autosave: boolean; offline: boolean; autoSync: boolean; autoRetry: boolean; interfaceScale: number; textScale: number; iconScale: number; spacingScale: number; lowStock: number; notifications: boolean; lowStockAlerts: boolean; aiOn: boolean; aiBusiness: boolean; aiSummaries: boolean; aiTrends: boolean; aiGuidance: boolean; aiRecommendations: boolean; aiActions: boolean; hiddenApps: string[]; liveReceipt: boolean; features: Record<string, boolean>;
   /** Missing follows business recommendations. An empty list is an owner's explicit choice. */
+  tradeProfile?: string;
+  compactInventory?: boolean;
+  conversionPresets?: { source: string; qty: string; outs: { productId: string; qty: string }[] }[];
+  inventoryAlerts?: {expiry:number;delay:number;pending:boolean};
   inventoryShortcuts?: string[] | undefined;
   /** Stock In and Stock Out choices (Inventory › Configuration › Stock Setup). Left out: every column shown and approval required. */
   stockDocs?: { batches?: boolean | undefined; units?: boolean | undefined; ordered?: boolean | undefined; approval?: boolean | undefined; reasons?: string[] | undefined } | undefined;

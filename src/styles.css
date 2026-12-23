@@ -5652,7 +5652,7 @@ header.sticky.top-0 {
    near-solid background where blur is barely visible but costs a GPU layer each, so they
    switch to a denser frosted fill instead. Desktop is unchanged. */
 @media (hover: none) and (pointer: coarse) {
-  :root
+  :root:not(.scaled-laptop-layout)
     :is(
       .inventory-box,
       .inventory-panel,
@@ -5666,7 +5666,7 @@ header.sticky.top-0 {
     -webkit-backdrop-filter: none !important;
   }
 
-  :root :is(.inventory-box, .inventory-panel, .settings-panel, .bp-card, .kpi-item) {
+  :root:not(.scaled-laptop-layout) :is(.inventory-box, .inventory-panel, .settings-panel, .bp-card, .kpi-item) {
     background: var(--glass-surface-strong) !important;
   }
 }
@@ -8457,7 +8457,7 @@ table {
 
 /* 5. Phones and tablets: same look, denser fill, no per-card blur (menus and bars keep theirs) */
 @media (hover: none) and (pointer: coarse) {
-  :root.dark
+  :root.dark:not(.scaled-laptop-layout)
     :is(
       .inventory-box,
       .inventory-panel,
@@ -13742,7 +13742,7 @@ body:has(.erp-account-tabs[data-sample]) > :is(.sample-tab, .sample-bar) {
     gap: 2px !important;
     padding-block: 4px !important;
   }
-  .inventory-app[data-products-stock] .pw-list-controls:where(.laptop-layout, .laptop-layout *) { flex: none; align-self: stretch; min-width: 0; line-height: 1.2; }
+  .inventory-app .pw-list-controls:where(.laptop-layout, .laptop-layout *) { flex: none; align-self: stretch; min-width: 0; line-height: 1.2; }
   .inventory-app[data-products-stock] .pw-table-scroll:where(.laptop-layout, .laptop-layout *) { flex: 1 1 0; min-height: 0; min-width: 0; max-width: 100%; overflow: auto; overscroll-behavior: contain; }
   .inventory-app[data-products-stock] .pw-table th:where(.laptop-layout, .laptop-layout *) {
     position: sticky;
@@ -13787,7 +13787,8 @@ body:has(.erp-account-tabs[data-sample]) > :is(.sample-tab, .sample-bar) {
   :root:not(#dq-dash) .inventory-app .inv-overview .inv-low:where(.laptop-layout, .laptop-layout *) { padding-bottom: 4px; }
   .inventory-app .inv-overview .inv-low-text:where(.laptop-layout, .laptop-layout *) { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .65em; min-width: 0; }
   .inventory-app .inv-overview .inv-status:where(.laptop-layout, .laptop-layout *) { font-size: 10px !important; }
-  :root:not(#dq-dash) .inventory-app[data-products-stock] .pw-table :is(th, td):not(.pw-c-check):not(.pw-c-action):where(.laptop-layout, .laptop-layout *) { font-size: 12px !important; }
+  .inventory-app:where(.laptop-layout, .laptop-layout *) { --inv-list-size: 12px; }
+  :root:not(#dq-dash) .inventory-app[data-products-stock] .pw-table :is(th, td):not(.pw-c-check):not(.pw-c-action):where(.laptop-layout, .laptop-layout *) { font-size: var(--inv-list-size) !important; }
   :root:not(#dq-dash) .inventory-app[data-products-stock] .pw-table thead th:not(.pw-c-check):where(.laptop-layout, .laptop-layout *) {
     font-size: 13px !important;
   }
@@ -14656,7 +14657,7 @@ body:has(.erp-account-tabs[data-sample]) > :is(.sample-tab, .sample-bar) {
   :is(.dash-kpi-label, .dash-kpi-value, .dash-kpi-body, .inv-kpi-label, .inv-kpi-value) {
   font-size: var(--inv-kpi);
 }
-/* All Products' table reads the same tokens. */
+/* All Products table and shared Inventory control sizes. */
 :root:root:root:root:root:root:root:root
   .shop-app.inventory-app
   .pw-table
@@ -14692,7 +14693,7 @@ body:has(.erp-account-tabs[data-sample]) > :is(.sample-tab, .sample-bar) {
   :root:root:root:root:root:root:root:root
     .shop-app.inventory-app
     > :is(.inventory-content, .glass-overlay)
-    :is(.pw-btn, .inventory-save, .inventory-add-named) {
+    :is(.pw-btn, .rt-main, .rt-edit .sd-btn, .inventory-save, .inventory-add-named) {
     min-height: 37px;
     font-size: var(--inv-control);
   }
@@ -16317,7 +16318,7 @@ body::after {
   .dash-phone-owed > *, .dash-phone-actions > *, .dash-desk > *,
   .dash-wb-shortcut, .dash-wb-owed, .dash-wb-tile, .dash-wb-footer-link,
   .dash-loc-counts > *,
-  .dash-tx-tab:not(.is-on), .dash-laptop-news > button:not([aria-expanded="true"])
+  .dash-tx-tab:not(.is-on), .dash-laptop-news > button:not([aria-expanded="true"],[aria-pressed="true"])
 ):not(.print-area, .receipt-paper, .glass-page-body *) {
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
@@ -28426,7 +28427,7 @@ html.vp-switching, html.vp-switching body { visibility: hidden !important; }
 @media (min-width: 1100px) {
   :root:root:root:not(#dq-dash) body .inventory-app[data-products-stock] .pw-table-card:where(.laptop-layout, .laptop-layout *) { padding-bottom: 3px !important; }
   :root:root:root:not(#dq-dash) body .inventory-app[data-products-stock] .pw-table-scroll:where(.laptop-layout, .laptop-layout *) { padding-bottom: 48px; scroll-padding-bottom: 48px; }
-  :root:root:root:not(#dq-dash) .inventory-app[data-products-stock] .pw-list-controls .pw-stock-chip:where(.laptop-layout, .laptop-layout *) {
+  :root:root:root:not(#dq-dash) .inventory-app .pw-list-controls .pw-stock-chip:where(.laptop-layout, .laptop-layout *) {
     font-size: inherit !important; height: 1.75em !important; min-height: 0 !important; padding-block: 0 !important; line-height: 1 !important; width: auto !important;
   }
   :root:root:root:not(#dq-dash) .inventory-app[data-products-stock] .pw-table tbody td:where(.laptop-layout, .laptop-layout *) { padding-block: 1px !important; }
@@ -28748,7 +28749,7 @@ html.scaled-laptop-layout .turn-sideways button { padding: 10px 22px; font-size:
 /* ===== INVENTORY ONE-ROW TOOLBARS (owner, 2026-12-22) =====
    All Products: search + scan · product count · All / Low / Out of Stock · Add Product, Import, Share, all on one row; the three
    actions read larger than the filter buttons. Stock In / Out / History / Adjustment: the title and its description sit side by side,
-   and the search and filters share one row (Stock Out's status buttons and Record Stock Out sit at the right of the title row). */
+   and the search and filters share one row below the title. */
 :root:root:root:root:not(#dq-dash):not(#dq-row) .shop-app .pw-toolbar { flex-wrap: nowrap !important; align-items: center !important; }
 :root:root:root:root:not(#dq-dash):not(#dq-row) .shop-app .pw-toolbar > .pw-search { flex: 1 1 14em !important; min-width: 11em !important; }
 :root:root:root:root:not(#dq-dash):not(#dq-row) .shop-app .pw-toolbar > .pw-toolbar-filters {
@@ -28763,8 +28764,6 @@ html.scaled-laptop-layout .turn-sideways button { padding: 10px 22px; font-size:
 
 .sd-head > div:first-child { display: flex; align-items: baseline; gap: .3em .9em; flex-wrap: wrap; min-width: 0; }
 .sd-head > div:first-child p { margin: 0; }
-.sd-head-actions { display: flex; align-items: center; gap: .5em; min-width: 0; }
-.sd-head-actions .sd-chips { flex: 0 1 auto; }
 .sd-toolbar.is-one-row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; padding-bottom: 2px; }
 .sd-toolbar.is-one-row > .sd-search { flex: 1 1 14em; min-width: 11em; }
 .sd-toolbar.is-one-row > :is(.sd-filter, .sd-chips, .sd-btn) { flex: none; }
@@ -28798,7 +28797,7 @@ html.scaled-laptop-layout .turn-sideways button { padding: 10px 22px; font-size:
 }
 /* The search box stands out; its hint is smaller so it can be read whole. */
 :root:root:root:root:not(#dq-dash):not(#dq-row) .shop-app :is(.pw-search, .sd-search) { border-color: color-mix(in oklab, #7fb6ff 55%, transparent) !important; }
-:root:root:root:root:not(#dq-dash):not(#dq-row) .shop-app :is(.pw-search, .sd-search) input::placeholder { font-size: .8em !important; opacity: .8; }
+:root:root:root:root:not(#dq-dash):not(#dq-row) .shop-app :is(.pw-search, .sd-search, .rt-tools) input::placeholder { font-size: .8em !important; opacity: .8; }
 :root:root:root:root:not(#dq-dash):not(#dq-row) .shop-app .pw-search .pw-scan-add {
   width: auto !important; min-width: 2.4em !important; padding: 0 .7em !important; margin: .18em !important; gap: .35em !important; border-radius: .55em !important;
   border: 1px solid #5aa8ff !important; background: linear-gradient(180deg, #3b9bff, #1a6fe0) !important; color: #fff !important;
@@ -28814,8 +28813,6 @@ html.scaled-laptop-layout .turn-sideways button { padding: 10px 22px; font-size:
 :root:root:root:root:not(#dq-dash):not(#dq-row) .shop-app .sd-toolbar.is-one-row > .sd-filter select.inventory-input { max-width: 11em !important; }
 :root:root:root:root:not(#dq-dash):not(#dq-row) .shop-app .sd-toolbar.is-one-row > .sd-chips { align-self: center !important; }
 :root:root:root:root:not(#dq-dash):not(#dq-row) .shop-app .sd-toolbar.is-one-row > .sd-row-action { flex: none !important; margin-inline-start: auto; }
-:root:root:root:root:not(#dq-dash):not(#dq-row) .shop-app .sd-head-actions { flex-wrap: nowrap; }
-
 /* Stock History: every movement in one glass panel, one row each, in aligned columns under a heading row, smaller text. */
 .sh-table {
   overflow-x: auto; scrollbar-width: thin; border-radius: .9em; font-size: .86em;
@@ -28852,6 +28849,8 @@ html.scaled-laptop-layout .turn-sideways button { padding: 10px 22px; font-size:
 
 /* ShopBot on the Apps page is smaller (owner, 2026-12-22). `scale` leaves `transform`, used for carrying it, alone. */
 body:has(.apps-glass) > .shopbot-fab { scale: .72; transform-origin: bottom right; }
+/* Every app screen (Inventory, POS, Sales…) uses the Apps page's smaller ShopBot too (owner, 2026-12-22). */
+body:has(.shop-app):not(:has(.apps-glass)) > .shopbot-fab { scale: .72; transform-origin: bottom right; }
 /* ===== END INVENTORY ONE-ROW TOOLBARS ===== */
 
 /* ===== PHONE SCREENS STAY PUT (owner, 2026-12-22; fill-screen.ts dockLists) =====
@@ -28868,3 +28867,219 @@ html.scaled-laptop-layout:not(#dq-dash) .fit-screen .inventory-content .kpi-row:
   box-shadow: 0 6px 10px -6px color-mix(in oklab, var(--background) 92%, transparent);
 }
 /* ===== END PHONE SCREENS STAY PUT ===== */
+
+/* Inside the laptop frame a swipe past the top of a list must not reach the phone's pull-down-to-refresh (owner, 2026-12-22). */
+html.in-canvas, html.in-canvas body { overscroll-behavior: none; }
+
+/* Inventory • Returns & Transfers */
+.rt-desk, .rt-edit { display:flex; flex-direction:column; gap:.75em; min-width:0; max-width:100%; }
+.rt-desk { flex:1; width:100%; min-height:0; }
+.rt-tools { display:flex; align-items:center; gap:.45em; overflow-x:auto; flex:none; padding:.35em 0; scrollbar-width:thin; }
+.rt-tools > * { flex:none; white-space:nowrap; }
+.rt-tools label { width:clamp(12em,22vw,24em); }
+.rt-tools input[type=search] { width:100%; padding-inline-start:2.5em !important; }
+.rt-main { display:inline-flex; align-items:center; justify-content:center; gap:.35em; border-radius:.7em; font-weight:600; border:1px solid var(--border); padding:.55em .85em; white-space:nowrap; }
+.rt-list tbody tr:hover { background:rgb(99 166 232 / .12); }
+:root:root:root:not(#dq-dash) .inventory-app .rt-main {
+ background:#3df596 !important; border-color:#3df596 !important; color:#052339 !important; text-shadow:none !important;
+}
+.rt-edit, .rt-edit :is(.sd-field,.sd-info span,.sd-info strong,.sd-muted), .rt-desk .sd-muted { font-size:var(--inv-row); }
+.rt-edit :is(input,select,textarea,.sd-btn), .rt-main { font-size:var(--inv-control); }
+/* Use All Products' compact name/category size throughout the records,
+   including reference buttons and status badges. Keep smaller phone rows. */
+.inventory-app .rt-list {
+  --record-type: min(var(--inv-product-label), var(--inv-row));
+}
+:root:not(#dq-dash) .inventory-app .rt-list :is(th, td, td button, .rt-status) {
+  font-size: var(--record-type) !important;
+  font-weight: 400 !important;
+  line-height: 1.1 !important;
+  font-variant-numeric: tabular-nums;
+}
+.rt-list td button { font-family:inherit; }
+/* The All Products filter group uses the Search field surface here.
+   A blue glass selection distinguishes filtering from menu navigation. */
+:root:root:root:root:not(#dq-dash):not(#dq-row) .inventory-app .rt-tools .rt-filters.pw-toolbar-filters {
+  background:linear-gradient(180deg, rgb(255 255 255 / .08), transparent), var(--input-bg) !important;
+  color:var(--input-text);
+  border-color:var(--input-border) !important;
+  box-shadow:inset 0 2px 5px rgb(4 16 42 / .16), 0 1px 0 rgb(255 255 255 / .18) !important;
+}
+:root:root:root:root:not(#dq-dash):not(#dq-row) .inventory-app .rt-tools .rt-filters .pw-stock-chip[aria-pressed=true] {
+  background:linear-gradient(180deg, rgb(125 202 255 / .30), rgb(42 114 222 / .12)), rgb(15 70 157 / .94) !important;
+  border-color:rgb(138 206 255 / .85) !important;
+  box-shadow:inset 0 1px 0 rgb(255 255 255 / .46), 0 2px 6px rgb(7 54 130 / .28) !important;
+  color:white !important;
+}
+.rt-filters button:focus-visible { outline:2px solid var(--input-focus); outline-offset:1px; }
+.rt-list { flex:1; overflow:auto; min-height:12em; border:1px solid var(--border); border-radius:1em; background:var(--card); }
+.rt-list table { width:100%; border-collapse:collapse; text-align:start; white-space:nowrap; }
+.rt-list :is(td,th) { text-align:start; padding:.5em .75em; border-bottom:1px solid var(--border); }
+.rt-list th { color:var(--muted-foreground); background:rgb(115 160 210 / .09); }
+.rt-list tbody tr { cursor:pointer; }
+.rt-status { display:inline-block; border-radius:2em; padding:.2em .6em; color:var(--ink-green); background:rgb(30 210 130 / .13); font-weight:600; }
+.dark .rt-status { color:#54f9ad; }
+.rt-status:is([data-state^="Pending"],[data-state="Partial"],[data-state="Dispatched"],[data-state="In Transit"],[data-state="Draft"]) { color:inherit; background:rgb(98 157 255 / .19); }
+.rt-status:is([data-state="Rejected"],[data-state="Discrepancy"],[data-state="Cancelled"]) { color:inherit; background:rgb(249 88 92 / .23); }
+.rt-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.65em; overflow-wrap:anywhere; }
+.rt-line { display:grid; grid-template-columns:minmax(0,1fr) 24% auto; gap:.5em; align-items:center; }
+.rt-edit :is(input,select,textarea), .rt-tools input { min-width:0; width:100%; border-radius:.65em; padding:.55em .7em; border:1px solid var(--border); }
+.rt-edit .sd-info { min-width:0; overflow-wrap:anywhere; }
+.rt-edit .sd-section { min-width:0; }
+
+.inventory-app .pv-body{display:flex;flex-direction:column;gap:.8em;min-height:0;min-width:0;width:100%;padding:.4em}
+.inventory-app :is(.pv-tools,.pv-inline,.pv-field){display:flex;align-items:center;gap:.6em;white-space:nowrap}
+.inventory-app .pv-tools{overflow:auto;flex:none;padding:.25em;scrollbar-width:thin}
+.inventory-app .pv-tools>*{flex:none}
+.inventory-app .pv-tools>input{width:clamp(14em,24vw,24em)}
+.inventory-app .pv-field select{width:auto}
+.inventory-app .pv-table{overflow:auto;min-height:12em;flex:1}
+.inventory-app .pv-table table{width:100%;text-align:left;white-space:nowrap;font-variant-numeric:tabular-nums}
+.inventory-app .pv-table :is(th,td){padding:.65em .85em;border-bottom:1px solid var(--lg-rim);font-size:var(--inv-product-label);text-align:start}
+.inventory-app .pv-table th{color:var(--muted-foreground);background:var(--input-bg)}
+.inventory-app .pv-table input{width:7em}
+.inventory-app .pv-example{display:grid;gap:1em;padding:1.25em;align-content:start}
+.inventory-app .pv-example .pw-btn{justify-self:start}
+.inventory-app .inventory-nav-wrap .app-menu-tabs{overflow-x:auto;scrollbar-width:thin}
+.inventory-app .inventory-nav-wrap .app-menu-tabs .inventory-tab{white-space:nowrap}
+.inventory-app .pv-body>.kpi-row{flex:none}
+.inventory-app .inventory-content:has(.pv-body){overflow-y:auto}
+.inventory-app .pv-tools :last-child.pw-btn{margin-inline-start:auto}
+
+.inventory-app .pv-detail{display:grid;gap:.6em;min-width:0}
+.inventory-app .pv-detail .pv-table{min-height:0;padding:.45em}
+.inventory-app .pv-detail .pv-tools input{width:6em}
+.inventory-app .pv-attributes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(175px,100%),1fr));gap:.65em;margin-bottom:.65em}
+.inventory-app .pv-body .pm-screen{min-width:0;overflow:auto}
+.inventory-app .pv-body .pv-table,.inventory-app .pv-body .pm-card{padding-bottom:3em}
+.inventory-app .inv-overview .inv-kpis{grid-template-columns:repeat(5,minmax(0,1fr))!important}
+.inventory-app :is(.pv-tools,.pv-inline){max-width:100%;overflow:auto}
+.inventory-app .pv-body .pv-field{flex:none}
+.inventory-app .pv-attributes input{min-width:0;width:100%}
+.inventory-app .pv-body .sd-head{flex:none}
+
+/* Match the All Products record scale throughout the Inventory lists. */
+.inventory-app:not(#dq-dash) {--trade-row:min(var(--inv-product-label),var(--inv-row))}
+.inventory-app:not(#dq-dash):not(#dq-row) :is(.pv-table,.sd-table,.pm-table,.rt-list,.sh-table,.expiry-table,.sd-records,.expiry-window),
+.inventory-app:not(#dq-dash):not(#dq-row) :is(.pv-table,.sd-table,.pm-table,.rt-list,.sh-table,.expiry-table,.sd-records,.expiry-window) :is(th,td,th *,td *,span,b,small,strong,button,li.sd-record,.sh-row,.expiry-row),
+.inventory-app:not(#dq-dash):not(#dq-row) .sd-head p {
+ font-size:var(--trade-row)!important;font-size-adjust:none!important;font-weight:400!important;
+ line-height:1.2!important;white-space:nowrap!important;font-variant-numeric:tabular-nums
+}
+.inventory-app:not(#dq-dash):not(#dq-row) :is(.sd-head h2,.sd-records-head h3,.pv-body h3){font-size:var(--inv-title)!important;font-size-adjust:none!important}
+.inventory-app:not(#dq-dash) :is(.pv-table,.sd-table,.pm-table) :is(th,td){padding-block:.45em!important}
+.inventory-app:not(#dq-dash):not(#dq-row) :is(.pv-table,.sd-table,.expiry-table,.sd-records) button:not(.sh-product){min-height:2em!important;height:auto!important;padding-block:.28em!important}
+.inventory-app:not(#dq-dash) :is(.expiry-window,.expiry-confirm){flex-wrap:nowrap!important;align-items:center}
+.inventory-app:not(#dq-dash) .expiry-window{overflow-x:auto}
+.inventory-app:not(#dq-dash) .expiry-window>*{flex:none}
+.inventory-app:not(#dq-dash) :is(.expiry-table,.sh-table,.sd-records){
+ display:grid;align-content:start;min-width:0;overflow:auto;grid-template-columns:minmax(max-content,1fr) repeat(5,max-content)
+}
+.inventory-app:not(#dq-dash) .sh-table{grid-template-columns:repeat(2,max-content) minmax(max-content,1fr) repeat(4,max-content)}
+.inventory-app:not(#dq-dash) .sh-table>.sd-records{display:contents}
+.inventory-app:not(#dq-dash) :is(li.sd-record,.sh-row,.expiry-row){
+ display:grid!important;grid-column:1/-1;grid-template-columns:subgrid!important;align-items:center;min-width:0;gap:0!important;padding:.35em 0!important
+}
+.inventory-app:not(#dq-dash) li.sd-record:not(.sh-row)>div{display:contents}
+.inventory-app:not(#dq-dash) :is(.sh-row>*,.sh-source,.expiry-row>span,li.sd-record:not(.sh-row)>div>*){overflow:visible!important;max-width:none;margin-inline:.65em}
+.inventory-app:not(#dq-dash) .expiry-row :is(b,small){display:inline!important}
+.inventory-app:not(#dq-dash) .expiry-row small{margin-inline-start:.6em}
+
+.inventory-app .pv-stock-out tr.sd-record{display:table-row;background:none;border:none;box-shadow:none}
+
+/* Inventory review and count pages share the All Products row scale. */
+.inventory-app .pv-compact {
+  --trade-row: var(--inv-list-size, min(var(--inv-product-label), var(--inv-row)));
+  gap: .4rem;
+  padding-block: .15rem;
+  font-size: var(--trade-row) !important;
+  font-size-adjust: none !important;
+}
+.inventory-app .pv-compact > .sd-head {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  padding-block: .2em;
+}
+.inventory-app .pv-compact > .sd-head > div:first-child {
+  flex: none;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+.inventory-app .pv-compact > .sd-head .pv-tools {
+  margin-inline-start: auto;
+  overflow: visible;
+  padding: 0;
+  gap: .5em;
+}
+.inventory-app:not(#dq-dash):not(#dq-row) .pv-compact {
+  & .pv-tools :is(label, button, input[type=search]) {
+    font-size: var(--inv-product-label) !important;
+    font-size-adjust: none !important;
+    white-space: nowrap;
+  }
+  & .pv-tools :is(button, input[type=search]), & .pv-table :is(button, input) {
+    min-height: 2.2em !important;
+    height: auto !important;
+    padding-block: .32em !important;
+  }
+  & .pv-table :is(th,td) { padding-block: .3em !important; }
+  & .expiry-list {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    gap: .4rem;
+  }
+  & .kpi-row {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(12em, 1fr)) !important;
+    grid-template-rows: auto !important;
+    flex: none !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow-x: auto !important;
+    font-size: var(--trade-row) !important;
+  }
+  & .kpi-row > .dash-kpi {
+    min-height: 0 !important;
+    height: auto !important;
+    aspect-ratio: auto !important;
+    padding: .45em .7em !important;
+    gap: .55em !important;
+    font-size: var(--trade-row) !important;
+  }
+  & .dash-kpi-icon {
+    width: 2.25em !important;
+    height: 2.25em !important;
+    flex: none !important;
+    font-size: inherit !important;
+  }
+  & .dash-kpi-body {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: .1em !important;
+    min-width: 0;
+    font-size: var(--trade-row) !important;
+  }
+  & .dash-kpi-label { font-size: var(--trade-row) !important; }
+  & .dash-kpi-value { font-size: var(--inv-kpi) !important; }
+}
+
+/* Inventory Preferences changes density without shrinking the header or its controls. */
+.inventory-app[data-inventory-compact]:not(#dq-dash):not(#dq-row) .inventory-content {
+  & :is(.pw-table,.sd-table,.pm-table,.pv-table,.rt-list) :is(th,td),
+  & :is(.expiry-row,.sh-row,li.sd-record) {
+    padding-block: .18em !important;
+    height: auto !important;
+    min-height: 0 !important;
+  }
+  & :is(.pw-table,.sd-table,.pm-table,.pv-table,.rt-list) td button {
+    padding-block: .15em !important;
+    min-height: 1.9em !important;
+  }
+  & :is(.pv-body,.sd-records,.rt-desk) { gap: .25rem; }
+}
+.inventory-app .gas-page .pv-tools select { width: auto; max-width: 45vw; }

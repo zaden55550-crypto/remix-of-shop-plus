@@ -8,6 +8,7 @@ import { SearchPicker } from "@/components/shopbook/search-picker";
 import { sharePdfTable, sharePdfText } from "@/components/shopbook/print";
 import { useLanguage } from "@/hooks/use-language";
 import * as erp from "@/lib/erp";
+import { useSettings } from "@/lib/settings-config";
 import { translateCurrent } from "@/lib/interface-translations";
 import { cancelLayby, collectLayby, laybyBalance, laybyDepositsHeld, laybyFeePercent, payLayby, setLaybyFeePercent, startLayby } from "@/lib/layby";
 import { cancelQuotation, convertQuotation, createQuotation, QUOTE_DAYS, quoteExpired, quotationText } from "@/lib/quotations";
@@ -187,12 +188,28 @@ export function QuotationsPage({ s, money, shop, phone }: { s: erp.ErpState; mon
 
 export function BreakdownPage({ s, money }: { s: erp.ErpState; money: Money }) {
   const { tr } = useLanguage();
+  const [settings,saveSettings] = useSettings();
+  const presets = settings.conversionPresets ?? [];
+  const [selected,select] = useState("");
   const live = s.products.filter((p) => !p.archived && !p.gas);
   const [source, setSource] = useState("");
   const [qty, setQty] = useState("1");
   const [outs, setOuts] = useState<{ productId: string; qty: string }[]>([{ productId: "", qty: "" }]);
   const [waste, setWaste] = useState("");
   const src = live.find((p) => p.id === source);
+  const name = (id:string) => live.find(p=>p.id===id)?.name;
+  const validPreset = !!src && Number.isFinite(+qty) && +qty>0 && outs.every(o=>name(o.productId) && o.productId!==source && Number.isFinite(+o.qty) && +o.qty>0) && new Set(outs.map(o=>o.productId)).size===outs.length;
+  const savePreset = () => {
+    const preset = {source,qty,outs};
+    if (!validPreset) return;
+    if (presets.some(p=>JSON.stringify(p)===JSON.stringify(preset))) {
+      toast.info(tr("Conversion already saved"));
+      return;
+    }
+    saveSettings({conversionPresets:[...presets,preset]});
+    select(String(presets.length));
+    toast.success(tr("Conversion saved for reuse"));
+  };
   const outputs: BreakdownOutput[] = outs.filter((o) => o.productId && Number(o.qty) > 0).map((o) => ({ productId: o.productId, qty: Number(o.qty) }));
   const preview = useMemo(() => { try { return src && Number(qty) > 0 && outputs.length ? previewBreakdown(s, src.id, Number(qty), outputs) : null; } catch { return null; } }, [s, src, qty, outputs]);
   const pick = (id: string) => live.map((p) => ({ id: p.id, label: `${p.name} (${p.qty} ${p.unit || "pcs"})` })).filter((x) => x.id !== source || x.id === id);
@@ -201,6 +218,25 @@ export function BreakdownPage({ s, money }: { s: erp.ErpState; money: Money }) {
     if (r) { toast.success(`${r.ref} · ${tr("Breakdown saved")}`); setOuts([{ productId: "", qty: "" }]); setWaste(""); setQty("1"); }
   };
   return <div className="gas-page">
+    <div className="pv-tools">
+      <select className="inventory-input" aria-label={tr("Saved conversions")} value={selected} onChange={ev=>{
+        const key=ev.target.value;
+        select(key);
+        const preset=key && presets[Number(key)];
+        if (preset) {
+          setSource(preset.source); setQty(preset.qty); setOuts(preset.outs); setWaste("");
+        }
+      }}>
+        <option value="">{tr("Saved conversions")}</option>
+        {presets.map((p,i)=><option key={i} value={i} disabled={!name(p.source)||p.outs.some(o=>!name(o.productId))}>
+          {p.qty} {name(p.source) ?? tr("Unavailable")} → {p.outs.map(o=>o.qty+" "+(name(o.productId)??tr("Unavailable"))).join(", ")}
+        </option>)}
+      </select>
+      <button className="pw-btn" type="button" disabled={!validPreset} onClick={savePreset}>{tr("Save for reuse")}</button>
+      {selected!=="" && <button className="pw-btn" type="button" onClick={()=>{
+        saveSettings({conversionPresets:presets.filter((_,i)=>i!==Number(selected))}); select("");
+      }}>{tr("Remove preset")}</button>}
+    </div>
     <p className="settings-note">{tr("Open a bale, carcass or sack into what it gave. Its cost is shared by selling value, so each piece, cut or kilo gets its true cost.")}</p>
     <div className="gas-form-grid">
       <label><span>{tr("Opening")}</span><SearchPicker tr={tr} items={pick(source)} value={source} onChange={setSource} placeholder={tr("Choose the bale, carcass or sack")} addLabel="" /></label>

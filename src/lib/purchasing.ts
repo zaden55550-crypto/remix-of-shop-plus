@@ -59,6 +59,7 @@ export const cancelPurchase = (id: string, reason: string, refund: Method) => co
   if (!reason.trim()) throw new ErpError("A reason is required");
   c.here(p);
   if (p.cancelled) throw new ErpError("This purchase is already cancelled");
+  if (p.cases?.some(r => r.status === "Dispatched")) throw new ErpError("Confirm outstanding supplier returns first");
   const left = p.items.filter((i) => i.qty - i.returned > 0);
   const value = r2(left.reduce((a, i) => a + (i.qty - i.returned) * i.cost, 0));
   if (!left.length) throw new ErpError("Everything on this purchase was already returned");
