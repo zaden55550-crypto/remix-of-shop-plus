@@ -82,7 +82,8 @@ describe.each(PLANS.map((p) => [p.name, p] as const))("first run on %s", (name, 
     const summary = await screen.findByRole("group", { name: "Plan Usage & Summary" });
     expect(summary.textContent).toContain(plan.name);
     expect(summary.textContent).toContain(`${plan.monthlyUsd}/mo`);
-    expect(summary.textContent).toContain("Free trial");
+    // During the trial the plan card shows the chosen plan only (no "Free trial" label since the Inventory round).
+    expect(summary.textContent).not.toContain("Your plan");
     const firstShopUsers = loginAllowance({ plan: plan.id }, { shops: 1, stores: 0, warehouses: 0 }, 0).total;
     expect(summary.textContent).toContain(`1/${firstShopUsers}`);
     // The type picker: tick Retail Shop in the list and close it.

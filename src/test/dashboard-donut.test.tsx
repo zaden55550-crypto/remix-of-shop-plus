@@ -55,13 +55,13 @@ describe("Sales by payment method doughnut", () => {
     expect(pie.data.at(-1)!.map((x) => x.amount)).toEqual([400, 200]);
     const totals = [...container.querySelectorAll(".dash-pay-header-total")];
     expect(totals.map((e) => e.querySelector("span")?.textContent)).toEqual(["Sales", "Returns", "Net"]);
-    expect(totals.map((e) => e.querySelector(".dash-money")?.getAttribute("aria-label"))).toEqual(["KSh 600", "KSh 0", "KSh 600"]);
+    expect(totals.map((e) => e.querySelector(".dash-money")?.getAttribute("aria-label"))).toEqual(["600 KSh", "0 KSh", "600 KSh"]);
     expect(totals.map((e) => e.getAttribute("href"))).toEqual(["/sales", "/sales", "/sales"]);
     const shares = screen.getByRole("region", { name: "Payment shares" });
     expect([...shares.querySelectorAll(":scope > span")].slice(0, 3).map((row) => [
       row.querySelector("span")?.textContent, row.querySelector("strong")?.textContent,
     ])).toEqual([["Cash", "66.7%"], ["M-Pesa", "33.3%"], ["Bank", "0.0%"]]);
-    expect(container.querySelector(".dash-pay-fit > .dash-pay-list-total .dash-money")?.getAttribute("aria-label")).toBe("KSh 600");
+    expect(container.querySelector(".dash-sum-tile.is-gross .dash-money")?.getAttribute("aria-label")).toBe("600 KSh");
   });
 
   it("defaults the laptop to This Week and derives the six tiles and stock facts from records", async () => {
