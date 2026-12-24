@@ -52,6 +52,11 @@ export function revealPage() {
   if (typeof document !== "undefined") document.getElementById("dq-canvas-hide")?.remove();
 }
 
+/** Shows the page after the head script hid its first paint until the app had applied its size and fitting (__root.tsx). */
+export function revealBoot() {
+  if (typeof document !== "undefined") document.getElementById("dq-boot-hide")?.remove();
+}
+
 /** Puts the frame on the page and keeps it sized and in step with the window. */
 export function startCanvas(host: HTMLElement) {
   const frame = document.createElement("iframe");
@@ -72,6 +77,7 @@ export function startCanvas(host: HTMLElement) {
   document.head.appendChild(style);
   host.appendChild(frame);
   revealPage();
+  revealBoot();
   let frameId = 0;
   const refit = () => {
     cancelAnimationFrame(frameId);

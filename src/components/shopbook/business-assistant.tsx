@@ -39,11 +39,30 @@ export function GlobalShopBot() {
   const carry = useDraggable("shopbook.shopbotSpot", () => setView("open"), dashboardHome);
   const available = !!acct && !NO_SHOPBOT.has(path);
   useEffect(() => { if (!available) setView("closed"); }, [available]);
+  // The button waits until the page under it has drawn its screen (each page sizes the bot for itself), so a reload or a
+  // page change never shows it at a passing size first; a page without one of these screens shows it after a moment anyway.
+  const [settled, setSettled] = useState(false);
+  useEffect(() => {
+    if (!available) return;
+    setSettled(false);
+    let frame = 0, done = false;
+    const started = performance.now();
+    const check = () => {
+      // A screen counts once its header is drawn and showing (the Dashboard puts down an empty frame first).
+      const head = document.querySelector(":is(.apps-glass, .shop-app, .dashboard-screen, .pdash) :is(.dash-header, .apps-header, .pd-head)");
+      const shown = !!head && head.getBoundingClientRect().height > 0 && getComputedStyle(head).visibility === "visible";
+      const hidden = document.getElementById("dq-canvas-hide") || document.documentElement.classList.contains("vp-switching");
+      if ((shown && !hidden) || performance.now() - started > 4000) { done = true; frame = requestAnimationFrame(() => setSettled(true)); return; }
+      frame = requestAnimationFrame(check);
+    };
+    frame = requestAnimationFrame(check);
+    return () => { if (!done || frame) cancelAnimationFrame(frame); };
+  }, [available, path]);
   if (!available) return null;
   const labelled = path === "/apps";
   // Rendered on <body>, outside each app screen's own width scaling, so it is sized against the real screen.
   return createPortal(<>
-    {view !== "open" && <button type="button" className={cn("shopbot-fab", labelled && "shopbot-fab-labelled")} {...carry} aria-label={tr("ShopBot AI Assistant")} title={tr("ShopBot AI Assistant")}>
+    {view !== "open" && <button type="button" className={cn("shopbot-fab", labelled && "shopbot-fab-labelled")} data-waiting={settled ? undefined : ""} {...carry} aria-label={tr("ShopBot AI Assistant")} title={tr("ShopBot AI Assistant")}>
       <span className="shopbot-fab-orb">
         <img src={chatIcons.light} alt="" draggable={false} className="dark:hidden" />
         <img src={chatIcons.dark} alt="" draggable={false} className="hidden dark:block" />

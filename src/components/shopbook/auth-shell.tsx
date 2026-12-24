@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useRouterState } from "@tanstack/react-router";
 import { TopBar } from "@/components/shopbook/ui";
 import { BrandRing } from "@/components/shopbook/ui";
@@ -88,6 +88,14 @@ export function AuthShell({ children }: { children: ReactNode }) {
       enterTimer.current = window.setTimeout(() => setEnter(null), ROUTE_ENTER_MS);
     }
   }, [mode]);
+
+  // Both pages' code is fetched up front, so switching between Log In and Create Account never waits for it (the welcome
+  // half had already changed while the old form stayed for a moment).
+  const router = useRouter();
+  useEffect(() => {
+    const id = window.setTimeout(() => { void router.preloadRoute({ to: "/signup" }).catch(() => {}); void router.preloadRoute({ to: "/" }).catch(() => {}); }, 300);
+    return () => window.clearTimeout(id);
+  }, [router]);
 
   useEffect(() => () => {
     window.clearTimeout(leaveTimer.current);

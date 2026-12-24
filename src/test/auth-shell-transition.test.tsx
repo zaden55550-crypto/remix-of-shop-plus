@@ -9,6 +9,7 @@ vi.mock("@tanstack/react-router", () => ({
     <a href={to} onClick={onClick}>{children}</a>
   ),
   useNavigate: () => routeState.navigate,
+  useRouter: () => ({ preloadRoute: () => Promise.resolve() }),
   useRouterState: ({ select }: { select: (state: unknown) => unknown }) =>
     select({ location: { pathname: routeState.pathname } }),
 }));

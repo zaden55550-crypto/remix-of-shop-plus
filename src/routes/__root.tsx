@@ -8,7 +8,7 @@ import { SampleShopBar } from "@/components/shopbook/try-and-tour";
 import { OnePageFit } from "@/components/shopbook/one-page-fit";
 import { IdleLogout } from "@/components/shopbook/idle-logout";
 import { applyLaptopView } from "@/lib/laptop-view";
-import { canvasWanted, followCanvas, revealPage, startCanvas } from "@/lib/canvas-frame";
+import { canvasWanted, followCanvas, revealBoot, revealPage, startCanvas } from "@/lib/canvas-frame";
 import {
   Outlet,
   Link,
@@ -151,6 +151,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   errorComponent: ErrorComponent,
 });
 
+// Every page is hidden from its first server-drawn paint until the app has applied its real size and fitting (AppRoot calls
+// revealBoot), so a reload or a move to Log In never shows the page at a passing size first; shown after 4 s whatever happens.
+const BOOT_HIDE = `try{var b=document.createElement("style");b.id="dq-boot-hide";b.textContent="html{visibility:hidden}";document.head.appendChild(b);setTimeout(function(){b.remove()},4000)}catch(e){}`;
 const CANVAS_HIDE = `try{var p=location.pathname;if(window.name!=="dq-canvas"&&!/^\\/(signup|terms|privacy|welcome|auth|shop\\/|invite)/.test(p)&&p!=="/"&&(innerWidth<1100||matchMedia("(pointer: coarse)").matches)){var s=document.createElement("style");s.id="dq-canvas-hide";s.textContent="html{visibility:hidden}";document.head.appendChild(s);setTimeout(function(){s.remove()},3000)}}catch(e){}`;
 
 function RootShell({ children }: { children: ReactNode }) {
@@ -159,7 +162,7 @@ function RootShell({ children }: { children: ReactNode }) {
       <head>
         {/* A narrow desktop window draws the app in a 1280px frame (src/client.tsx): hidden until that is decided, so the stacked
             phone design never flashes first. Shown again by the client start, or after 3 s whatever happens. */}
-        <script dangerouslySetInnerHTML={{ __html: CANVAS_HIDE }} />
+        <script dangerouslySetInnerHTML={{ __html: BOOT_HIDE + CANVAS_HIDE }} />
         <HeadContent />
       </head>
       <body>
@@ -187,6 +190,18 @@ function CanvasHost() {
 
 function AppRoot() {
   useEffect(() => revealPage(), []);
+  // Shown once the size, the laptop layout and the page fitting below have been applied, and the page has stopped adding parts
+  // that wait for the browser (buttons read after mount) for 250 ms, or after 1.5 s at most, so it appears whole.
+  useEffect(() => {
+    let quiet = 0;
+    const show = () => { watch.disconnect(); window.clearTimeout(quiet); window.clearTimeout(cap); requestAnimationFrame(() => requestAnimationFrame(revealBoot)); };
+    const wait = () => { window.clearTimeout(quiet); quiet = window.setTimeout(show, 250); };
+    const watch = new MutationObserver(wait);
+    watch.observe(document.body, { childList: true, subtree: true });
+    const cap = window.setTimeout(show, 1500);
+    wait();
+    return () => { watch.disconnect(); window.clearTimeout(quiet); window.clearTimeout(cap); };
+  }, []);
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
   useEffect(() => { applyUiSize(); applySettings(); window.addEventListener("resize", applyUiSize); return () => window.removeEventListener("resize", applyUiSize); }, []);
