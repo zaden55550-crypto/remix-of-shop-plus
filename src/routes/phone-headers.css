@@ -82,6 +82,24 @@
   :root.in-canvas:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-ph6) [data-erp-account-layout] .erp-account-tabs .app-account-details > * { flex: none; white-space: nowrap; font-size: inherit !important; }
   :root.in-canvas:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-ph6) [data-erp-account-layout] .erp-account-tabs .app-account-details a { padding: 0 6px; border-radius: 999px; background: #16a34a; color: #fff !important; text-decoration: none !important; }
   :root.in-canvas:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-ph6) [data-erp-account-layout] .erp-account-tabs .app-account-details.is-sample a[href="/"] { background: #dc2626; }
+  /* Menus and content read at phone size too: the menu bars are drawn 1.9x and the content 2x, so the content lays out
+     about 590px wide (same columns as the laptop; wide tables scroll sideways inside their card). */
+  :root.in-canvas:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-ph6) .shop-app .app-menu-tabs { zoom: 1.9; }
+  :root.in-canvas:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-ph6) .shop-app > section.inventory-content { zoom: 2; }
+  /* At that width KPI cards put the name above the figure, so both fit. */
+  :root.in-canvas:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-ph6) .shop-app .inventory-content .dash-kpi-body { grid-template-columns: minmax(0, 1fr) !important; grid-auto-flow: row !important; align-content: center !important; justify-items: start !important; gap: 1px !important; }
+  :root.in-canvas:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-ph6) .shop-app .inventory-content .dash-kpi-body > * { max-width: 100%; margin: 0 !important; text-align: left !important; }
+  /* Settings: cards are as tall as what is in them; the page scrolls instead of stretching them. */
+  :root.in-canvas:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-ph6) .shop-app :is(.settings-split, .settings-panel, .settings-section-body) { grid-template-rows: none !important; grid-auto-rows: auto !important; align-content: start !important; height: auto !important; min-height: 0 !important; }
+  :root.in-canvas:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-ph6) .shop-app .settings-panel-head > button { height: auto !important; align-self: center !important; }
+  /* All Products: the search gets its own line, the count, stock filters and Add Product the line under it. */
+  :root.in-canvas:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-ph6) .shop-app .pw-toolbar { flex-wrap: wrap !important; row-gap: 6px !important; }
+  :root.in-canvas:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-ph6) .shop-app .pw-toolbar > .pw-search { flex: 1 1 100% !important; }
+  /* Windows opened over a screen (product details, forms, questions) read at the same size as the content. */
+  :root.in-canvas:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-ph6) .shop-app > .glass-overlay > .glass-page,
+  :root.in-canvas:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-ph6) .glass-scrim > .glass-card { zoom: 2; max-width: calc(100vw / 2 - 16px) !important; max-height: calc(100dvh / 2 - 24px) !important; }
+  /* Product details and edit: three boxes per row instead of five, so names and prices show whole. */
+  :root.in-canvas:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-ph6) .glass-page .pw-row5 { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
 }
 
 /* ---- Phone Dashboard header: a smaller Apps pill and Wi-Fi, a slightly larger avatar ---- */
