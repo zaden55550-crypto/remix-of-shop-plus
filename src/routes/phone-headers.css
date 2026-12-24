@@ -122,3 +122,83 @@
 .pdash .pd-edge-row > * { flex: none; white-space: nowrap; }
 .pdash .pd-edge-row :is(a, button) { padding: 2px 6px; border-radius: 999px; background: #16a34a !important; color: #fff !important; font-size: 10.5px; }
 .pdash .pd-edge-row .is-exit { background: #dc2626 !important; }
+
+/* KPI figures always fit their card, Stock Value's seven digits included (inside the density layer, which sizes figures). */
+@layer shopbook-density {
+  :root:root:root:root:not(#dq-dash):not(#dq-pd):not(#dq-pd2):not(#dq-ph6) .pdash .pd-kpi .pd-money { font-size: min(15px, 13.5cqw) !important; white-space: nowrap !important; }
+  :root:root:root:root:not(#dq-dash):not(#dq-pd):not(#dq-pd2):not(#dq-ph6) .pdash .pd-kpi .pd-kpi-label { font-size: min(12.5px, 15cqw) !important; }
+  :root:root:root:root:not(#dq-dash):not(#dq-pd):not(#dq-pd2):not(#dq-ph6) .pdash .pd-tile > span { font-size: min(11px, 14cqw) !important; }
+}
+
+/* ---- Inventory Overview on an upright phone (2026-12-24): Recent Stock In above Recent Stock Out, and Stock needs attention as one
+   list, so every column, product names included, has room; the page no longer leaves half the screen empty. ---- */
+@media (orientation: portrait) and (max-aspect-ratio: 10/16) {
+  :root.in-canvas:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-ph6) .shop-app.inventory-app .inv-overview > .inv-activity {
+    grid-template-columns: minmax(0, 1fr) !important; grid-template-rows: auto auto !important; max-height: none !important;
+  }
+  :root.in-canvas:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-ph6) .shop-app.inventory-app .inv-attention-columns { display: block !important; }
+  :root.in-canvas:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-ph6) .shop-app.inventory-app .inv-attention-columns > .inv-attention-table { width: 100% !important; }
+  :root.in-canvas:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-ph6) .shop-app.inventory-app .inv-attention-columns > .inv-attention-table + .inv-attention-table { border: 0 !important; padding: 0 !important; margin: 0 !important; }
+  :root.in-canvas:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-ph6) .shop-app.inventory-app .inv-attention-columns > .inv-attention-table + .inv-attention-table thead { display: none !important; }
+}
+
+/* The app badge in an upright phone's app header shows its icon only, so it never runs into the shop name (inside the identity
+   layer, which draws the badge). */
+@layer shopbook-identity {
+  @media (orientation: portrait) and (max-aspect-ratio: 10/16) {
+    :root.in-canvas:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-ph6) .shop-app .dash-header.app-header-bar .app-identity > span { display: none !important; }
+    :root.in-canvas:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-ph6) .shop-app .dash-header.app-header-bar .app-identity { padding-inline: 3px !important; gap: 0 !important; }
+  }
+}
+@layer shopbook-density {
+  @media (orientation: portrait) and (max-aspect-ratio: 10/16) {
+    :root.in-canvas:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-ph6) .shop-app.inventory-app .inv-attention-columns > .inv-attention-table { width: 100% !important; max-width: none !important; }
+  }
+}
+
+/* ===== PHONE HEADERS, ONE ORDER IN EVERY APP (owner, 2026-12-24; phones held upright) =====
+   ← ⊞ Apps · the current app's icon · Wi-Fi · shop name on one line, ending in … when long · calendar (only where the screen
+   filters by date; an icon, no "This Month" / "All time" words) · bell · sun · avatar, every button in liquid glass. No ERP trial
+   or Sample tabs inside the apps (they stay on the Apps page). Inside the density layer, which outranks the older header layers. */
+@layer shopbook-density {
+  /* Phone Dashboard */
+  :root:root:root:root:not(#dq-dash):not(#dq-pd):not(#dq-pd2):not(#dq-ph6) .pdash .pd-head { gap: 4px !important; }
+  :root:root:root:root:not(#dq-dash):not(#dq-pd):not(#dq-pd2):not(#dq-ph6) .pdash .pd-head .pd-apps svg:nth-child(2) { display: inline-block !important; }
+  :root:root:root:root:not(#dq-dash):not(#dq-pd):not(#dq-pd2):not(#dq-ph6) .pdash .pd-head .pd-apps span { display: inline !important; }
+  :root:root:root:root:not(#dq-dash):not(#dq-pd):not(#dq-pd2):not(#dq-ph6) .pdash .pd-head .pd-apps { width: auto !important; padding: 0 9px 0 6px !important; gap: 3px !important; flex: none !important; }
+  :root:root:root:root:not(#dq-dash):not(#dq-pd):not(#dq-pd2):not(#dq-ph6) .pdash .pd-head .app-identity > span { display: none !important; }
+  :root:root:root:root:not(#dq-dash):not(#dq-pd):not(#dq-pd2):not(#dq-ph6) .pdash .pd-head .app-identity { padding-inline: 3px !important; gap: 0 !important; }
+  :root:root:root:root:not(#dq-dash):not(#dq-pd):not(#dq-pd2):not(#dq-ph6) .pdash .pd-title { min-width: 0 !important; flex: 1 1 0 !important; }
+  :root:root:root:root:not(#dq-dash):not(#dq-pd):not(#dq-pd2):not(#dq-ph6) .pdash .pd-title b { display: block !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; font-size: 14px !important; line-height: 1.2 !important; }
+  :root:root:root:root:not(#dq-dash):not(#dq-pd):not(#dq-pd2):not(#dq-ph6) .pdash .pd-title span { display: none !important; }
+  :root:root:root:root:not(#dq-dash):not(#dq-pd):not(#dq-pd2):not(#dq-ph6) .pdash .pd-head-btns { gap: 3px !important; flex: none !important; }
+  :root:root:root:root:not(#dq-dash):not(#dq-pd):not(#dq-pd2):not(#dq-ph6) .pdash .pd-head :is(.pd-icon-btn, .pd-avatar, .pd-conn) { display: grid !important; place-items: center !important; width: 30px !important; height: 30px !important; padding: 0 !important; border-radius: 50% !important; background: linear-gradient(155deg, rgb(255 255 255 / .24), rgb(255 255 255 / .05) 62%), rgb(27 47 78 / .55) !important; border: 1px solid rgb(255 255 255 / .38) !important; box-shadow: inset 0 1px 0 rgb(255 255 255 / .35), 0 4px 10px rgb(2 6 23 / .28) !important; color: #fff !important; }
+  :root:root:root:root:not(#dq-dash):not(#dq-pd):not(#dq-pd2):not(#dq-ph6) .pdash .pd-head .pd-avatar { width: 34px !important; height: 34px !important; font-size: 13px !important; }
+  :root:root:root:root:not(#dq-dash):not(#dq-pd):not(#dq-pd2):not(#dq-ph6) .pdash .pd-head .pd-icon-btn svg { width: 17px !important; height: 17px !important; }
+  :root:root:root:root:not(#dq-dash):not(#dq-pd):not(#dq-pd2):not(#dq-ph6) .pdash.is-light .pd-head :is(.pd-icon-btn, .pd-avatar, .pd-conn) { background: linear-gradient(155deg, rgb(255 255 255 / .9), rgb(255 255 255 / .45) 62%), rgb(219 234 254 / .55) !important; border: 1px solid rgb(15 42 79 / .22) !important; box-shadow: inset 0 1px 0 #fff, 0 4px 10px rgb(15 42 79 / .14) !important; color: #0b1b3f !important; }
+  :root:root:root:root:not(#dq-dash):not(#dq-pd):not(#dq-pd2):not(#dq-ph6) .pdash .pd-edge { display: none !important; }
+  :root:root:root:root:not(#dq-dash):not(#dq-pd):not(#dq-pd2):not(#dq-ph6) .pdash .pd-head .pd-head-btns > [data-retail-insights] { display: none !important; }
+
+  @media (orientation: portrait) and (max-aspect-ratio: 10/16) {
+    /* Every other app's header */
+    :root.in-canvas:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-ph6) .shop-app .dash-header.app-header-bar .app-identity > span { display: none !important; }
+    :root.in-canvas:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-ph6) .shop-app .dash-header.app-header-bar .app-identity { padding-inline: 3px !important; gap: 0 !important; }
+    :root.in-canvas:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-ph6) .shop-app .dash-header.app-header-bar .dash-header-title { flex: 1 1 0 !important; min-width: 0 !important; }
+    :root.in-canvas:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-ph6) .shop-app .dash-header.app-header-bar .dash-shop-pick, :root.in-canvas:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-ph6) .shop-app .dash-header.app-header-bar .dash-biz-pill { min-width: 0 !important; max-width: 100% !important; }
+    :root.in-canvas:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-ph6) .shop-app .dash-header.app-header-bar .dash-biz-pill h1 { min-width: 0 !important; max-width: 10.5em !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; }
+    :root.in-canvas:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-ph6) .shop-app .dash-header.app-header-bar .dash-biz-pill h1 * { white-space: nowrap !important; }
+    :root.in-canvas:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-ph6) .shop-app .dash-header.app-header-bar .dash-header-right { display: flex !important; align-items: center !important; flex: none !important; }
+    :root.in-canvas:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-ph6) .shop-app .dash-header.app-header-bar .dash-header-right > :is(.dash-period-wrap, div.relative:not(.dash-bell-wrap):not(:has(.dash-avatar))) { order: 1 !important; }
+    :root.in-canvas:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-ph6) .shop-app .dash-header.app-header-bar .dash-header-right > .dash-bell-wrap { order: 2 !important; }
+    :root.in-canvas:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-ph6) .shop-app .dash-header.app-header-bar .dash-header-right > button.dash-hbtn { order: 3 !important; }
+    :root.in-canvas:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-ph6) .shop-app .dash-header.app-header-bar .dash-header-right > div.relative:has(> .dash-avatar) { order: 4 !important; }
+    :root.in-canvas:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-ph6) .shop-app .dash-header.app-header-bar .dash-header-right [data-retail-insights] { display: none !important; }
+    :root.in-canvas:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-ph6) .shop-app .dash-header.app-header-bar .dash-period-pill > :not(.dash-laptop-calendar) { display: none !important; }
+    :root.in-canvas:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-ph6) .shop-app .dash-header.app-header-bar .dash-period-pill .dash-laptop-calendar { display: block !important; }
+    :root.in-canvas:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-ph6) .shop-app .dash-header.app-header-bar :is(.dash-period-pill, .dash-hbtn.dash-round) { display: grid !important; place-items: center !important; width: var(--hb, 28px) !important; min-width: 0 !important; height: var(--hb, 28px) !important; padding: 0 !important; border-radius: 50% !important; background: linear-gradient(155deg, rgb(255 255 255 / .24), rgb(255 255 255 / .05) 62%), rgb(27 47 78 / .55) !important; border: 1px solid rgb(255 255 255 / .38) !important; box-shadow: inset 0 1px 0 rgb(255 255 255 / .35), 0 4px 10px rgb(2 6 23 / .28) !important; color: #fff !important; }
+    :root.in-canvas:not(.dark):not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-ph6) .shop-app .dash-header.app-header-bar :is(.dash-period-pill, .dash-hbtn.dash-round) { background: linear-gradient(155deg, rgb(255 255 255 / .9), rgb(255 255 255 / .45) 62%), rgb(219 234 254 / .55) !important; border: 1px solid rgb(15 42 79 / .22) !important; box-shadow: inset 0 1px 0 #fff, 0 4px 10px rgb(15 42 79 / .14) !important; color: #0b1b3f !important; }
+    :root.in-canvas:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-ph6) .shop-app .dash-header.app-header-bar :is(.dash-period-pill, .dash-hbtn.dash-round) svg { width: 64% !important; height: 64% !important; }
+    /* No ERP trial or Sample inside the apps on a phone */
+    :root.in-canvas:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-ph6) body:has(.shop-app) :is(.app-account-tabs, .sample-tab, .sample-bar, #sample-shop-bar, .sample-header-badge, .sample-header-details) { display: none !important; }
+  }
+}
