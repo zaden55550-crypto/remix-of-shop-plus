@@ -57,9 +57,9 @@ describe("Sales by payment method doughnut", () => {
     expect(totals.map((e) => e.querySelector("span")?.textContent)).toEqual(["Sales", "Returns", "Net"]);
     expect(totals.map((e) => e.querySelector(".dash-money")?.getAttribute("aria-label"))).toEqual(["600 KSh", "0 KSh", "600 KSh"]);
     expect(totals.map((e) => e.getAttribute("href"))).toEqual(["/sales", "/sales", "/sales"]);
-    const shares = screen.getByRole("region", { name: "Payment shares" });
-    expect([...shares.querySelectorAll(":scope > span")].slice(0, 3).map((row) => [
-      row.querySelector("span")?.textContent, row.querySelector("strong")?.textContent,
+    const shares = screen.getByRole("region", { name: "Payment methods" });
+    expect([...shares.querySelectorAll("tbody tr")].slice(0, 3).map((row) => [
+      row.firstElementChild?.textContent, row.lastElementChild?.textContent,
     ])).toEqual([["Cash", "66.7%"], ["M-Pesa", "33.3%"], ["Bank", "0.0%"]]);
     expect(container.querySelector(".dash-sum-tile.is-gross .dash-money")?.getAttribute("aria-label")).toBe("600 KSh");
   });
@@ -101,7 +101,7 @@ describe("Sales by payment method doughnut", () => {
     } finally { window.matchMedia = previous; }
   });
 
-  it("opens independent trial and sample details after the KPIs, and closes each", async () => {
+  it("opens independent trial and sample details in the header, and closes each", async () => {
     const previous = window.matchMedia;
     window.matchMedia = vi.fn((query: string) => ({ matches: query.includes("pointer: fine"), addEventListener: () => {}, removeEventListener: () => {} })) as unknown as typeof window.matchMedia;
     try {
@@ -116,9 +116,9 @@ describe("Sales by payment method doughnut", () => {
       const row = container.querySelector("#dash-trial-row")!;
       const reveals = container.querySelector(".dash-reveals")!;
       const edgeRow = container.querySelector(".dash-edge-row")!;
-      expect(edgeRow.previousElementSibling).toBe(container.querySelector(".dash-kpis"));
+      expect(edgeRow.parentElement).toBe(container.querySelector("header"));
       expect(edgeRow.nextElementSibling).toBe(reveals);
-      expect(reveals.nextElementSibling).toBe(container.querySelector(".dash-grid"));
+      expect(reveals.parentElement).toBe(edgeRow.parentElement);
       expect(edgeRow.contains(screen.getByRole("button", { name: "Hide ERP Trial" }))).toBe(true);
       expect(edgeRow.contains(screen.getByRole("button", { name: "Show sample shop information" }))).toBe(true);
       expect(row.parentElement).toBe(reveals);

@@ -3,6 +3,12 @@ import { scaledLaptopLayout } from "@/lib/laptop-view";
 import type { ViewSearch } from "@/lib/deep-link";
 import { GlobalApplicationHeader } from "@/components/shopbook/global-application-header";
 import { MoneyAmount, moneyAmountLabel } from "@/components/shopbook/money-amount";
+import { dashboardMetrics, firstCard, firstMetricKey, readFirstMetric } from "@/lib/daily-brief";
+import { Eye, EyeOff, ChartNoAxesCombined } from "lucide-react";
+import { DashboardTest } from "@/components/shopbook/dashboard-test";
+import { AccountChecks, DayReport } from "@/components/shopbook/account-checks";
+import { pendingReviews } from "@/lib/account-checks";
+import { RetailInsights } from "@/components/shopbook/retail-insights";
 import { DashboardFitCell } from "@/components/shopbook/dashboard-fit-cell";
 import { DocHead, PrintPreview } from "@/components/shopbook/print";
 import { createPortal } from "react-dom";
@@ -67,7 +73,9 @@ import { DashboardMarginControl } from "@/components/shopbook/dashboard-margin";
 import { GlassPage } from "@/components/shopbook/glass-page";
 import { AccountTransfer, CashClosing, DashboardDesk, LaptopNews, Reconciliation, ReviewList } from "@/components/shopbook/dashboard-laptop-panels";
 import { tillClosedToday } from "@/lib/dashboard-desk";
-import { theftAlerts } from "@/lib/shop-tools";
+import { MODULES } from "@/lib/staff-access";
+import { dashboardAccess } from "@/lib/dashboard";
+import { Kpi, KpiRow } from "@/components/shopbook/kpi";
 import reconciliationIcon from "@/assets/dashboard-actions/reconciliation.png";
 import cashClosingIcon from "@/assets/dashboard-actions/cash-closing.png";
 import transfersIcon from "@/assets/dashboard-actions/transfers.png";
@@ -96,6 +104,18 @@ function Money({ value, curr, className }: { value: number; curr: string; classN
   return <MoneyAmount currency={curr} digits={Math.round(value).toLocaleString()} compact={compactFmt(value)} className={className} />;
 }
 
+// Fitting changes line height. Only a width change requires measuring the text again.
+function observeSlotWidth(schedule: () => void) {
+  if (typeof ResizeObserver === "undefined") return null;
+  let width: number | undefined;
+  return new ResizeObserver(([entry]) => {
+    if (!entry) return;
+    const next = entry.contentRect.width;
+    if (width !== undefined && next !== width) schedule();
+    width = next;
+  });
+}
+
 /** Fit each bold laptop total to its actual header slot without truncating the amount. */
 function PaymentHeaderTotal({ label, value, curr, kind }: { label: string; value: number; curr: string; kind: string }) {
   const ref = useRef<HTMLAnchorElement>(null);
@@ -122,7 +142,7 @@ function PaymentHeaderTotal({ label, value, curr, kind }: { label: string; value
       return undefined;
     } }); };
     const schedule = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(fit); };
-    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(schedule);
+    const observer = observeSlotWidth(schedule);
     if (item.parentElement) observer?.observe(item.parentElement);
     window.addEventListener("resize", schedule);
     laptop?.addEventListener?.("change", schedule);
@@ -170,9 +190,7 @@ function KpiFigures({ value, curr, chip, inline }: { value: number; curr: string
       }
     };
     const schedule = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(fit); };
-    // A ResizeObserver reports once as soon as it starts watching; that first report is not a change in size.
-    let started = false;
-    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => { if (started) schedule(); started = true; });
+    const observer = observeSlotWidth(schedule);
     if (fig.parentElement) observer?.observe(fig.parentElement);
     window.addEventListener("resize", schedule);
     laptop?.addEventListener?.("change", schedule);
@@ -297,9 +315,13 @@ function ShopLocations({ s, cur, tr, shopName, total, owner, reference }: { s: E
       <h2 className="dash-panel-title"><span className="dash-title-icon"><Store /></span>{tr(reference ? "Shop Locations & Workings" : "Shop Locations")}</h2>
       <Link to="/settings" search={{ menu: "Organisation Management", sub: "Locations" }} className="dash-view-all">{tr("View All")} <ArrowRight aria-hidden /></Link>
     </header>
-    <div className="dash-loc-counts"><span><b>{shops}</b> {tr("Shops")}</span><span><b>{warehouses}</b> {tr("Warehouses")}</span><span><b>{users}</b> {tr("Users")}</span></div>
+    <div className="dash-loc-counts">
+      <span className="is-shops">{tr("Shops")} <b>{shops}</b></span>
+      <span className="is-warehouses">{tr("Warehouses")} <b>{warehouses}</b></span>
+      <span className="is-users">{tr("Users")} <b>{users}</b></span>
+    </div>
     <div className="dash-loc-table" tabIndex={0} aria-label={tr("Shop Locations")}><table>
-      <thead><tr><th>#</th><th>{tr("Location")}</th><th>{tr("Type")}</th><th>{tr("Working Balance")}</th><th>{tr("Status")}</th></tr></thead>
+      <thead><tr><th>#</th><th>{tr("Location")}</th><th>{tr("Type")}</th><th>{tr("Money you have")}</th><th>{tr("Status")}</th></tr></thead>
       <tbody>{rows.map((r, i) => <tr key={r.id}><td>{i + 1}</td><td><DashboardFitCell className="dash-loc-name" text={r.name} inTable /></td><td>{tr(r.type === "shop" ? "Shop" : "Warehouse")}</td><td><Money value={r.amount} curr={cur} /></td><td><i className="dash-loc-dot" aria-hidden />{tr("Active")}</td></tr>)}</tbody>
     </table></div>
   </section>;
@@ -354,6 +376,42 @@ export default function Dashboard() {
   const [showTrial, setShowTrial] = useState(false);
   const [showSample, setShowSample] = useState(false);
   const [showReconciliation, setShowReconciliation] = useState(false);
+  const [hidden, setHidden] = useState(false);
+  const [firstMetric, setFirstMetric] = useState(readFirstMetric);
+  const firstIndex = dashboardMetrics.indexOf(firstMetric);
+  // Keep the measured layout. Hide every numeric text node's container, including
+  // inline chart labels, while fresh transactions arrive in the background.
+  useLayoutEffect(()=>{
+    if(!hidden) return;
+    const root=document.querySelector<HTMLElement>("[data-dash-private]");
+    if(!root) return;
+    const mask=()=>{
+      for(const box of root.querySelectorAll<HTMLElement>("main, .pdash > :not(header), .dash-bell-pop, .pd-menu.is-alerts")) {
+        box.inert=true;
+        box.setAttribute("data-masked-area","");
+        const walker=document.createTreeWalker(box,NodeFilter.SHOW_TEXT);
+        for(let node=walker.nextNode();node;node=walker.nextNode()){
+          if(/\p{N}/u.test(node.textContent??"")) node.parentElement?.setAttribute("data-mask-value","");
+        }
+      }
+    };
+    mask();
+    const observer=new MutationObserver(mask);
+    observer.observe(root,{subtree:true,childList:true,characterData:true});
+    return ()=>{
+      observer.disconnect();
+      root.querySelectorAll("[data-mask-value]").forEach(el=>el.removeAttribute("data-mask-value"));
+      root.querySelectorAll<HTMLElement>("[data-masked-area]").forEach(el=>{el.inert=false;el.removeAttribute("data-masked-area");});
+    };
+  },[hidden,phoneView]);
+  const privacy = hidden ? <button type="button" className={phoneView ? "pd-icon-btn" : "dash-hbtn dash-round"} title={tr("Show figures")} aria-label={tr("Show figures")} onClick={()=>setHidden(false)}><Eye /></button> : <button type="button" className={phoneView ? "pd-icon-btn" : "dash-hbtn dash-round"} aria-label={tr("Hide figures")} title={tr("Hide figures")} onClick={() => setHidden(true)}><EyeOff /></button>;
+  const [insights, setInsights] = useState(false);
+  useEffect(() => {
+    if (window.location.hash === "#retail-insights") setInsights(true);
+  }, []);
+  const [testStep,setTestStep]=useState(() => typeof window!=="undefined" && window.location.hash==="#dashboard-test" ? 0 : -1);
+  const [reportShop,setReportShop] = useState<string>();
+  const [dailyOpen,setDailyOpen] = useState(false);
   const [showCash, setShowCash] = useState(false);
   const [showTransfer, setShowTransfer] = useState(false);
   // Working Balance and payment methods show their first seven; Show More lists every one.
@@ -387,7 +445,7 @@ export default function Dashboard() {
 
   // Actionable alerts, from actual records only; the header bell lists the same ones.
   const actionableAlerts = businessAlerts(s, { cur, tr, sync });
-  useFitBalanceTiles(screenRef, `${!!account}:${cur}:${v.receivables.amount}:${v.payables.amount}:${tr("Receivables")}:${tr("Payables")}:${tr("Net Balance")}`);
+  useFitBalanceTiles(screenRef, `${!!account}:${cur}:${v.receivables.amount}:${v.payables.amount}:${tr("Customers owe you")}:${tr("You owe suppliers")}:${tr("Net Balance")}`);
 
   // Like every other app: draw nothing until the signed-in account is known on the device.
   // The server has no device data, so rendering figures here caused a hydration mismatch.
@@ -401,6 +459,31 @@ export default function Dashboard() {
   const chartFailed = tr("This chart could not be drawn. Your records are not affected.");
 
   const k = v.kpis;
+  if (account.staff || store.get()?.staff) {
+    const permissions = (account.staff ?? staff)?.permissions ?? [];
+    const access = dashboardAccess(permissions);
+    const alerts = actionableAlerts.filter(access.alert);
+    return <div data-dash-private={hidden||undefined} className="shop-app min-h-screen p-2">
+      <GlobalApplicationHeader title="Dashboard" headerAction={privacy} shop={account.shopName || ""} {...(access.sales || access.expenses || access.purchases ? {period: per} : {})} />
+      {loading ? <p role="status">{tr("Loading records\u2026")}</p> : <main inert={hidden} className="grid gap-3 mt-3">
+        <KpiRow>
+          {access.sales && <Kpi label={tr("Net Sales")} value={exactFmt(cur,k.sales)} tone="good" />}
+          {access.purchases && <Kpi label={tr("Purchases")} value={exactFmt(cur,k.purchases)} />}
+          {access.expenses && <Kpi label={tr("Expenses")} value={exactFmt(cur,k.expenses)} tone="bad" />}
+          {access.profit && <Kpi label={tr("Profit")} value={exactFmt(cur,k.profit)} tone="profit" />}
+          {access.inventory && <Kpi label={tr("Low Stock")} value={v.lowStock} tone="warn" />}
+          {access.stockValue && <Kpi label={tr("Stock Value")} value={exactFmt(cur,v.stockValue)} />}
+        </KpiRow>
+        <section className="dash-panel p-3">
+          <h2 className="dash-panel-head">{tr("Actionable Alerts")}</h2>
+          {!alerts.length && <p>{tr("No alerts")}</p>}
+          {alerts.map(a => <Link key={a.id} to={a.go.to} search={a.go.search} className="flex items-center justify-between gap-2 py-3 border-b"><span>{a.title}</span><strong>{a.action}</strong></Link>)}
+        </section>
+        <nav className="flex flex-wrap gap-2">{MODULES.filter(([app]) => app !== "dashboard" && permissions.includes("module." + app + ".view"))
+          .map(([app,label]) => <Link className="dash-panel px-4 py-3" key={app} to={`/${app}`}>{tr(label)}</Link>)}</nav>
+      </main>}
+    </div>;
+  }
   const versus = per.period === "This Month" ? tr("vs last month") : per.period === "Today" ? tr("vs yesterday") : per.period === "This Week" ? tr("vs last week") : per.period === "This Year" ? tr("vs last year") : tr("vs previous period");
   const trendChip = (pct: number | null, goodWhenUp: boolean) =>
     pct === null ? null : (
@@ -418,12 +501,12 @@ export default function Dashboard() {
     },
     { go: GO.stockValue, label: tr("Stock Value"), qualifier: tr("At cost"), define: tr("Current stock quantity multiplied by each product's buying price. A balance right now, not period activity."), icon: "stock-value", color: KPI_COLOR.warn, value: v.stockValue, chip: <span className="dash-now">{tr("Now")}</span>, inline: true },
   ];
-  const reviews = theftAlerts(s, { money: (n) => exactFmt(cur, n), tr });
+  const reviews = !staff && !tillCashier() ? pendingReviews(s,tr) : [];
   // Four indicators, two by two. POS cash-up and sync problems surface in Actionable Alerts when they need attention.
   const attention: { go?: Go; press?: () => void; label: string; icon: LucideIcon; color: string; value: string; exact?: string; state: "ok" | "warn" | "bad" }[] = [
     { go: GO.lowStock, label: tr("Low Stock"), icon: PackageOpen, color: KPI_COLOR.warn, value: `${v.lowStock} ${tr("Items")}`, state: v.lowStock > 0 ? "warn" : "ok" },
-    { go: GO.payables, label: tr("Payables"), icon: Building2, color: KPI_COLOR.bad, value: moneyAmountLabel(cur, compactFmt(v.payables.amount)), exact: exactFmt(cur, v.payables.amount), state: v.payables.amount > 0 ? "bad" : "ok" },
-    { go: GO.receivables, label: tr("Receivables"), icon: Users, color: KPI_COLOR.good, value: moneyAmountLabel(cur, compactFmt(v.receivables.amount)), exact: exactFmt(cur, v.receivables.amount), state: v.receivables.amount > 0 ? "warn" : "ok" },
+    { go: GO.payables, label: tr("You owe suppliers"), icon: Building2, color: KPI_COLOR.bad, value: moneyAmountLabel(cur, compactFmt(v.payables.amount)), exact: exactFmt(cur, v.payables.amount), state: v.payables.amount > 0 ? "bad" : "ok" },
+    { go: GO.receivables, label: tr("Customers owe you"), icon: Users, color: KPI_COLOR.good, value: moneyAmountLabel(cur, compactFmt(v.receivables.amount)), exact: exactFmt(cur, v.receivables.amount), state: v.receivables.amount > 0 ? "warn" : "ok" },
     { label: tr("Approvals"), icon: CheckSquare, color: KPI_COLOR.profit, value: `${reviews.length} ${tr("Pending")}`, state: reviews.length ? "warn" : "ok", press: () => setShowApprovals(true) },
   ];
   // Each payment method by the business's own name; Credit is what is still owed, so it reads "Unpaid (credit)" in its own last row.
@@ -432,6 +515,7 @@ export default function Dashboard() {
   const pointsRow = (p: { method: Method; nonCash?: boolean }) => laptopOnly && !!p.nonCash;
   const payRows = v.payments.map((p) => ({ ...p, name: p.method === "credit" ? tr("Credit (Unpaid)") : pointsRow(p) ? tr("Loyalty Points Redeemed") : methodLabel(p.method, s, tr), short: p.method === "credit" ? tr("Credit") : pointsRow(p) ? "" : methodLabel(p.method, s, tr), color: payColor(p.method, s), points: pointsRow(p) }));
   const recordedMoney = payRows.filter((p) => p.method !== "credit").reduce((t, p) => t + p.amount, 0);
+  const insightButton = <>{privacy}{!hidden && !staff && !tillCashier() && <button type="button" data-retail-insights="" className={phoneView ? "pd-icon-btn is-blue" : "dash-hbtn dash-round"} title={tr("Retail insights")} aria-label={tr("Retail insights")} onClick={() => setInsights(true)}><ChartNoAxesCombined /></button>}</>;
   const cashState = showCash && !staff ? businessState : s;
   const cashShop = activeShop(cashState);
   const desk = <DashboardDesk recordedLabel={exactFmt(cur, recordedMoney)} reviewCount={reviews.length} closed={tillClosedToday(s)} tr={tr} onPayments={() => setShowPayments(true)} onReview={() => setShowApprovals(true)} />;
@@ -443,8 +527,21 @@ export default function Dashboard() {
 
 
   return (
-    <div ref={screenRef} data-fitted="" data-trial-open={showTrial ? "true" : undefined} className={cn("dashboard-screen relative min-h-screen w-full text-foreground pb-20 font-sans select-none antialiased bg-background bg-[radial-gradient(ellipse_80%_50%_at_50%_-10%,rgba(56,189,248,0.08),transparent_70%),radial-gradient(ellipse_60%_40%_at_100%_100%,rgba(16,185,129,0.05),transparent_70%)] dark:bg-[radial-gradient(ellipse_80%_50%_at_50%_-10%,rgba(56,189,248,0.10),transparent_70%),radial-gradient(ellipse_60%_40%_at_100%_100%,rgba(16,185,129,0.07),transparent_70%)] bg-fixed", compact && "is-compact-dashboard", laptopReference && "is-laptop-reference", phoneView && "is-phone-view")}>
-      {phoneView && <PhoneDashboard s={s} business={businessState} moves={v.allMoves} cur={cur} tr={tr} shopName={account.shopName || ""} period={per} periodName={periodName}
+    <div ref={screenRef} data-dash-private={hidden||undefined} data-fitted="" data-trial-open={showTrial ? "true" : undefined} className={cn("dashboard-screen relative min-h-screen w-full text-foreground pb-20 font-sans select-none antialiased bg-background bg-[radial-gradient(ellipse_80%_50%_at_50%_-10%,rgba(56,189,248,0.08),transparent_70%),radial-gradient(ellipse_60%_40%_at_100%_100%,rgba(16,185,129,0.05),transparent_70%)] dark:bg-[radial-gradient(ellipse_80%_50%_at_50%_-10%,rgba(56,189,248,0.10),transparent_70%),radial-gradient(ellipse_60%_40%_at_100%_100%,rgba(16,185,129,0.07),transparent_70%)] bg-fixed", compact && "is-compact-dashboard", laptopReference && "is-laptop-reference", phoneView && "is-phone-view")}>
+      {account.demo && !staff && !tillCashier() && testStep>=0 && !showReconciliation && !dailyOpen && !showApprovals && !insights && !showCash &&
+        <DashboardTest step={testStep} setStep={setTestStep} launch={()=>{
+          if(testStep===0)setShowReconciliation(true);
+          if(testStep===1)setDailyOpen(true);
+          if(testStep===2)setShowApprovals(true);
+          if(testStep===3)setInsights(true);
+          setTestStep(testStep+1);
+        }}/>}
+      {dailyOpen && !staff && !tillCashier() && <DayReport business={businessState} currency={cur} initialShop={reportShop} onClose={()=>{setDailyOpen(false);setReportShop(undefined)}} />}
+      {insights && !staff && !tillCashier() && <RetailInsights firstMetric={firstMetric} chooseMetric={metric=>{
+        setFirstMetric(metric);
+        try { localStorage.setItem(firstMetricKey, metric); } catch { /* session only */ }
+      }} preview={()=>setTestStep(0)} daily={()=>{setInsights(false);setDailyOpen(true)}} reconcile={()=>{setInsights(false);setShowReconciliation(true)}} s={s} business={businessState} cur={cur} figures={v.kpis} range={dateWindow} period={periodName} close={() => setInsights(false)} cashUp={() => { setInsights(false); setShowCash(true); }} />}
+      {phoneView && <PhoneDashboard privateView={hidden} firstIndex={firstIndex} insights={insightButton} s={s} business={businessState} moves={v.allMoves} cur={cur} tr={tr} shopName={account.shopName || ""} period={per} periodName={periodName}
         kpis={{ sales: k.sales, purchases: k.purchases, expenses: k.expenses, profit: k.profit, returned: v.returned, lowStock: v.lowStock, stockValue: v.stockValue }}
         working={v.working} payRows={payRows} payTotal={v.payTotal} approvals={reviews} duePayments={v.payables.count} alerts={actionableAlerts}
         go={{ sales: GO.sales, purchases: GO.purchases, expenses: GO.expenses, profit: GO.profit, returns: GO.returns, lowStock: GO.lowStock, stockValue: GO.stockValue, float: GO.float, payMethods: GO.payMethods, payables: GO.payables, locations: { to: "/settings", search: { menu: "Organisation Management", sub: "Locations" } }, transactions: GO.sales }}
@@ -452,12 +549,21 @@ export default function Dashboard() {
       {/* 1. HEADER: the one shared application header; the Dashboard adds its period picker */}
       <header className="sticky top-0 z-40">
         <GlobalApplicationHeader
+          headerAction={!phoneView && insightButton}
           title="Dashboard"
           shop={account.shopName || ""}
           period={per}
           compactDashboard={compact}
           pills
         />
+        {laptopEdgeTabs && ((account.plan === "trial" && daysLeft > 0) || account.demo) && <div className="dash-edge-row">
+          {account.plan === "trial" && daysLeft > 0 && <DashboardTrialTab open={showTrial} onToggle={() => setShowTrial((open) => !open)} />}
+          {account.demo && <button type="button" className="dash-trial-edge-tab dash-sample-handle account-edge-handle" aria-label={tr(showSample ? "Hide sample shop information" : "Show sample shop information")} aria-expanded={showSample} aria-controls="dash-sample-row" onClick={() => setShowSample((open) => !open)}><span className="dash-edge-arrow" aria-hidden="true">{showSample ? "›" : "‹"}</span><span className="dash-edge-label">{tr("Sample")}</span></button>}
+        </div>}
+        {laptopDefault && (showTrial || (laptopEdgeTabs && showSample && account.demo)) && <div className="dash-reveals">
+          {account.plan === "trial" && daysLeft > 0 && showTrial && <div id="dash-trial-row" className="dash-trial-row account-edge-reveal" role="region" aria-label={tr("ERP Trial")}><strong>{tr("ERP Trial")}</strong><strong>{daysLeft} {tr(daysLeft === 1 ? "day left" : "days left")}</strong><Link to="/plans">{tr("Explore Plans")} →</Link></div>}
+          {laptopEdgeTabs && showSample && account.demo && <div id="dash-sample-row" className="dash-sample-row account-edge-reveal" role="region" aria-label={tr("Sample shop")}><strong>{tr("This is a sample business")} · {tr("Nothing here is real")}</strong><button type="button" onClick={() => { leaveSampleShop(); window.location.replace("/signup"); }}>{tr("Create my business")}</button><button type="button" onClick={() => { leaveSampleShop(); window.location.replace("/"); }}>{tr("Exit")}</button></div>}
+        </div>}
       </header>
 
       <main className="dash-main">
@@ -472,7 +578,7 @@ export default function Dashboard() {
 
         {/* FIVE KPI CARDS: one row on every screen; each opens the report behind it */}
         <div className="dash-kpis">
-          {kpiCards.map((c) => {
+          {firstCard(kpiCards, firstIndex).map((c) => {
             const card = <Link to={c.go.to} search={c.go === GO.profit ? { ...c.go.search, period: per.period ?? undefined, from: dateWindow.from, to: dateWindow.to } : c.go.search} className="dash-kpi" style={{ ...tone(c.color), "--kpi-chars": c.label.length + exactFmt(cur, c.value).length + (c.inline ? (c.go === GO.profit ? tr("Margin").length + String(k.margin).length + 4 : tr("Now").length + 2) : 0) + 3 } as CSSProperties} title={c.define}>
               <span className="dash-kpi-top">
                 <span className="dash-kpi-icon"><img src={`/dashboard-kpi-icons/${c.icon}.png`} alt="" /></span>
@@ -492,27 +598,18 @@ export default function Dashboard() {
           </Link>
         </div>
 
-        {laptopEdgeTabs && ((account.plan === "trial" && daysLeft > 0) || account.demo) && <div className="dash-edge-row">
-          {account.plan === "trial" && daysLeft > 0 && <DashboardTrialTab open={showTrial} onToggle={() => setShowTrial((open) => !open)} />}
-          {account.demo && <button type="button" className="dash-trial-edge-tab dash-sample-handle account-edge-handle" aria-label={tr(showSample ? "Hide sample shop information" : "Show sample shop information")} aria-expanded={showSample} aria-controls="dash-sample-row" onClick={() => setShowSample((open) => !open)}><span className="dash-edge-arrow" aria-hidden="true">{showSample ? "›" : "‹"}</span><span className="dash-edge-label">{tr("Sample")}</span></button>}
-        </div>}
-        {laptopDefault && (showTrial || (laptopEdgeTabs && showSample && account.demo)) && <div className="dash-reveals">
-          {account.plan === "trial" && daysLeft > 0 && showTrial && <div id="dash-trial-row" className="dash-trial-row account-edge-reveal" role="region" aria-label={tr("ERP Trial")}><strong>{tr("ERP Trial")}</strong><strong>{daysLeft} {tr(daysLeft === 1 ? "day left" : "days left")}</strong><Link to="/plans">{tr("Explore Plans")} →</Link></div>}
-          {laptopEdgeTabs && showSample && account.demo && <div id="dash-sample-row" className="dash-sample-row account-edge-reveal" role="region" aria-label={tr("Sample shop")}><strong>{tr("This is a sample business")} · {tr("Nothing here is real")}</strong><button type="button" onClick={() => { leaveSampleShop(); window.location.replace("/signup"); }}>{tr("Create my business")}</button><button type="button" onClick={() => { leaveSampleShop(); window.location.replace("/"); }}>{tr("Exit")}</button></div>}
-        </div>}
-
         {phoneDashboard && <div className="dash-phone-layout">
           <div className="dash-phone-balances">
             <section className="dash-panel dash-phone-working">
-              <header className="dash-phone-heading"><h2><Wallet aria-hidden />{tr("Working Balance")}</h2><Link to={GO.float.to} search={GO.float.search} aria-label={`${tr("Available business funds")}: ${exactFmt(cur, v.working.total)}`}><Money value={v.working.total} curr={cur} /></Link></header>
+              <header className="dash-phone-heading"><h2><Wallet aria-hidden />{tr("Money you have")}</h2><Link to={GO.float.to} search={GO.float.search} aria-label={`${tr("Available business funds")}: ${exactFmt(cur, v.working.total)}`}><Money value={v.working.total} curr={cur} /></Link></header>
               <div className="dash-phone-accounts" tabIndex={0} aria-label={tr("Payment Balances")}>{v.working.accounts.map(({ method, name, amount }) => {
                 const Icon = ACCOUNT_ICON[method] ?? (/bank/i.test(name) ? Landmark : WalletCards);
                 return <div key={method}><Icon aria-hidden /><span>{method.startsWith("acct-") ? name : tr(name)}</span><Money value={amount} curr={cur} /></div>;
               })}</div>
             </section>
             <div className="dash-phone-owed">
-              <Link to={GO.receivables.to} search={GO.receivables.search}><span>{tr("Receivables")}</span><Money value={v.receivables.amount} curr={cur} /></Link>
-              <Link to={GO.payables.to} search={GO.payables.search}><span>{tr("Payables")}</span><Money value={v.payables.amount} curr={cur} /></Link>
+              <Link to={GO.receivables.to} search={GO.receivables.search}><span>{tr("Customers owe you")}</span><Money value={v.receivables.amount} curr={cur} /></Link>
+              <Link to={GO.payables.to} search={GO.payables.search}><span>{tr("You owe suppliers")}</span><Money value={v.payables.amount} curr={cur} /></Link>
               <div><span>{tr("Net Balance")}</span><Money value={v.receivables.amount - v.payables.amount} curr={cur} className={v.receivables.amount - v.payables.amount < 0 ? "is-negative" : ""} /></div>
             </div>
           </div>
@@ -541,7 +638,7 @@ export default function Dashboard() {
         <div className="dash-grid">
           <section className="dash-panel dash-working dash-area-wb" style={tone("#22c55e")}>
             <header className="dash-panel-head">
-              <h2 className="dash-panel-title"><span className="dash-title-icon"><Wallet /></span>{tr("Working Balance")}{laptopDefault && <span className="dash-balance-now">{tr("Now")}</span>}<Info className="dash-info" aria-label={tr("Available business funds")} /></h2>
+              <h2 className="dash-panel-title"><span className="dash-title-icon"><Wallet /></span>{tr("Money you have")}{laptopDefault && <span className="dash-balance-now">{tr("Now")}</span>}<Info className="dash-info" aria-label={tr("Available business funds")} /></h2>
             </header>
             <Link to={GO.float.to} search={GO.float.search} className="dash-wb-total" aria-label={`${tr("Available business funds")}: ${exactFmt(cur, v.working.total)} · ${tr("View Details")}`}>
               <Coins className="dash-wb-total-icon" aria-hidden />
@@ -564,14 +661,14 @@ export default function Dashboard() {
             <div className="dash-wb-foot">
               <span className="dash-wb-owed dash-wb-owed-original">
                 <Users />
-                <span className="dash-wb-tile-text"><span>{tr("Receivables")}</span><small className="dash-wb-note">{tr("Owed by customers, not included")}</small></span>
+                <span className="dash-wb-tile-text"><span>{tr("Customers owe you")}</span><small className="dash-wb-note">{tr("Owed by customers, not included")}</small></span>
                 <Money value={v.receivables.amount} curr={cur} />
               </span>
               <Link to={GO.receivables.to} search={GO.receivables.search} className="dash-wb-owed dash-laptop-only dash-wb-footer-link">
-                <span className="dash-wb-tile-text"><span>{tr("Receivables")}</span></span><Money value={v.receivables.amount} curr={cur} />
+                <span className="dash-wb-tile-text"><span>{tr("Customers owe you")}</span></span><Money value={v.receivables.amount} curr={cur} />
               </Link>
               <Link to={GO.payables.to} search={GO.payables.search} className="dash-wb-owed dash-laptop-only dash-wb-footer-link is-payables">
-                <span className="dash-wb-tile-text"><span>{tr("Payables")}</span></span><Money value={v.payables.amount} curr={cur} />
+                <span className="dash-wb-tile-text"><span>{tr("You owe suppliers")}</span></span><Money value={v.payables.amount} curr={cur} />
               </Link>
               <Link to={GO.cashFlow.to} search={GO.cashFlow.search} className="dash-cta dash-touch-cash-flow"><BarChart3 aria-hidden /> {tr("Cash Flow")} <ArrowRight aria-hidden /></Link>
               <div className="dash-wb-tile dash-laptop-only dash-wb-net" style={tone(v.receivables.amount - v.payables.amount < 0 ? KPI_COLOR.bad : KPI_COLOR.good)}><span className="dash-wb-tile-text"><b>{tr("Net Balance")}</b></span><Money value={v.receivables.amount - v.payables.amount} curr={cur} className={v.receivables.amount - v.payables.amount < 0 ? "is-negative" : ""} /></div>
@@ -606,7 +703,7 @@ export default function Dashboard() {
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart {...(laptopEdgeTabs ? { margin: { top: 0, right: 0, bottom: 0, left: 0 } } : {})}>
                     <Tooltip content={<PayTip curr={cur} laptop={laptopReference} />} />
-                    <Pie data={pieRows} dataKey="amount" nameKey="short" innerRadius={laptopDefault ? "57%" : 0} outerRadius={laptopEdgeTabs ? "100%" : "98%"} labelLine={false} label={laptopDefault ? CurvedSliceLabel : PieLabel}
+                    <Pie data={pieRows} dataKey="amount" nameKey="short" innerRadius={laptopDefault ? "64%" : 0} outerRadius={laptopEdgeTabs ? "100%" : "98%"} labelLine={false} label={laptopDefault ? CurvedSliceLabel : PieLabel}
                       paddingAngle={0} stroke="none" startAngle={90} endAngle={-270} isAnimationActive={false}>
                       {pieRows.map((p) => <Cell key={p.method} fill={p.color} />)}
                     </Pie>
@@ -614,19 +711,17 @@ export default function Dashboard() {
                 </ResponsiveContainer>
                 </ChartGuard>
                 ) : <span className="dash-donut-ring" aria-hidden="true" />}
-                {laptopDefault && v.payTotal > 0 && !loading && <div className="dash-donut-center"><Money value={k.sales} curr={cur} /><small>{tr("Net Sales")}</small>{laptopOnly && v.returned > 0 && <small className="dash-donut-after">{tr("after")} {moneyAmountLabel(cur, Math.round(v.returned).toLocaleString())} {translate("returns")}</small>}</div>}
+                {laptopDefault && v.payTotal > 0 && !loading && <div className="dash-donut-center"><Money value={k.sales} curr={cur} /><small>{tr("Net Sales")}</small></div>}
                 {(loading || v.payTotal <= 0) && <div className="dash-donut-center">
                   <small role={loading ? "status" : undefined}>{loading ? tr("Loading records…") : tr(per.period === "Today" ? "No sales today" : "No sales for this period")}</small>
                 </div>}
                 </div>
-                {laptopDefault && payRows.length > 0 && <div className="dash-pie-callouts" tabIndex={0} role="region" aria-label={tr("Payment shares")}>
-                  {payRows.filter((p) => !p.points).map((p) => <span key={p.method}><span title={p.name}><i style={{ background: p.color }} aria-hidden="true" />{p.name}</span><strong>{p.pct.toFixed(1)}%</strong></span>)}
-                </div>}
+                {laptopOnly && v.returned > 0 && !loading && <div className="dash-return-caption"><span>{tr("Returns")}</span> <Money value={v.returned} curr={cur} /></div>}
               </div>
               {compact && <Link to={GO.sales.to} search={GO.sales.search} className="dash-sum-tile is-net dash-compact-net"><Coins aria-hidden /><span>{tr("Net Sales")}</span><Money value={k.sales} curr={cur} /></Link>}
               {/* Every method keeps its row, zero included. */}
               <div className="dash-pay-fit">
-                <div className="dash-pay-list" tabIndex={0} aria-label={tr("Payment methods")}>
+                <div className="dash-pay-list" role="region" tabIndex={0} aria-label={tr("Payment methods")}>
                 <table className="dash-pay-table">
                   <thead>
                     <tr><th>{tr("Payment Method")}</th>{compact ? <><th>{tr("Share")}</th><th>{tr("Amount")}</th></> : <><th>{tr("Amount")}</th><th>{tr("Share")}</th></>}</tr>
@@ -718,7 +813,7 @@ export default function Dashboard() {
 
       {/* 14. SHOPBOT: shared floating icon + right-docked panel (same as every app) */}
 
-      {showApprovals && <GlassPage label={tr("Approvals")} onClose={() => setShowApprovals(false)} narrow><div className="dash-popup-content"><h2>{tr("Approvals")}</h2><p>{tr("Open a row to see the sale, the return or the cash-up. Nothing is changed from here.")}</p><ReviewList items={reviews} tr={tr} /><button type="button" onClick={() => setShowApprovals(false)}>{tr("Close")}</button></div></GlassPage>}
+      {showApprovals && <GlassPage label={tr("Approvals")} onClose={() => setShowApprovals(false)} narrow><div className="dash-popup-content"><h2>{tr("Approvals")}</h2><p>{tr("Open a request to review it.")}</p><ReviewList items={reviews} tr={tr} /><button type="button" onClick={() => setShowApprovals(false)}>{tr("Close")}</button></div></GlassPage>}
       {printPayments && createPortal(<PrintPreview title="Sales by Payment Method" onClose={() => setPrintPayments(false)}>
         <DocHead shop={account.shopName || ""} title={tr("Sales by Payment Method")} />
         <table className="pm-print dash-payment-print w-full">
@@ -730,8 +825,9 @@ export default function Dashboard() {
         </table>
       </PrintPreview>, document.body)}
       {showPayments && <GlassPage label={tr("Payments")} onClose={() => setShowPayments(false)} narrow><div className="dash-popup-content"><h2>{tr("Payments")}</h2><p>{tr("These amounts are how the sale was marked. A bank or M-Pesa confirmation appears here only after that provider accepts the payment.")}</p><table className="dash-pay-desk"><thead><tr><th>{tr("Payment Method")}</th><th>{tr("Recorded")}</th><th>{tr("Not confirmed")}</th></tr></thead><tbody>{payRows.map((p) => <tr key={p.method}><td>{p.name}</td><td>{exactFmt(cur, p.amount)}</td><td>{p.method === "credit" ? tr("Credit") : tr("Not confirmed")}</td></tr>)}</tbody></table><button type="button" onClick={() => setShowPayments(false)}>{tr("Close")}</button></div></GlassPage>}
-      {showReconciliation && <Reconciliation accounts={v.working.accounts} currency={cur} tr={tr} compact={laptopEdgeTabs} shop={account.shopName || ""} onClose={() => setShowReconciliation(false)} />}
-      {showCash && <CashClosing compact={laptopEdgeTabs} expected={cashSession(cashState).expected} opening={cashSession(cashState).opening} initialShop={cashShop} shop={account.shopName || ""} shops={staff ? [] : cashState.locations.filter((l) => l.active !== false && (l.type === "shop" || l.type === "store")).map((l) => { const session = cashSession(cashState, activeCounter(cashState, l.id), l.id); return { id: l.id, name: l.name, opening: session.opening, expected: session.expected, closed: tillClosedToday(cashState, undefined, l.id) }; })} closed={tillClosedToday(s)} currency={cur} tr={tr} onClose={() => setShowCash(false)} onPickShop={(id) => { if (id !== activeShop(s)) selectShop(id); }} onSave={(counted, note) => cashUp(counted, note)} />}
+      {showReconciliation && !staff && !tillCashier() && <AccountChecks key={activeShop(businessState)} business={businessState} currency={cur} onClose={()=>setShowReconciliation(false)} />}
+      {showReconciliation && (staff || !!tillCashier()) && <Reconciliation accounts={v.working.accounts} currency={cur} tr={tr} compact={laptopEdgeTabs} shop={account.shopName || ""} onClose={() => setShowReconciliation(false)} />}
+      {showCash && <CashClosing compact={laptopEdgeTabs} expected={cashSession(cashState).expected} opening={cashSession(cashState).opening} initialShop={cashShop} shop={account.shopName || ""} shops={staff ? [] : cashState.locations.filter((l) => l.active !== false && (l.type === "shop" || l.type === "store")).map((l) => { const session = cashSession(cashState, activeCounter(cashState, l.id), l.id); return { id: l.id, name: l.name, opening: session.opening, expected: session.expected, closed: tillClosedToday(cashState, undefined, l.id) }; })} closed={tillClosedToday(s)} currency={cur} tr={tr} onClose={() => setShowCash(false)} {...(!staff && !tillCashier() ? {onReport:(id:string)=>{setReportShop(id || undefined);setShowCash(false);setDailyOpen(true)}} : {})} onPickShop={(id) => { if (id !== activeShop(s)) selectShop(id); }} onSave={(counted, note) => cashUp(counted, note)} />}
       {showTransfer && <AccountTransfer accounts={v.working.accounts} shop={account.shopName || ""} currency={cur} tr={tr} onClose={() => setShowTransfer(false)} onSave={(from, to, amount, note) => floatTransfer(from as Method, to as Method, amount, note)} onWithdraw={laptopEdgeTabs ? (from, amount, note) => floatDeposit(from as Method, amount, "WITHDRAWAL", note) : undefined} />}
       {/* Receipt preview for a recent sale */}
       {viewSale && (

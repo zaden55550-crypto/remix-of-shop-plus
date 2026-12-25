@@ -34,7 +34,8 @@ import { APPS, canOpen, PLANS, store } from "@/lib/shopbook";
 import { backupJson, restoreJson } from "@/lib/backup";
 import { createLocalBackup, decryptBackup, encryptBackup } from "@/lib/local-backups";
 import { translateCurrent } from "@/lib/interface-translations";
-import { applyUiSize, setTax, setTextSize, setUiSize, TEXT_SIZES, UI_MAX, UI_MIN, UI_STEP, usePrefs, type TextSize } from "@/lib/prefs";
+import { TextSizePicker } from "@/components/shopbook/text-size-picker";
+import { applyUiSize, setTax, setUiSize, UI_MAX, UI_MIN, UI_STEP, usePrefs } from "@/lib/prefs";
 import { applySettings, useSettings, type SettingsConfig } from "@/lib/settings-config";
 import { IdleSetting } from "@/components/shopbook/idle-logout";
 import { RESET_GROUPS, resetData } from "@/lib/reset-data";
@@ -158,11 +159,7 @@ function SettingsAccordion({ title, description, forceOpen, children }: { title:
   return <section className={`settings-section settings-acc${shown ? " is-open" : ""}`}><ShopButton variant="bare" type="button" className="settings-acc-head" aria-expanded={shown} aria-controls={id} onClick={() => setOpen(!open)}><span className="settings-acc-label"><span>{title}</span>{description && <small>{description}</small>}</span>{shown ? <ChevronUp aria-hidden /> : <ChevronDown aria-hidden />}</ShopButton><div id={id} className="settings-acc-wrap" role="region" aria-label={title} inert={!shown} aria-hidden={!shown}><div className="settings-acc-inner"><div className="settings-section-body">{children}</div></div></div></section>;
 }
 
-const TEXT_SIZE_LABEL: Record<TextSize, string> = { normal: "Normal", large: "Large", "extra-large": "Extra Large" };
-/** Normal / Large (recommended) / Extra Large; shared by General and Appearance like Interface Size. */
-function TextSizePicker({ value, tr }: { value: TextSize; tr: (x: string) => string }) {
-  return <div className="settings-text-size" role="radiogroup" aria-label={tr("Text Size")}>{TEXT_SIZES.map((t) => <ShopButton key={t} variant={value === t ? "default" : "outline"} role="radio" aria-checked={value === t} className="settings-mini" onClick={() => setTextSize(t)}>{tr(TEXT_SIZE_LABEL[t])}{t === "large" ? ` (${tr("Recommended")})` : ""}</ShopButton>)}</div>;
-}
+
 /** The iPhone's vertical control: slide up for bigger, down for smaller. The whole app follows as it moves.
  *  It moves by how far the finger travels, from the current size, so touching it never changes anything by itself. */
 function InterfaceSize({ size, tr }: { size: number; tr: (x: string) => string }) {

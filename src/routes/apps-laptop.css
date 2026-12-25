@@ -406,7 +406,7 @@ html.dark:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-apps) .apps-glass .apps
     grid-template-columns: 8rem repeat(2, minmax(0, 1fr)) 8rem;
     min-height: 22px;
     --trial-tint: #d1fae5ed;
-    --sample-tint: #dbeafeed;
+    --sample-tint: var(--lg-launcher-pane);
     --trial-action: #047348;
     --sample-action: #1d4ed8;
     --exit-action: #b42336;
@@ -415,7 +415,7 @@ html.dark:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-apps) .apps-glass .apps
   }
   html.dark.laptop-layout:not(.scaled-laptop-layout) .apps-account-area {
     --trial-tint: #073d32ed;
-    --sample-tint: #102c52ed;
+    --sample-tint: var(--lg-launcher-pane);
     --trial-action: #6ee7b7;
     --sample-action: #93c5fd;
     --exit-action: #fda4af;

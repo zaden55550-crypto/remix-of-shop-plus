@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
 /** Opens a sample business and goes to its Dashboard. A full reload so nothing of the device's own business (such as its online
  *  sign-in) stays in memory during the sample. */
 export function openSample(tr: (s: string) => string) {
-  try { startSampleShop("group"); window.location.assign("/dashboard"); }
+  try { startSampleShop("group"); window.location.assign(["#retail-tour","#dashboard-test"].includes(window.location.hash) ? "/dashboard"+window.location.hash : "/dashboard"); }
   catch (e) { toast.error(tr(e instanceof Error ? e.message : "The sample shop can't open here")); }
 }
 

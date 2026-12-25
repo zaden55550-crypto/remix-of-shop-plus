@@ -72,22 +72,26 @@ function BarcodeSvg({ code }: { code: string }) {
 export function BarcodeLabels({ s, money }: { s: erp.ErpState; money: Money }) {
   const { tr } = useLanguage();
   const [q, setQ] = useState(""), [pick, setPick] = useState<Record<string, number>>({}), [print, setPrint] = useState(false);
-  const list = useMemo(() => erp.searchProducts(s, q).slice(0, 60), [s, q]);
+  const list = useMemo(() => erp.searchProducts(s, q).slice(0, 300), [s, q]);
   const chosen = Object.entries(pick).filter(([, n]) => n > 0).map(([id, n]) => ({ p: s.products.find((x) => x.id === id)!, n })).filter((x) => x.p);
   const missing = chosen.filter((x) => !x.p.barcode).length;
   const give = () => { try { const n = assignBarcodes(chosen.map((x) => x.p.id)); toast.success(`${tr("Barcodes given")}: ${n}`); } catch (e) { fail(tr, e); } };
-  return <div className="tools-panel">
-    <h3><Barcode aria-hidden /> {tr("Barcode labels")}</h3>
-    <p className="settings-note">{tr("Choose products and how many labels each. Products without a barcode can get their own new one first. Labels print with name, price and barcode.")}</p>
-    <input className="inventory-input" placeholder={tr("Search products")} value={q} onChange={(e) => setQ(e.target.value)} />
+  // Compact (owner, 2026-12-25): like Prices, title, search and actions on one line, then one short row per product:
+  // name · barcode · price · number of labels.
+  return <div className="tools-panel label-compact">
+    <div className="tools-row label-head">
+      <h3><Barcode aria-hidden /> {tr("Barcode labels")}</h3>
+      <input className="inventory-input" type="search" placeholder={tr("Search products")} aria-label={tr("Search products")} value={q} onChange={(e) => setQ(e.target.value)} />
+      {missing > 0 && <button type="button" className="pw-btn" onClick={give}>{tr("Give new barcodes")} ({missing})</button>}
+      <button type="button" className="pw-btn is-primary" disabled={!chosen.length} onClick={() => setPrint(true)}><Printer aria-hidden /> {tr("Print labels")} ({chosen.reduce((a, x) => a + x.n, 0)})</button>
+    </div>
     <ul className="tools-list label-pick">{list.map((p) => <li key={p.id}>
-      <span><b>{p.name}</b><small>{p.barcode || tr("No barcode")} · {money(erp.shopPrice(p, erp.activeShop(s)))}</small></span>
+      <b translate="no" title={p.name}>{p.name}</b>
+      <small>{p.barcode || tr("No barcode")}</small>
+      <small className="tools-amount">{money(erp.shopPrice(p, erp.activeShop(s)))}</small>
       <input className="inventory-input tools-small" inputMode="numeric" aria-label={`${tr("Labels")} · ${p.name}`} value={pick[p.id] ?? ""} placeholder="0" onChange={(e) => setPick({ ...pick, [p.id]: Math.max(0, Math.min(200, Math.floor(+e.target.value || 0))) })} />
     </li>)}</ul>
-    <div className="connection-actions">
-      {missing > 0 && <ShopButton variant="outline" onClick={give}>{tr("Give new barcodes")} ({missing})</ShopButton>}
-      <ShopButton disabled={!chosen.length} onClick={() => setPrint(true)}><Printer aria-hidden /> {tr("Print labels")} ({chosen.reduce((a, x) => a + x.n, 0)})</ShopButton>
-    </div>
+    {!list.length && <p className="dash-empty">{tr("No matching records")}</p>}
     {print && <PrintPreview title={tr("Barcode labels")} onClose={() => setPrint(false)}>
       <div className="label-sheet">{chosen.flatMap(({ p, n }) => Array.from({ length: n }, (_, i) => <div key={`${p.id}-${i}`} className="label">
         <b>{p.name}</b><span>{money(erp.shopPrice(p, erp.activeShop(s)))}</span>{p.barcode ? <BarcodeSvg code={p.barcode} /> : <em>{tr("No barcode")}</em>}<small>{p.barcode}</small>

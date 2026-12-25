@@ -46,22 +46,21 @@ export function PrintPreview({ title, onClose, children, actions }: { title: str
     failed: "Printing failed / Printer unavailable",
     cancelled: "Print cancelled",
   };
+  // A small liquid-glass window over the page (owner, 2026-12-25): the page shows behind it, Print and a red Exit sit side by
+  // side at the top, the white paper scrolls inside. The paper itself stays white for printing.
   return (
-    <div role="dialog" aria-modal="true" aria-label={tr(title)} className="fixed inset-0 z-50 flex flex-col bg-background/95 backdrop-blur">
-      <div className="mx-auto flex w-full max-w-[430px] items-center justify-between px-3 py-2.5">
-        <p className="text-sm font-bold">{tr(title)}</p>
-        <ShopButton variant="bare" aria-label={tr("Exit")} className="h-8 w-8 p-0" onClick={onClose}><X className="h-5 w-5" /></ShopButton>
-      </div>
-      <div className="mx-auto w-full max-w-[430px] flex-1 overflow-y-auto px-3 pb-3"><div className="print-area receipt-paper rounded-md p-4 text-[11px] leading-snug">{children}</div></div>
-      <div className="mx-auto grid w-full max-w-[430px] gap-1.5 border-t border-border px-3 py-2.5">
-        {st !== "preview" && <p role="status" className={st === "failed" ? "text-center text-xs text-destructive" : "text-center text-xs text-muted-foreground"}>{tr(msg[st])}</p>}
-        {actions}
-        <div className="grid grid-cols-2 gap-1.5">
+    <div role="dialog" aria-modal="true" aria-label={tr(title)} className="print-preview-scrim" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="print-preview-card">
+        <div className="print-preview-head">
+          <p>{tr(title)}</p>
           {st === "printing"
-            ? <ShopButton variant="outline" className="h-9 text-sm" onClick={() => { clear(); setSt("cancelled"); }}>{tr("Cancel print")}</ShopButton>
-            : <ShopButton className="h-9 text-sm" onClick={print}><Printer className="h-4 w-4" />{tr(st === "preview" ? "Print" : "Retry")}</ShopButton>}
-          <ShopButton variant="outline" className="h-9 text-sm" onClick={onClose}>{tr(st === "finished" ? "Done" : "Exit")}</ShopButton>
+            ? <ShopButton variant="outline" className="print-preview-btn" onClick={() => { clear(); setSt("cancelled"); }}>{tr("Cancel print")}</ShopButton>
+            : <ShopButton className="print-preview-btn" onClick={print}><Printer className="h-4 w-4" />{tr(st === "preview" ? "Print" : "Retry")}</ShopButton>}
+          <button type="button" className="print-preview-exit" onClick={onClose}><X aria-hidden />{tr(st === "finished" ? "Done" : "Exit")}</button>
         </div>
+        {st !== "preview" && <p role="status" className={st === "failed" ? "print-preview-status is-failed" : "print-preview-status"}>{tr(msg[st])}</p>}
+        <div className="print-preview-paper"><div className="print-area receipt-paper rounded-md p-4 text-[11px] leading-snug">{children}</div></div>
+        {actions && <div className="print-preview-actions">{actions}</div>}
       </div>
     </div>
   );

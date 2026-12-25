@@ -14,7 +14,9 @@ import { moneyFor } from "@/components/shopbook/selling";
 import { useLanguage } from "@/hooks/use-language";
 import { backupJson } from "@/lib/backup";
 import { expiryAlertText, supplierOrdersDue } from "@/lib/day-tools";
-import { load } from "@/lib/erp";
+import { forOpenBusiness } from "@/lib/businesses";
+import { scopeToBusiness } from "@/lib/shop-scope";
+import { activeBusiness, load } from "@/lib/erp";
 import { sendMessage } from "@/lib/integrations.functions";
 import { readSettings, saveSettings, type SettingsConfig } from "@/lib/settings-config";
 import { store } from "@/lib/shopbook";
@@ -44,23 +46,26 @@ export function AutoSummary() {
       const a = readSettings().autoSummary, acc = store.get(), now = new Date(), day = today(now);
       if (busy || !a || !acc || acc.staff || acc.demo || !store.signedIn() || !navigator.onLine) return;
       busy = true;
-      const business = acc.shopName ?? "";
       try {
-        if (summaryDue(a, now, get(SENT))) {
-          await sendMessage({ data: { channel: a.channel, to: a.to, text: dailySummary(load(), { business, money: moneyFor(acc.currency || "KSh"), tr }) } }).then(() => put(SENT, day)).catch(() => undefined);
+        const raw = load(), id = activeBusiness(raw), records = scopeToBusiness(raw, id);
+        const owner = forOpenBusiness(acc), business = owner.shopName ?? "";
+        const keyFor = (name: string) => name + "@" + id;
+        const sentToday = (name: string) => get(keyFor(name)) === day || get(name) === day;
+        if (summaryDue(a, now, sentToday(SENT) ? day : null)) {
+          await sendMessage({ data: { channel: a.channel, to: a.to, text: dailySummary(records, { business, money: moneyFor(owner.currency || "KSh"), tr }) } }).then(() => put(keyFor(SENT), day)).catch(() => undefined);
         }
-        if (a.expiry && a.to && pastClosing(a, now) && get("shopbook.expirySent") !== day) {
-          const text = expiryAlertText(load(), business, tr);
-          if (!text) put("shopbook.expirySent", day);
-          else await sendMessage({ data: { channel: "sms", to: a.to, text } }).then(() => put("shopbook.expirySent", day)).catch(() => undefined);
+        if (a.expiry && a.to && pastClosing(a, now) && !sentToday("shopbook.expirySent")) {
+          const text = expiryAlertText(records, business, tr);
+          if (!text) put(keyFor("shopbook.expirySent"), day);
+          else await sendMessage({ data: { channel: "sms", to: a.to, text } }).then(() => put(keyFor("shopbook.expirySent"), day)).catch(() => undefined);
         }
         if (a.backup && pastClosing(a, now) && get("shopbook.backupMailed") !== day) {
           const { emailBackup } = await import("@/lib/backup-email.functions");
           await emailBackup({ data: { business: business || "DataQuill Solutions", fileName: `dataquill-solutions-backup-${day}.json`, json: backupJson(business) } }).then(() => put("shopbook.backupMailed", day)).catch(() => undefined);
         }
         if (a.orders) {
-          const key = `shopbook.ordered@${day}`, done: string[] = JSON.parse(get(key) || "[]");
-          for (const o of supplierOrdersDue(load(), business, tr).filter((x) => !done.includes(x.supplier))) {
+          const legacy = `shopbook.ordered@${day}`, key = keyFor(legacy), done: string[] = JSON.parse(get(key) || get(legacy) || "[]");
+          for (const o of supplierOrdersDue(records, business, tr).filter((x) => !done.includes(x.supplier))) {
             try { await sendMessage({ data: { channel: "whatsapp", to: o.phone, text: o.text } }); done.push(o.supplier); put(key, JSON.stringify(done)); } catch { /* not connected: try next minute */ }
           }
         }

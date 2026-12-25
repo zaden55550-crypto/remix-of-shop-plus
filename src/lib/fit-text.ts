@@ -60,7 +60,7 @@ function eligible(el: HTMLElement) {
   // Image tiles have no text to fit, and freeing their height would let a tall logo stretch the row (Business Setup's 44px logos).
   if (el.matches(".bsetup-logo")) return false;
   // Rows of a pick list (currency, country: about 250 each) lay out their own text; measuring every row froze the page.
-  if (el.matches("[role=option], .signup-picker-option, .dash-tx-row")) return false;
+  if (el.matches("[role=option], .signup-picker-option, .dash-tx-row, .inv-tile")) return false;
   // All Products' rows keep one line each and end long names in "…" by design (owner, 2026-11-26): they are never shrunk, and
   // measuring every row's buttons made Products & Stock slow to open (2026-12-21).
   if (el.closest(".pw-table tbody")) return false;

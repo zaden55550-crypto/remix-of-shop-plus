@@ -317,6 +317,8 @@
 
 :root.dark:not(#dq-dash):not(#dq-weight) .dashboard-screen .dash-wb-foot > .dash-wb-shortcut,
 :root.dark:not(#dq-dash):not(#dq-mk) .dashboard-screen.is-compact-dashboard .dash-phone-actions > button {
+  --dash-dark-glass: linear-gradient(165deg, #245797, #10366a 55%, #0a254e);
+  --dash-dark-edge: #5486c6;
   background: var(--dash-dark-glass) !important;
   border-color: var(--dash-dark-edge) !important;
   color: var(--d-text) !important;
@@ -407,9 +409,10 @@
     overscroll-behavior: contain;
   }
   :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-loc-counts > span {
-    flex: 1 1 0;
-    display: grid;
-    grid-template: "icon label" auto "icon figure" auto / auto 1fr;
+    flex: 1 0 auto;
+    display: flex;
+    justify-content: center;
+    white-space: nowrap;
     align-items: center;
     column-gap: .4em;
     line-height: 1.1;
@@ -421,7 +424,20 @@
     height: 1.6em;
   }
   .dashboard-screen:not(.is-compact-dashboard) .dash-loc-count-label { grid-area: label; }
-  .dashboard-screen:not(.is-compact-dashboard) .dash-loc-counts b { grid-area: figure; }
+  .dashboard-screen:not(.is-compact-dashboard) .dash-loc-counts {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+  .dashboard-screen:not(.is-compact-dashboard) .dash-loc-counts b {
+    font-variant-numeric: tabular-nums;
+    margin: 0;
+  }
+  .dashboard-screen .dash-loc-counts .is-shops b { color: var(--ink-green); }
+  .dashboard-screen .dash-loc-counts .is-warehouses b { color: var(--ink-blue); }
+  .dashboard-screen .dash-loc-counts .is-users b { color: var(--ink-violet, #633895); }
+  :root.dark .dashboard-screen .dash-loc-counts .is-shops b { color: #5ff1b5 !important; }
+  :root.dark .dashboard-screen .dash-loc-counts .is-warehouses b { color: #7edcff !important; }
+  :root.dark .dashboard-screen .dash-loc-counts .is-users b { color: #d7b4ff !important; }
   :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-loc-table {
     flex: 1 1 auto;
     min-height: 0;
@@ -834,7 +850,7 @@ body:has(.dashboard-screen) .shopbot-fab .shopbot-fab-orb {
   }
   .dash-pay-print { display: inline-grid; place-items: center; margin-inline-start: .35em; color: inherit; }
   .dash-pay-print svg { width: 1em; height: 1em; }
-  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-pay-body > .dash-pie:has(> .dash-pie-callouts:not(:empty)) {
+  :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-pay-body > .dash-pie:has(> .dash-return-caption) {
     display: flex !important;
     flex-direction: column;
     height: 100% !important;
@@ -844,12 +860,6 @@ body:has(.dashboard-screen) .shopbot-fab .shopbot-fab-orb {
   }
   .dashboard-screen:not(.is-compact-dashboard) .dash-pie > .dash-pie-graphic {
     flex: 1 1 0;
-  }
-  .dashboard-screen:not(.is-compact-dashboard) .dash-pie > .dash-pie-callouts {
-    flex: 0 1 auto;
-    max-height: 22%;
-    padding-block-start: .15em;
-    overscroll-behavior-y: contain;
   }
   :root:not(#dq-dash):not(#dq-weight) .dashboard-screen:not(.is-compact-dashboard) .dash-curved-label .dash-pie-label {
     font-size: min(9cqi, 9cqb, 1.28em) !important;
@@ -1155,3 +1165,14 @@ body:has(.dashboard-screen) .shopbot-fab .shopbot-fab-orb {
   :root.in-canvas:not(#dq-dash):not(#dq-weight):not(#dq-neon):not(#dq-neon2):not(#dq-tall) .dashboard-screen:not(.is-compact-dashboard) .dash-tx-row { padding-right: 1em !important; }
   :root.in-canvas:not(#dq-dash):not(#dq-weight):not(#dq-neon):not(#dq-neon2):not(#dq-tall) .dashboard-screen:not(.is-compact-dashboard) .dash-tx-row .dash-tx-when { padding-right: 0 !important; }
 }
+
+/* Keep common actions visible while long daily reports scroll inside the window. */
+.glass-page .dash-reconcile.dashboard-check-form { gap: .6rem; padding-block: .6rem; }
+.glass-page .dashboard-check-actions { display:flex; gap:.6rem; flex-wrap:wrap; justify-content:flex-end }
+.glass-page .dashboard-check-actions > button {
+  min-height:44px; padding:.45rem 1.2rem; border-radius:.7rem; cursor:pointer;
+  border:1px solid #7096bc; color:white; background:#194d91; font-weight:700;
+}
+.glass-page .dashboard-check-actions > button:last-child { background:#047655 }
+.glass-page .dashboard-check-actions > button:disabled { background:#40536a; color:#ccd6e6; cursor:default }
+.glass-page .dashboard-check-actions > button:is(:hover,:focus-visible):enabled { outline:2px solid #7dbfff }

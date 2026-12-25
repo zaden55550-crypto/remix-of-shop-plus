@@ -10,9 +10,6 @@ import { cn } from "@/lib/utils";
 
 export type AuthMode = "login" | "signup";
 
-/** Where the welcome panel was when the last mode change finished (in memory only). */
-let lastSide: AuthMode | null = null;
-
 /** Delay for the established tablet/phone content slide (matches AUTH SLIDE in styles.css). */
 const LEAVE_MS = 240;
 const DESKTOP_PANEL_MS = 560;
@@ -48,7 +45,6 @@ export function AuthShell({ children }: { children: ReactNode }) {
   // changes; the page background, glass card, top bar and benefit badges stay in place.
   const mode = useAuthMode();
   const login = mode === "login";
-  const [side, setSide] = useState<AuthMode>(() => lastSide ?? mode);
   const [welcomeMode, setWelcomeMode] = useState<AuthMode>(mode);
   const [enter, setEnter] = useState<AuthMode | null>(null);
   const [leave, setLeave] = useState<AuthMode | null>(null);
@@ -65,8 +61,6 @@ export function AuthShell({ children }: { children: ReactNode }) {
     window.clearTimeout(enterTimer.current);
     window.clearTimeout(welcomeTimer.current);
     setLeave(null);
-    setSide(mode);
-    lastSide = mode;
 
     if (!canSlide()) {
       setEnter(null);
@@ -129,7 +123,7 @@ export function AuthShell({ children }: { children: ReactNode }) {
       </div>
 
       <div
-        className={cn("signup-layout auth-card", `panel-${side}`)}
+        className={cn("signup-layout auth-card", `panel-${mode}`)}
         data-mode={mode}
         data-enter={enter ?? undefined}
         data-leave={leave ?? undefined}

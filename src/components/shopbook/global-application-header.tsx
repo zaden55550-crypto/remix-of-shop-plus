@@ -1,17 +1,19 @@
+import { AppIdentity, identityStyle } from "./app-identity";
 // The one application header: every one of the 13 apps renders this component, so changing it changes them all.
 // < Apps | Online — SHOP NAME / app name — notifications · theme · calendar · profile. Styles: the dash-header block in styles.css.
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
-import { Type, Bell, Building2, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, Info, LayoutGrid, MapPin, Moon, Settings as SettingsIcon, Store, Sun, Users } from "lucide-react";
+import { Bell, Building2, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, Info, LayoutGrid, MapPin, Moon, Settings as SettingsIcon, Store, Sun, Users } from "lucide-react";
 import { APPS } from "@/lib/shopbook";
+import { useHeaderPopup } from "./use-header-popup";
 import { ConnectionStatus } from "@/components/shopbook/connection-status";
 import { useBusinessErp, useErp, useShopErp } from "@/components/shopbook/product-search";
 import { useTheme } from "@/components/shopbook/ui";
 import { useLanguage } from "@/hooks/use-language";
 import { cachedAnnouncements, dismissedIds, visibleAnnouncements, type Announcement } from "@/lib/announcements";
-import { businessAlerts } from "@/lib/dashboard";
+import { businessAlerts, dashboardAccess } from "@/lib/dashboard";
 import { APP_BADGE_LABEL, appBadges, appsGlance } from "@/lib/apps-glance";
 import { activeBusiness, listBusinesses, selectedShop, selectBusiness, selectShop, type ErpState } from "@/lib/erp";
 import { isActiveLocation, listLocations } from "@/lib/locations";
@@ -21,7 +23,8 @@ import { store, trialDaysLeft } from "@/lib/shopbook";
 import { inSampleShop, leaveSampleShop } from "@/lib/sample-shop";
 import { SampleHeaderBadge } from "@/components/shopbook/try-and-tour";
 import { ANALYTICS_PERIODS, type HeaderPeriod } from "@/lib/period";
-import { setTextSize, TEXT_SIZES, usePrefs } from "@/lib/prefs";
+import { TextSizePicker } from "./text-size-picker";
+import { usePrefs } from "@/lib/prefs";
 import { cn } from "@/lib/utils";
 
 const POPOVER = "absolute end-0 top-full mt-1.5 z-50 rounded-xl border border-border/60 dark:border-white/10 backdrop-blur-xl shadow-2xl dark:shadow-[inset_0_1px_1px_rgba(255,255,255,0.12)]";
@@ -35,8 +38,10 @@ export function NotificationBell({ s, open, setOpen, launcher = false, badges = 
   const sync = useSyncStatus();
   const [notices, setNotices] = useState<Announcement[]>([]);
   useEffect(() => { if (open) setNotices(visibleAnnouncements(cachedAnnouncements().list, Date.now(), dismissedIds())); }, [open]);
-  const alerts = open ? businessAlerts(s, { cur: toCurrencySymbol(store.get()?.currency || "KSh"), tr, sync }) : [];
-  const count = Object.values(badges).reduce((total, value) => total + value, 0);
+  const permissions = store.get()?.staff?.permissions;
+  const access = permissions && dashboardAccess(permissions);
+  const alerts = open ? businessAlerts(s, { cur: toCurrencySymbol(store.get()?.currency || "KSh"), tr, sync }).filter(a => !access || access.alert(a)) : [];
+  const count = Object.entries(badges).reduce((total, [app, value]) => total + (!permissions || permissions.includes("module." + app + ".view") ? value : 0), 0);
   const waiting = [
     { count: badges["sales"] ?? 0, label: APP_BADGE_LABEL.sales, to: "/sales", search: { menu: "Credit book" } },
     { count: badges["purchases"] ?? 0, label: APP_BADGE_LABEL.purchases, to: "/purchases", search: { menu: "Orders & Invoices", sub: "Purchase Orders" } },
@@ -57,8 +62,9 @@ export function NotificationBell({ s, open, setOpen, launcher = false, badges = 
     setOpen(false);
     trigger.current?.focus();
   };
+  const bellPanel = useHeaderPopup(open && !host, () => setOpen(false));
   const panel = open && (
-        <div className={cn(!host && POPOVER, "dash-bell-pop bg-popover/95")}>
+        <div ref={bellPanel} className={cn(!host && POPOVER, "dash-bell-pop bg-popover/95")}>
           <div className="dash-bell-title">{tr("Notifications")}
             {host && <button type="button" autoFocus aria-label={tr("Close")} onClick={close}><X size={18} /></button>}
           </div>
@@ -68,7 +74,7 @@ export function NotificationBell({ s, open, setOpen, launcher = false, badges = 
               <span>{n.message}</span>
             </div>
           ))}
-          {waiting.filter((item) => item.count > 0).map((item) => (
+          {waiting.filter((item) => item.count > 0 && (!permissions || permissions.includes("module." + item.to.slice(1) + ".view"))).map((item) => (
             <Link key={item.to} to={item.to} search={item.search} className="dash-bell-row" onClick={() => setOpen(false)}>
               <i /><span>{item.count} {tr(item.label)}</span><ChevronRight className="rtl:rotate-180" />
             </Link>
@@ -130,8 +136,10 @@ export function GlobalApplicationHeader({
   branded = false,
   pills = false,
   compactDashboard = false,
+  headerAction,
   hideSampleBadge = false,
 }: {
+  headerAction?: ReactNode;
   title: string;
   shop: string;
   /** Put the module name first and the shop name second in app screens; Dashboard keeps its benchmark order. */
@@ -151,7 +159,6 @@ export function GlobalApplicationHeader({
   const nav = useNavigate();
   const { tr } = useLanguage();
   const { textSize } = usePrefs();
-  const sizeIndex = TEXT_SIZES.indexOf(textSize);
   const [appsExpanded, setAppsExpanded] = useState(true);
   const gridId = useId();
   const { dark, toggle } = useTheme();
@@ -160,6 +167,9 @@ export function GlobalApplicationHeader({
   const [bellOpen, setBellOpen] = useState(false);
   // The Dashboard's shop name opens its own list right under it (owner, 2026-11-26): all shops, or one.
   const [shopListOpen, setShopListOpen] = useState(false);
+  const calendarPanel = useHeaderPopup(calOpen, () => setCalOpen(false));
+  const menuPanel = useHeaderPopup(menuOpen, () => setMenuOpen(false));
+  const shopsPanel = useHeaderPopup(shopListOpen, () => setShopListOpen(false));
   const [sample, setSample] = useState(false);
   useEffect(() => { if (compactDashboard) setSample(inSampleShop()); }, [compactDashboard]);
   const whole = useErp();
@@ -179,7 +189,8 @@ export function GlobalApplicationHeader({
   const bizName = businesses.find((b) => b.id === activeBiz)?.name || shop;
   const initials = name.trim().split(/\s+/).map((w) => w[0]).filter(Boolean).slice(0, 2).join("").toUpperCase();
   const inventoryHeader = moduleFirst && title === "Inventory";
-  const appMenu = APPS.some((app) => app.id !== "settings" && app.name === title);
+  const currentApp = APPS.find(app => app.name === title);
+  const appMenu = !!currentApp && currentApp.id !== "settings";
   const groupBusinesses = !store.get()?.staff && appMenu;
   const avatarShops = shops.length > 1
     ? [{ id: null, name: tr("All Shops") }, ...shops]
@@ -188,7 +199,7 @@ export function GlobalApplicationHeader({
 
   return (
     <><div className={cn("dash-header app-header-bar", pills && "is-pills")}>
-      <div className="dash-header-row">
+      <div className={cn("dash-header-row", currentApp && "has-app-identity")} style={currentApp && identityStyle(currentApp.id)}>
         <div className={cn("dash-header-left", inventoryHeader && "inventory-header-left")}>
           <Link to="/apps" className="dash-hbtn dash-apps dash-apps-control" title={tr("Back to Apps")} aria-label={tr("Back to Apps")}>
             <ChevronLeft className="rtl:rotate-180" aria-hidden="true" />
@@ -196,24 +207,14 @@ export function GlobalApplicationHeader({
             <span>{tr("Apps")}</span>
           </Link>
           <span className="dash-divider" />
-          {inventoryHeader ? <><span className="app-header-module inventory-header-module-desktop">{tr(title)}</span><span className="dash-divider inventory-header-divider-desktop" /></> : !branded && moduleFirst && <><span className="app-header-module app-header-module-desktop">{tr(title)}</span><span className="dash-divider app-header-divider-desktop" /></>}
-          {branded && <span className="app-header-module app-header-module-phone">{tr(title)}</span>}
-          <ConnectionStatus />
+          {currentApp ? <AppIdentity app={currentApp} dark={dark} label={tr(title)} /> :
+            (moduleFirst || branded) && <span className="app-header-module">{tr(title)}</span>}
+          <ConnectionStatus className="header-connection" />
         </div>
 
         <div className={cn("dash-header-title", moduleFirst && "dash-header-title--module-first", inventoryHeader && "inventory-header-title--center")}>
-          {inventoryHeader ? (
-            <>
-              <span className="app-header-module inventory-header-module-mobile">{tr(title)}</span>
-              <span className="app-header-title-divider inventory-header-divider-mobile" aria-hidden="true" />
-              <h1>{name.toUpperCase()}</h1>
-            </>
-          ) : moduleFirst ? (
-            <>
-              <span className="app-header-module">{tr(title)}</span>
-              <span className="app-header-title-divider" aria-hidden="true" />
-              <h1>{name.toUpperCase()}</h1>
-            </>
+          {moduleFirst ? (
+            <h1>{name.toUpperCase()}</h1>
           ) : pills ? (
             // The business pill opens the same menu as the profile button, where the business and shop are chosen.
             <div className="dash-shop-pick">
@@ -222,7 +223,7 @@ export function GlobalApplicationHeader({
               </button>
               {shopListOpen && <>
                 <button type="button" className="dash-shop-scrim" aria-label={tr("Close")} onClick={() => setShopListOpen(false)} />
-                <div role="menu" className="dash-shop-menu">
+                <div ref={shopsPanel} role="menu" className="dash-shop-menu">
                   {businesses.length > 1 && <>
                     <p className="dash-shop-menu-head">{tr("Businesses")}</p>
                     {businesses.map((b) => (
@@ -246,12 +247,13 @@ export function GlobalApplicationHeader({
           ) : (
             <>
               <h1>{name.toUpperCase()}</h1>
-              <span>{tr(title)}</span>
+              {!currentApp && <span>{tr(title)}</span>}
             </>
           )}
         </div>
 
         <div className="dash-header-right">
+          {headerAction}
           <NotificationBell s={shopState} open={bellOpen} setOpen={(v) => { setBellOpen(v); if (v) { setCalOpen(false); setMenuOpen(false); } }} />
 
           <button
@@ -279,7 +281,7 @@ export function GlobalApplicationHeader({
                 {pills && <><CalendarDays className="dash-laptop-calendar" aria-hidden="true" /><span>{period.period === "Custom" ? tr("Custom Range") : tr(period.period ?? "All time")}</span><ChevronDown aria-hidden="true" /></>}
               </button>
               {calOpen && (
-                <div role="menu" className={cn(POPOVER, "w-56 bg-popover/95 p-2 space-y-1")}>
+                <div ref={calendarPanel} role="menu" className={cn(POPOVER, "w-56 bg-popover/95 p-2 space-y-1")}>
                   {ANALYTICS_PERIODS.map((p) => (
                     <button
                       key={p}
@@ -326,7 +328,7 @@ export function GlobalApplicationHeader({
               {initials}
             </button>
             {menuOpen && (
-              <div className={cn(POPOVER, "avatar-menu-surface w-56 bg-popover/90 p-2 space-y-1", appMenu && "max-h-[85dvh] overflow-y-auto")}>
+              <div ref={menuPanel} className={cn(POPOVER, "avatar-menu-surface w-60 max-w-[94vw] bg-popover/90 p-2 space-y-1", appMenu && "max-h-[85dvh] overflow-y-auto")}>
                 <div className="px-2 py-1 border-b border-border/60 mb-1">
                   <div className="text-xs font-bold text-foreground truncate">{bizName}</div>
                   <div className="text-[11px] text-muted-foreground flex items-center justify-between mt-0.5">
@@ -383,23 +385,7 @@ export function GlobalApplicationHeader({
                     {tr(m)}
                   </button>
                 ))}
-                {appMenu ? (
-                  <div className="grid grid-cols-2 gap-1">
-                    {([-1, 1] as const).map(step => {
-                      const next = TEXT_SIZES[sizeIndex + step];
-                      return (
-                        <button key={step} type="button" disabled={!next} onClick={() => next && setTextSize(next)}
-                          className={cn(MENU_ROW, "avatar-size-button justify-center gap-1 px-1 font-bold", step < 0 ? "is-smaller" : "is-larger")}>
-                          <Type aria-hidden className={step < 0 ? "size-3" : "size-4"} />
-                          {tr(step < 0 ? "Smaller Text" : "Larger Text")}
-                        </button>
-                      );
-                    })}
-                  </div>
-                ) : <button type="button" aria-pressed={textSize === "extra-large"} onClick={() => { setTextSize(textSize === "extra-large" ? "large" : "extra-large"); setMenuOpen(false); }} className={MENU_ROW}>
-                  <Type className="h-3.5 w-3.5 text-muted-foreground" />
-                  <span>{tr("Larger Text")}</span>
-                </button>}
+                <TextSizePicker value={textSize} tr={tr} />
                 {!store.get()?.staff && <button type="button" onClick={() => go("/setup")} className={MENU_ROW}>
                   <Store className="h-3.5 w-3.5 text-emerald-500" />
                   <span>{tr("Business Setup")}</span>

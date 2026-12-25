@@ -40,9 +40,9 @@ describe("phone dashboard", () => {
     await waitFor(() => expect(container.querySelector(".dash-phone-layout")).toBeTruthy());
     expect(container.querySelector(".is-laptop-reference")).toBeNull();
     const phone = container.querySelector(".dash-phone-layout") as HTMLElement;
-    expect(within(phone).getByText("Working Balance")).toBeTruthy();
-    expect(within(phone).getByText("Receivables")).toBeTruthy();
-    expect(within(phone).getByText("Payables")).toBeTruthy();
+    expect(within(phone).getByText("Money you have")).toBeTruthy();
+    expect(within(phone).getByText("Customers owe you")).toBeTruthy();
+    expect(within(phone).getByText("You owe suppliers")).toBeTruthy();
     expect(within(phone).getByText("Net Balance")).toBeTruthy();
     expect([...phone.querySelectorAll(".dash-phone-totals .dash-money")].map((e) => e.getAttribute("aria-label"))).toEqual(["600 KSh", "0 KSh", "600 KSh"]);
     expect(phone.querySelector(".dash-phone-pay-list")?.textContent).toContain("66.7%");

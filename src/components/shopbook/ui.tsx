@@ -4,6 +4,7 @@ import { authMessage, passkeyCancelled, passkeyMessage, passkeysEnabled, passkey
 import emblemAsset from "@/assets/auth-brand-emblem.jpg.asset.json";
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type CSSProperties,
@@ -143,21 +144,12 @@ export function ThemeToggle() {
 -------------------------------------------------------- */
 export function TopBar() {
   const { language, setLanguage, tr } = useLanguage();
-  const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
-  const inputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    if (open) {
-      setTimeout(() => inputRef.current?.focus(), 60);
-      // Like every other pop-up: Escape closes it.
-      const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
-      window.addEventListener("keydown", onKey);
-      return () => window.removeEventListener("keydown", onKey);
-    }
-    setQuery("");
-    return undefined;
-  }, [open]);
+  const { open, setOpen, query, setQuery, triggerRef, inputRef, popoverRef, position } = useSignupPickerPopover(true);
+  const panelId = useId();
+  const close = () => {
+    setOpen(false);
+    triggerRef.current?.focus({ preventScroll: true });
+  };
 
   const filtered = searchLanguages(query);
   const currentLang = ALL_WORLD_LANGUAGES.find(
@@ -179,7 +171,7 @@ export function TopBar() {
     if (dir) {
       document.documentElement.dir = dir;
     }
-    setOpen(false);
+    close();
   };
 
   return (
@@ -187,7 +179,11 @@ export function TopBar() {
       {/* Top Left: Language Selector */}
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        ref={triggerRef}
+        aria-expanded={open}
+        aria-haspopup="dialog"
+        aria-controls={open ? panelId : undefined}
+        onClick={() => setOpen(!open)}
         className="auth-language-selector flex items-center gap-1.5 rounded-full border border-border/80 bg-card/80 px-2.5 py-1 text-xs font-semibold text-foreground shadow-xs backdrop-blur-sm transition-all hover:border-primary/50 hover:bg-card"
         title={tr("Change language")}
       >
@@ -200,14 +196,16 @@ export function TopBar() {
       <ThemeToggle />
 
       {/* Language Search Modal */}
-      {open && (
-        <div className="glass-scrim fixed inset-0 z-50 flex items-start justify-center p-4 pt-12" onClick={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
-          <div className="glass-card w-full max-w-sm rounded-2xl border border-border p-4 shadow-2xl">
+      {open && position && createPortal(
+          <div id={panelId} ref={popoverRef} role="dialog" aria-label={tr("Select Language")}
+            className="signup-picker-popover language-panel" data-own-scroll=""
+            style={{ ...position, height: position.maxHeight }}
+            onBlur={e => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget) && e.relatedTarget !== triggerRef.current) setOpen(false); }}>
             <div className="mb-3 flex items-center justify-between">
               <h2 className="text-sm font-bold text-foreground">{tr("Select Language")}</h2>
               <button
                 type="button"
-                onClick={() => setOpen(false)}
+                onClick={close}
                 aria-label={tr("Close")}
                 className="rounded-full p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
               >
@@ -220,12 +218,13 @@ export function TopBar() {
                 ref={inputRef}
                 type="text"
                 value={query}
-                onChange={(e) => setQuery(e.target.value)}
+                onChange={(e) => { setQuery(e.target.value); const list = popoverRef.current?.querySelector(".language-results"); if (list) list.scrollTop = 0; }}
+                aria-label={tr("Search 130+ languages...")}
                 placeholder={tr("Search 130+ languages...")}
                 className="w-full rounded-lg border border-border bg-background py-1.5 pl-9 pr-3 text-xs text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-hidden"
               />
             </div>
-            <div className="max-h-60 overflow-y-auto space-y-1">
+            <div className="language-results min-h-0 flex-1 overflow-y-auto overscroll-contain space-y-1" data-own-scroll="">
               {filtered.length === 0 ? (
                 <p className="py-4 text-center text-xs text-muted-foreground">
                   {tr("No languages found")}
@@ -249,8 +248,7 @@ export function TopBar() {
                 ))
               )}
             </div>
-          </div>
-        </div>
+          </div>, document.body
       )}
     </header>
   );
@@ -262,7 +260,7 @@ export function TopBar() {
 
 type SignupPickerPosition = { left: number; top: number; width: number; maxHeight: number };
 
-function useSignupPickerPopover() {
+function useSignupPickerPopover(languagePicker = false) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -270,7 +268,7 @@ function useSignupPickerPopover() {
   const popoverRef = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState<SignupPickerPosition | null>(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!open) {
       setQuery("");
       setPosition(null);
@@ -288,21 +286,26 @@ function useSignupPickerPopover() {
       const anchorRight = rect.right / pageZoom;
       const anchorTop = rect.top / pageZoom;
       const anchorBottom = rect.bottom / pageZoom;
-      const width = Math.min(196, Math.max(0, viewportWidth - 16));
+      const width = Math.min(languagePicker ? 320 : 196, Math.max(0, viewportWidth - 16));
       const below = Math.max(0, viewportHeight - anchorBottom - 14);
       const above = Math.max(0, anchorTop - 14);
       const opensBelow = below >= 144 || below >= above;
       const available = opensBelow ? below : above;
-      const maxHeight = Math.max(96, Math.min(180, available));
+      const maxHeight = Math.min(viewportHeight - 16, Math.max(96, Math.min(languagePicker ? 354 : 180, available)));
       const top = opensBelow
         ? Math.min(viewportHeight - 8 - maxHeight, anchorBottom + 6)
         : Math.max(8, anchorTop - maxHeight - 6);
-      const left = Math.max(8, Math.min(anchorRight - width, viewportWidth - width - 8));
+      const start = languagePicker && getComputedStyle(trigger).direction !== "rtl" ? rect.left / pageZoom : anchorRight - width;
+      const left = Math.max(8, Math.min(start, viewportWidth - width - 8));
       setPosition({ left, top, width, maxHeight });
     };
 
     placePopover();
-    const focusTimer = window.setTimeout(() => inputRef.current?.focus(), 0);
+    const focusTimer = window.requestAnimationFrame(() => {
+      // Touch users open the keyboard only when they choose Search.
+      if (window.matchMedia?.("(pointer: coarse)").matches) popoverRef.current?.querySelector("button")?.focus({preventScroll:true});
+      else inputRef.current?.focus({preventScroll:true});
+    });
     window.addEventListener("resize", placePopover);
     document.addEventListener("scroll", placePopover, true);
     const closeOutside = (event: PointerEvent) => {
@@ -314,19 +317,19 @@ function useSignupPickerPopover() {
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
       setOpen(false);
-      triggerRef.current?.focus();
+      triggerRef.current?.focus({preventScroll:true});
     };
     document.addEventListener("pointerdown", closeOutside);
     document.addEventListener("keydown", closeOnEscape);
 
     return () => {
-      window.clearTimeout(focusTimer);
+      window.cancelAnimationFrame(focusTimer);
       window.removeEventListener("resize", placePopover);
       document.removeEventListener("scroll", placePopover, true);
       document.removeEventListener("pointerdown", closeOutside);
       document.removeEventListener("keydown", closeOnEscape);
     };
-  }, [open]);
+  }, [open, languagePicker]);
 
   return { open, setOpen, query, setQuery, triggerRef, inputRef, popoverRef, position };
 }

@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { FirstTimeHint } from "@/components/shopbook/first-time-hint";
 import { AutoSummary } from "@/components/shopbook/auto-summary";
 import { SampleShopBar } from "@/components/shopbook/try-and-tour";
+import { RetailTour } from "@/components/shopbook/retail-tour";
 import { OnePageFit } from "@/components/shopbook/one-page-fit";
 import { IdleLogout } from "@/components/shopbook/idle-logout";
 import { applyLaptopView } from "@/lib/laptop-view";
@@ -190,24 +191,25 @@ function CanvasHost() {
 
 function AppRoot() {
   useEffect(() => revealPage(), []);
-  // Shown once the size, the laptop layout and the page fitting below have been applied, and the page has stopped adding parts
-  // that wait for the browser (buttons read after mount) for 250 ms, or after 1.5 s at most, so it appears whole.
+  // Allow the initial layout and queued text measurements to finish. Updates to
+  // charts, connection status or notifications must not keep restarting boot.
   useEffect(() => {
-    let quiet = 0;
-    const show = () => { watch.disconnect(); window.clearTimeout(quiet); window.clearTimeout(cap); requestAnimationFrame(() => requestAnimationFrame(revealBoot)); };
-    const wait = () => { window.clearTimeout(quiet); quiet = window.setTimeout(show, 250); };
-    const watch = new MutationObserver(wait);
-    watch.observe(document.body, { childList: true, subtree: true });
-    const cap = window.setTimeout(show, 1500);
-    wait();
-    return () => { watch.disconnect(); window.clearTimeout(quiet); window.clearTimeout(cap); };
+    let frame = requestAnimationFrame(() => { frame = requestAnimationFrame(revealBoot); });
+    return () => cancelAnimationFrame(frame);
   }, []);
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
-  useEffect(() => { applyUiSize(); applySettings(); window.addEventListener("resize", applyUiSize); return () => window.removeEventListener("resize", applyUiSize); }, []);
+  useEffect(() => {
+    applySettings();
+    let frame = 0;
+    const resize = () => {
+      if (!frame) frame = requestAnimationFrame(() => { frame = 0; applyUiSize(); });
+    };
+    window.addEventListener("resize", resize);
+    return () => { window.removeEventListener("resize", resize); cancelAnimationFrame(frame); };
+  }, []);
   // The account pages have a size floor (prefs.ts), so the zoom is worked out again whenever the page changes.
   const pathname = useRouterState({ select: (st) => st.location.pathname });
-  useEffect(() => { applyUiSize(); }, [pathname]);
   // The 1280px frame for narrow desktop windows follows page changes (src/lib/canvas-frame.ts).
   useEffect(() => { followCanvas(pathname); }, [pathname]);
   // Phones and iPads show the laptop layout, shrunk to the screen (laptop-view.ts); re-checked when the device turns.
@@ -257,6 +259,7 @@ function AppRoot() {
       <FirstTimeHint />
       <AutoSummary />
       <SampleShopBar />
+      <RetailTour path={pathname} />
       <OnePageFit />
       <IdleLogout />
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}

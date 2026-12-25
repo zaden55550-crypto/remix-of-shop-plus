@@ -6,6 +6,8 @@ import { cachedAnnouncements, dismissedIds, refreshAnnouncements, visibleAnnounc
 import { GlassPage } from "@/components/shopbook/glass-page";
 import type { businessAlerts } from "@/lib/dashboard";
 
+import type { Review } from "@/lib/account-checks";
+type ReviewItem = Pick<Review,"id"|"text"|"inventory">;
 type Tr = (text: string) => string;
 type Alert = ReturnType<typeof businessAlerts>[number];
 type Panel = "announcements" | "alerts" | "approvals";
@@ -51,9 +53,9 @@ export function Reconciliation({ accounts, currency, tr, onClose, compact = fals
 }
 
 /** Cash-up for the open till, saved through the same cash-up as Float. */
-export function CashClosing({ expected, opening = 0, shop = "", shops = [], initialShop, closed, currency, tr, onClose, onSave, onPickShop, compact = false }: {
+export function CashClosing({ expected, opening = 0, shop = "", shops = [], initialShop, closed, currency, tr, onClose, onSave, onPickShop, onReport, compact = false }: {
   expected: number; opening?: number; shop?: string; shops?: { id: string; name: string; opening: number; expected: number; closed?: boolean }[]; initialShop?: string; closed: boolean; currency: string; tr: Tr; onClose: () => void; compact?: boolean;
-  onSave: (counted: number, note: string) => void; onPickShop?: (id: string) => void;
+  onSave: (counted: number, note: string) => void; onPickShop?: (id: string) => void; onReport?: (id: string) => void;
 }) {
   const [shopId, setShopId] = useState(shops.find((item) => item.id === initialShop)?.id ?? shops[0]?.id ?? "");
   const chosen = shops.find((x) => x.id === shopId);
@@ -76,7 +78,7 @@ export function CashClosing({ expected, opening = 0, shop = "", shops = [], init
   return <GlassPage label={tr("Cash Closing")} onClose={onClose} narrow><div className={compact ? "dash-reconcile dash-compact-closing" : "dash-reconcile"}>
     <h2>{tr("Cash Closing")}</h2>
     {(chosen?.closed ?? closed) && <p>{tr("Day closed")}</p>}
-    {shops.length > 0 ? <label>{tr("Shop")}<select value={shopId} aria-label={tr("Shop")} onChange={(e) => { setShopId(e.target.value); setCounted(""); setNote(""); setError(""); }}>{shops.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label> : shop ? <p>{tr("Shop")}: <strong>{shop}</strong></p> : null}
+    {shops.length > 0 ? <label>{tr("Shop")}<select value={shopId} disabled={done} aria-label={tr("Shop")} onChange={(e) => { setShopId(e.target.value); setCounted(""); setNote(""); setError(""); }}>{shops.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label> : shop ? <p>{tr("Shop")}: <strong>{shop}</strong></p> : null}
     {!compact && <><p>{tr("Cash account")}: <strong>{tr("Cash")}</strong></p>
     <p>{tr("Date")}: <strong>{stamp}</strong></p>
     <p>{tr("Opening balance")}: <strong>{format(openingNow)}</strong></p></>}
@@ -88,9 +90,10 @@ export function CashClosing({ expected, opening = 0, shop = "", shops = [], init
       </div>
       {difference !== null && <p role="status">{tr("Difference")}: <strong>{format(difference)}</strong></p>}
       {error && <p role="alert">{error}</p>}
-      <button type="button" disabled={numeric === null || (difference !== 0 && !note.trim())} onClick={save}>{tr("Confirm Cash Closing")}</button>
+      <button type="button" disabled={numeric === null || numeric < 0 || (difference !== 0 && !note.trim())} onClick={save}>{tr("Confirm Cash Closing")}</button>
     </>}
-    <button type="button" onClick={onClose}>{tr("Cancel")}</button>
+    {done && onReport && <button type="button" onClick={() => onReport(shopId)}>{tr("Daily summary")}</button>}
+    <button type="button" onClick={onClose}>{tr(done ? "Close" : "Cancel")}</button>
   </div></GlassPage>;
 }
 
@@ -147,15 +150,15 @@ export function DashboardDesk({ recordedLabel, reviewCount, closed, tr, onPaymen
   </section>;
 }
 
-export function ReviewList({ items, tr }: { items: { id: string; text: string }[]; tr: Tr }) {
+export function ReviewList({ items, tr }: { items: ReviewItem[]; tr: Tr }) {
   if (!items.length) return <p>{tr("Nothing to review")}</p>;
-  return <ul className="dash-review-list">{items.map((a) => <li key={a.id}><Link to="/sales" search={{ menu: "Alerts" }} title={a.text}>{a.text}</Link></li>)}</ul>;
+  return <ul className="dash-review-list">{items.map((a) => <li key={a.id}><Link to={a.inventory ? "/inventory" : "/sales"} search={a.inventory ?? { menu: "Alerts" }} title={a.text}>{a.text}</Link></li>)}</ul>;
 }
 
 /** Announcements · Actionable Alerts · Approvals (owner, 2026-12-23): the three buttons choose what the box under them shows, in
  *  that same box: no list floats over the page. Actionable Alerts is the first choice; tapping a chosen button, outside, or Escape
  *  goes back to it. `floating` is kept for the callers and no longer changes anything. */
-export function LaptopNews({ alerts, reviews = [], tr }: { alerts: Alert[]; reviews?: { id: string; text: string }[]; tr: Tr; floating?: boolean }) {
+export function LaptopNews({ alerts, reviews = [], tr }: { alerts: Alert[]; reviews?: ReviewItem[]; tr: Tr; floating?: boolean }) {
   const [open, setOpen] = useState<Panel>("alerts");
   const [list, setList] = useState<Announcement[]>([]);
   const ref = useRef<HTMLDivElement>(null);
@@ -171,7 +174,7 @@ export function LaptopNews({ alerts, reviews = [], tr }: { alerts: Alert[]; revi
     <div id="dash-laptop-news-list" className="dash-glass-alert-list" tabIndex={0} aria-label={label} aria-live="polite">
       {open === "alerts" && (alerts.length ? alerts.map((a) => <Link key={a.id} to={a.go.to} search={a.go.search} className={`dash-glass-alert is-${a.tone}`} title={a.title}><span aria-hidden>●</span><span className="dash-alert-copy">{a.title}</span><span className="dash-alert-action">{a.action}<span aria-hidden> →</span></span></Link>) : <p>{tr("No urgent alerts right now")}</p>)}
       {open === "announcements" && (list.length ? list.map((a) => <div key={a.id} className="dash-glass-alert is-info" title={a.message}><span aria-hidden>●</span><span className="dash-alert-copy">{a.message}</span></div>) : <p>{tr("No announcements right now")}</p>)}
-      {open === "approvals" && (reviews.length ? reviews.map((a) => <Link key={a.id} to="/sales" search={{ menu: "Alerts" }} className="dash-glass-alert is-warn" title={a.text}><span aria-hidden>●</span><span className="dash-alert-copy">{a.text}</span><span className="dash-alert-action">{tr("Review")}<span aria-hidden> →</span></span></Link>) : <p>{tr("Nothing to review")}</p>)}
+      {open === "approvals" && (reviews.length ? reviews.map((a) => <Link key={a.id} to={a.inventory ? "/inventory" : "/sales"} search={a.inventory ?? { menu: "Alerts" }} className="dash-glass-alert is-warn" title={a.text}><span aria-hidden>●</span><span className="dash-alert-copy">{a.text}</span><span className="dash-alert-action">{tr("Review")}<span aria-hidden> →</span></span></Link>) : <p>{tr("Nothing to review")}</p>)}
     </div>
   </div>;
 }

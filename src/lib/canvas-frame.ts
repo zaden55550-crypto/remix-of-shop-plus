@@ -92,7 +92,14 @@ export function startCanvas(host: HTMLElement) {
     if (e.data.type === "dq-canvas-path") {
       if (e.data.href !== here()) history.replaceState(null, "", e.data.href);
       if (e.data.title) document.title = e.data.title;
-    } else if (e.data.type === "dq-canvas-leave") { hop(e.data.href) || window.location.assign(e.data.href); }
+    } else if (e.data.type === "dq-canvas-leave") {
+      // Never "leave" to a page that would put this window straight back into the frame: that reloaded the page every two
+      // seconds (Dashboard → Log In while signed out, in VS Code's preview pane). Such a page stays drawn inside the frame.
+      let path = e.data.href;
+      try { path = new URL(e.data.href, window.location.origin).pathname; } catch { /* keep the href */ }
+      if (canvasWanted(path)) return;
+      hop(e.data.href) || window.location.assign(e.data.href);
+    }
   });
 }
 
@@ -107,9 +114,12 @@ export function mountCanvas() {
 export function followCanvas(pathname: string) {
   if (typeof window === "undefined") return;
   if (insideCanvas()) {
-    const message: CanvasMessage = keepsPhoneDesign(pathname) ? { type: "dq-canvas-leave", href: here() } : { type: "dq-canvas-path", href: here(), title: document.title };
+    // A redirect (Dashboard → Log In while signed out) reaches here before the address bar has changed: send the page being
+    // opened, not the one being left, or the window reloads the old page and the frame redirects again, round and round.
+    const href = window.location.pathname === pathname ? here() : pathname;
+    const message: CanvasMessage = keepsPhoneDesign(pathname) ? { type: "dq-canvas-leave", href } : { type: "dq-canvas-path", href, title: document.title };
     window.parent.postMessage(message, window.location.origin);
     // The new page sets its title just after this: send it again once it has.
-    if (message.type === "dq-canvas-path") window.setTimeout(() => window.parent.postMessage({ ...message, title: document.title }, window.location.origin), 400);
+    if (message.type === "dq-canvas-path") window.setTimeout(() => window.parent.postMessage({ ...message, href: here(), title: document.title }, window.location.origin), 400);
   } else if (canvasWanted(pathname)) hop(here());
 }

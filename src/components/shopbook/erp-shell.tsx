@@ -147,6 +147,7 @@ export function Tabs({
           variant="bare"
           role="tab"
           aria-selected={value === k}
+          data-shop-tab={k}
           ref={value === k ? revealTab : null}
           key={k}
           onClick={() => onChange(k)}

@@ -59,7 +59,7 @@ function Expenses() {
   const [start] = useState(() => startView(MENUS, search, "Overview"));
   const [menu, setMenu] = useState<Menu>(start[0] as Menu);
   const [sub, setSub] = useState(start[1]);
-  const [view, setView] = useState<View>(null);
+  const [view, setView] = useState<View>(search.filter === "new-expense" ? { k: "add" } : null);
   if (!acct) return <main className="app-screen" />;
   const go = (m: Menu, sm?: string) => { setView(null); setMenu(m); setSub(sm ?? MENUS[m][0] ?? ""); };
   const ctx: Ctx = { s, money: moneyFor(acct.currency || "KSh"), tr, go, open: setView, shop: acct.shopName };

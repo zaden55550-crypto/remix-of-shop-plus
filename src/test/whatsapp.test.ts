@@ -23,5 +23,9 @@ describe("WhatsApp and the daily summary", () => {
     expect(text).toContain("Sales: 1 · KSh 60");
     expect(text).toContain("Cash in the drawer: KSh 60");
     expect(text).toContain("Soap (1)");
+    erp.returnSale(erp.load().sales[0]!.id, [{ productId: p.id, qty: 1 }], "cash");
+    const after = dailySummary(erp.load(), { business: "Kifaru", money: String, tr: x => x });
+    expect(after).toContain("Returns: 60");
+    expect(after).toContain("Net Sales: 0");
   });
 });

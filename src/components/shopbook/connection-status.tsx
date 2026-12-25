@@ -1,3 +1,4 @@
+import { useHeaderPopup } from "./use-header-popup";
 import { useState } from "react";
 import { Wifi, WifiOff, RefreshCw, X } from "lucide-react";
 import { ShopButton } from "@/components/ui/shop-button";
@@ -15,6 +16,7 @@ const labels = { online: "Online", connecting: "Connecting", offline: "Offline",
 export function ConnectionStatus({ className }: { className?: string }) {
   const { tr } = useLanguage(), connection = useConnectivity(), sync = useSyncStatus(), backup = useBackupStatus();
   const [open, setOpen] = useState(false);
+  const panel = useHeaderPopup(open, () => setOpen(false));
   const conn = connectionLabel(connection, sync.phase === "syncing");
   const pending = sync.pending ?? 0;
   const Icon = conn === "offline" ? WifiOff : conn === "connecting" || conn === "syncing" ? RefreshCw : Wifi; // same icons as the Log In pill
@@ -31,7 +33,7 @@ export function ConnectionStatus({ className }: { className?: string }) {
       <span className="hidden min-[768px]:inline-grid">{Object.values(labels).filter((l) => l !== labels[conn]).map((l) => <span key={l} aria-hidden="true" className="invisible [grid-area:1/1]">{tr(l)}</span>)}<span className="[grid-area:1/1]" role="status">{tr(labels[conn])}</span></span>
       <Icon aria-hidden="true" className={cn("h-3.5 w-3.5", (conn === "connecting" || conn === "syncing") && "motion-safe:animate-spin")} />
     </ShopButton>
-    {open && <div role="dialog" aria-label={tr("Connection details")} className="absolute left-0 top-9 z-40 w-64 max-w-[calc(100vw-5rem)] rounded-lg border border-border bg-popover p-3 text-start text-xs shadow-lg">
+    {open && <div ref={panel} role="dialog" aria-label={tr("Connection details")} className="absolute left-0 top-9 z-40 w-64 max-w-[calc(100vw-5rem)] rounded-lg border border-border bg-popover p-3 text-start text-xs shadow-lg">
       <div className="flex items-center justify-between"><b className={color}>{tr(labels[conn])}</b><ShopButton variant="bare" className="h-6 w-6 p-0" aria-label={tr("Close")} onClick={() => setOpen(false)}><X className="h-3 w-3" /></ShopButton></div>
       <p className="mt-2 font-semibold">{message}</p>
       <p className="mt-2 text-muted-foreground">{tr("Internet")}: {tr(connection.internet ? "Available" : "Unavailable")}</p>

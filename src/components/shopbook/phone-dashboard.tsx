@@ -1,3 +1,6 @@
+import { firstCard } from "@/lib/daily-brief";
+import { AppIdentity, identityStyle } from "./app-identity";
+import { APPS } from "@/lib/shopbook";
 // The phone Dashboard (owner's picture, 2026-12-22): a phone held upright shows its own arrangement instead of the shrunk laptop
 // page: header · six KPI cards three by two · Working Balance | Gross Sales by Payment Method · Shop Locations | Alerts & Approvals
 // · Recent Transactions. iPads, laptops and phones held sideways keep the laptop Dashboard. Everything here is read from the same
@@ -132,8 +135,11 @@ export function PhoneDashboard(p: {
   s: ErpState; business: ErpState; moves: Move[]; cur: string; tr: Tr; shopName: string; period: HeaderPeriod; periodName: string;
   kpis: { sales: number; purchases: number; expenses: number; profit: number; returned: number; lowStock: number; stockValue: number };
   working: { total: number; accounts: { method: string; name: string; amount: number }[] };
-  payRows: PayRow[]; payTotal: number; approvals: { id: string; at: number; text: string; user?: string }[]; duePayments: number; alerts: Alert[];
+  payRows: PayRow[]; payTotal: number; approvals: { inventory?: {menu:string;sub:string;filter:string}; id: string; at: number; text: string; user?: string }[]; duePayments: number; alerts: Alert[];
   go: Record<"sales" | "purchases" | "expenses" | "profit" | "returns" | "lowStock" | "stockValue" | "float" | "payMethods" | "payables" | "locations" | "transactions", Go>;
+  privateView?: boolean;
+  firstIndex?: number;
+  insights?: import('react').ReactNode;
   onSale: (sale: Sale) => void; onApprovals: () => void;
 }) {
   const { tr, cur } = p;
@@ -164,13 +170,16 @@ export function PhoneDashboard(p: {
     { label: tr("Stock Value"), icon: Box, tone: "#f59e0b", go: p.go.stockValue, value: <Amount value={p.kpis.stockValue} cur={cur} /> },
   ];
 
+  const ordered = firstCard(kpis, p.firstIndex === 4 ? 5 : p.firstIndex ?? 0);
   return <div ref={root} className={cn("pdash", !dark && "is-light")} style={{ zoom: box.zoom, width: box.width, height: box.height } as CSSProperties}>
     {/* Header */}
-    <header className="pd-head">
-      <Link to="/apps" className="pd-apps"><ArrowLeft aria-hidden /><LayoutGrid aria-hidden />{tr("Apps")}</Link>
+    <header className="pd-head has-app-identity" style={identityStyle("dashboard")}>
+      <Link to="/apps" aria-label={tr("Apps")} className="pd-apps"><ArrowLeft aria-hidden /><LayoutGrid aria-hidden /><span>{tr("Apps")}</span></Link>
+      <AppIdentity app={APPS.find(a=>a.id==="dashboard")!} dark={dark} label={tr("Dashboard")} />
       <ConnIcon tr={tr} />
       <div className="pd-title"><b>{p.shopName.toUpperCase()}</b><span>{p.periodName}</span></div>
       <div className="pd-head-btns">
+        {p.insights}
         <button type="button" className="pd-icon-btn is-blue" aria-label={tr("Period")} aria-expanded={periodOpen} onClick={() => { setPeriodOpen(!periodOpen); setBellOpen(false); }}><CalendarDays /></button>
         <button type="button" className="pd-icon-btn" aria-label={tr("Notifications")} aria-expanded={bellOpen} onClick={() => { setBellOpen(!bellOpen); setPeriodOpen(false); }}>
           <Bell />{p.alerts.length > 0 && <i className="pd-badge">{p.alerts.length}</i>}
@@ -189,8 +198,8 @@ export function PhoneDashboard(p: {
     </header>
 
     {/* Six KPI cards, three by two */}
-    <div className="pd-kpis-wrap">
-    {[kpis.slice(0, 3), kpis.slice(3)].map((row, i) => <div key={i} className="pd-kpis-group"><div className="pd-kpis">
+    <div inert={p.privateView} className="pd-kpis-wrap">
+    {[ordered.slice(0, 3), ordered.slice(3)].map((row, i) => <div key={i} className="pd-kpis-group"><div className="pd-kpis">
       {row.map((k) => <Link key={k.label} to={k.go.to} search={k.go.search} className="pd-kpi" style={{ "--pd-tone": k.tone } as CSSProperties}>
         <span className="pd-kpi-icon"><k.icon aria-hidden /></span>
         <span className="pd-kpi-text"><span className="pd-kpi-label">{k.label}</span>{k.value}</span>
@@ -200,8 +209,8 @@ export function PhoneDashboard(p: {
     </div>
 
     {/* Working Balance | Gross Sales by Payment Method */}
-    <div className="pd-row is-money">
-      <Card title={tr("Working Balance")} icon={Wallet} tone="#22c55e" go={p.go.float} className="pd-balance">
+    <div inert={p.privateView} className="pd-row is-money">
+      <Card title={tr("Money you have")} icon={Wallet} tone="#22c55e" go={p.go.float} className="pd-balance">
         <Amount value={p.working.total} cur={cur} className="pd-big" />
         <ul className="pd-list" tabIndex={0} aria-label={tr("Payment Balances")}>
           {p.working.accounts.map((a) => { const Icon = ACCOUNT_ICON[a.method] ?? (/bank/i.test(a.name) ? Landmark : WalletCards); return <li key={a.method}><Icon aria-hidden /><span className="pd-name">{a.name}</span><Amount value={a.amount} cur={cur} /></li>; })}
@@ -240,7 +249,7 @@ export function PhoneDashboard(p: {
           {attention === "alerts" && (p.alerts.length ? p.alerts.map((a) => a.go
             ? <Link key={a.id} to={a.go.to} search={a.go.search} className="pd-news-item" title={a.title}><span className="pd-news-text">{a.title}</span>{a.action && <b>{a.action} →</b>}</Link>
             : <div key={a.id} className="pd-news-item"><span className="pd-news-text">{a.title}</span></div>) : <p className="pd-empty">{tr("No urgent alerts right now")}</p>)}
-          {attention === "approvals" && (p.approvals.length ? p.approvals.map((a) => <Link key={a.id} to="/sales" search={{ menu: "Alerts" }} className="pd-news-item" title={a.text}><span className="pd-news-text">{a.text}</span><b>{tr("Review")} →</b></Link>) : <p className="pd-empty">{tr("Nothing to review")}</p>)}
+          {attention === "approvals" && (p.approvals.length ? p.approvals.map((a) => <Link key={a.id} to={a.inventory ? "/inventory" : "/sales"} search={a.inventory ?? { menu: "Alerts" }} className="pd-news-item" title={a.text}><span className="pd-news-text">{a.text}</span><b>{tr("Review")} →</b></Link>) : <p className="pd-empty">{tr("Nothing to review")}</p>)}
         </div>
       </Card>
     </div>

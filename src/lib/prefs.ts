@@ -15,26 +15,35 @@ const EVT = "shopbook-prefs";
 export const clampUi = (v: number) => Math.min(UI_MAX, Math.max(UI_MIN, Math.round(v * 100) / 100));
 export const getUiSize = (): number => { const v = typeof window === "undefined" ? null : localStorage.getItem(SIZE); if (!v) return 1; if (v in LEGACY) return LEGACY[v]!; const n = Number(v); return Number.isFinite(n) && n > 0 ? clampUi(n) : 1; };
 export const setUiSize = (v: number) => { localStorage.setItem(SIZE, String(clampUi(v))); applyUiSize(); window.dispatchEvent(new Event(EVT)); };
-/** Text size for older eyes: Normal, Large (recommended default) or Extra Large. It multiplies the same
+/** Text size for older eyes: 21 steps, with Large in the middle. It multiplies the same
  *  uniform zoom as Interface Size, so text, icons and controls grow together on every screen. Phones grow
  *  a little less so the compact one-row layouts still fit. */
-export type TextSize = "normal" | "large" | "extra-large";
-export const TEXT_SIZES: readonly TextSize[] = ["normal", "large", "extra-large"];
-const TEXT_FACTOR: Record<TextSize, { phone: number; wide: number }> = { normal: { phone: 1, wide: 1 }, large: { phone: 1.06, wide: 1.08 }, "extra-large": { phone: 1.12, wide: 1.18 } };
+// Keep the original saved names at every fifth stop.
+export const TEXT_SIZES = [
+  "normal", "step-1", "step-2", "step-3", "step-4",
+  "medium", "step-6", "step-7", "step-8", "step-9",
+  "large", "step-11", "step-12", "step-13", "step-14",
+  "larger", "step-16", "step-17", "step-18", "step-19", "extra-large",
+] as const;
+export type TextSize = typeof TEXT_SIZES[number];
+function textFactor(size: TextSize) {
+  const i = TEXT_SIZES.indexOf(size);
+  return { phone: 1 + i * .006, wide: i <= 10 ? 1 + i * .008 : 1.08 + (i - 10) * .01 };
+}
 export const getTextSize = (): TextSize => { const v = typeof window === "undefined" ? null : localStorage.getItem(TEXT); return TEXT_SIZES.find((t) => t === v) ?? "large"; };
 export const setTextSize = (t: TextSize) => { localStorage.setItem(TEXT, t); applyUiSize(); window.dispatchEvent(new Event(EVT)); };
 /** Whole-interface zoom = Interface Size ? Text Size. */
 const totalZoom = () => {
   // Laptop view on a phone or iPad (laptop-view.ts): the browser already shrinks the laptop-width page to the screen.
-  if (typeof document !== "undefined" && document.documentElement.classList.contains("laptop-view")) return getTextSize() === "extra-large" ? TEXT_FACTOR["extra-large"].wide / TEXT_FACTOR.large.wide : 1;
-  const f = TEXT_FACTOR[getTextSize()], z = getUiSize() * (window.innerWidth <= PHONE_MAX ? f.phone : f.wide);
+  if (typeof document !== "undefined" && document.documentElement.classList.contains("laptop-view")) return textFactor(getTextSize()).wide / textFactor("large").wide;
+  const f = textFactor(getTextSize()), z = getUiSize() * (window.innerWidth <= PHONE_MAX ? f.phone : f.wide);
   // Log In and Create Account (from 768px wide) never draw smaller than the default size: a small Interface Size chosen inside the
   // app would otherwise shrink the account card and its text (at 60% the card was ~585px wide with ~10px text). Larger sizes still
   // apply there, phones keep their own layout, and every other screen keeps the chosen size exactly.
   return onAccountPage() && window.innerWidth >= ACCOUNT_MIN_WIDTH ? Math.max(z, ACCOUNT_MIN_ZOOM) : z;
 };
 /** The default whole-interface zoom on wide screens (Interface Size 100%, Text Size Large). */
-const ACCOUNT_MIN_ZOOM = TEXT_FACTOR.large.wide, ACCOUNT_MIN_WIDTH = 768;
+const ACCOUNT_MIN_ZOOM = textFactor("large").wide, ACCOUNT_MIN_WIDTH = 768;
 /** True while the Log In or Create Account page is on screen (its rendered page, not the URL, so other screens are never affected). */
 // Log In, Create Account and Business Setup never shrink below the default size, whatever the Interface Size.
 const onAccountPage = () => typeof document !== "undefined" && !!document.querySelector(".auth-split-page, .bsetup-page");

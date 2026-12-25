@@ -62,6 +62,21 @@ afterEach(() => {
 });
 
 describe("persistent auth panel transitions", () => {
+  it("opens the login layout after leaving signup and signing out without a manual refresh", () => {
+    setViewport(1440);
+    routeState.pathname = "/";
+    const first = render(<AuthRoutes />);
+    routeState.pathname = "/signup";
+    first.rerender(<AuthRoutes />);
+    first.unmount();
+    routeState.pathname = "/";
+    const login = render(<AuthRoutes />);
+    const card = login.container.querySelector(".auth-card");
+    expect(card).toHaveClass("panel-login");
+    expect(card).toHaveAttribute("data-mode", "login");
+    expect(card).not.toHaveAttribute("data-enter");
+  });
+
   it("slides the welcome half over the form in both directions on wide screens", () => {
     setViewport(1440);
     const view = render(<AuthRoutes />);

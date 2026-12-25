@@ -2,10 +2,11 @@
 // as tall as its content, with the page still visible behind it. Styles: the GLASS PAGES block in styles.css.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/hooks/use-language";
 
-export function GlassPage({ label, onClose, narrow, children }: { label: string; onClose: () => void; narrow?: boolean; children: ReactNode }) {
+export function GlassPage({ label, onClose, narrow, medium, children }: { label: string; onClose: () => void; narrow?: boolean; medium?: boolean; children: ReactNode }) {
   // A direct <section> child of the app screen reads the same sizes and tokens as the page's content area.
   const [host] = useState(() => (typeof document === "undefined" ? null : document.querySelector<HTMLElement>(".shop-app") ?? document.body));
   const overlay = useRef<HTMLElement>(null);
@@ -38,7 +39,12 @@ export function GlassPage({ label, onClose, narrow, children }: { label: string;
         if (btn.hasAttribute("data-glass-close") || btn.textContent?.trim() === tr("Cancel")) onClose();
       }}
     >
-      <div role="dialog" aria-modal="true" aria-label={label} className={cn("glass-page", narrow && "is-narrow")}>
+      <div role="dialog" aria-modal="true" aria-label={label} className={cn("glass-page", narrow && "is-narrow", medium && "is-medium")}>
+        {/* Every window has the same red Close on its top edge, at the right (owner, 2026-12-25): outside the scrolling body,
+            so it covers nothing and stays in view. The overlay's click handler closes. */}
+        <button type="button" className="glass-page-close" data-glass-close aria-label={tr("Close")} title={tr("Close")}>
+          <X aria-hidden /><span>{tr("Close")}</span>
+        </button>
         <div className="glass-page-body">{children}</div>
       </div>
     </section>,

@@ -81,7 +81,7 @@ describe("Dashboard states", () => {
     await waitFor(() => expect(container.querySelector(".dashboard-screen[data-fitted]")).toBeTruthy());
     await waitFor(() => expect(container.querySelector(".dash-needs-row .dash-attention")).toBeTruthy());
     const labels = [...container.querySelectorAll(".dash-att-text > span")].map((x) => x.textContent);
-    expect(labels).toEqual(["Low Stock", "Payables", "Receivables", "Approvals"]);
+    expect(labels).toEqual(["Low Stock", "You owe suppliers", "Customers owe you", "Approvals"]);
   });
 
   it("an employee waiting for their first copy sees loading, not zero activity", async () => {

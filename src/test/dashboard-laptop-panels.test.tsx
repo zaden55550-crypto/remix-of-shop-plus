@@ -135,3 +135,14 @@ describe("laptop news panels", () => {
     expect(alertButton.getAttribute("aria-pressed")).toBe("true");
   });
 });
+
+it("opens the saved shop report only after cash closing succeeds", () => {
+  const report = vi.fn(), save = vi.fn();
+  render(<CashClosing expected={10} shops={[{id:"shop2",name:"West",expected:10,opening:0}]} closed={false} currency="KSh" tr={x=>x} onClose={()=>{}} onSave={save} onReport={report} />);
+  expect(screen.queryByText("Daily summary")).toBeNull();
+  fireEvent.change(screen.getByLabelText("Actual cash"),{target:{value:"10"}});
+  fireEvent.click(screen.getByText("Confirm Cash Closing"));
+  fireEvent.click(screen.getByText("Daily summary"));
+  expect(save).toHaveBeenCalledTimes(1);
+  expect(report).toHaveBeenCalledWith("shop2");
+});

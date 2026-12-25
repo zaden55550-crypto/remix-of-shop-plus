@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect } from "react";
 
 const useBeforePaint = typeof window === "undefined" ? useEffect : useLayoutEffect;
 import { useRouterState } from "@tanstack/react-router";
-import { fitOnePage, isOnePageRoute } from "@/lib/one-page";
+import { fitOnePage, isOnePageRoute, OWN_LAYOUT } from "@/lib/one-page";
 
 export function OnePageFit() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -23,7 +23,17 @@ export function OnePageFit() {
     let frame = 0;
     const again = () => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; fitOnePage(true); }); };
     void document.fonts?.ready.then(again);
-    const watch = new MutationObserver(again);
+    const watch = new MutationObserver(records => {
+      // A search result, floating picker or notification cannot change the page layout.
+      for (const record of records) {
+        if (!(record.target instanceof Element)) continue;
+        if (record.target.closest("[role=dialog]:not([data-own-scroll])")) { again(); return; }
+        if (record.target.closest(OWN_LAYOUT)) continue;
+        const nodes = [...record.addedNodes, ...record.removedNodes];
+        if (nodes.every(n => n instanceof Element && n.matches(OWN_LAYOUT) && !n.querySelector("[role=dialog]:not([data-own-scroll])"))) continue;
+        again(); return;
+      }
+    });
     watch.observe(document.body, { childList: true, subtree: true });
     return () => { watch.disconnect(); cancelAnimationFrame(frame); window.removeEventListener("resize", grow); window.removeEventListener("orientationchange", grow); window.removeEventListener("dq-viewport-settled", grow); };
   }, [on, pathname]);

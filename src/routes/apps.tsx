@@ -1,3 +1,4 @@
+import { TILE_TONE } from "@/lib/app-colours";
 ﻿import { createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Building2, ChevronDown, ChevronUp, ChevronRight, HelpCircle, LayoutGrid, Lock, LogOut, MapPin, Store, TrendingUp, UserRound, X } from "lucide-react";
@@ -73,12 +74,6 @@ const ROUTES: Record<
   settings: "/settings",
 };
 const SETTINGS_APP = APPS.find((a) => a.id === "settings");
-/** Glass tint per app tile, taken from each icon's own colour (Liquid Glass launcher). */
-const TILE_TONE: Record<string, string> = {
-  dashboard: "#3b82f6", inventory: "#22c55e", purchases: "#a855f7", sales: "#ec4899", pos: "#3b82f6", expenses: "#d946ef",
-  contacts: "#06b6d4", float: "#3b82f6", accounting: "#3b82f6", payroll: "#8b5cf6", reports: "#22c55e", summary: "#06b6d4", settings: "#64748b",
-};
-
 function Apps() {
   const nav = useNavigate();
   const router = useRouter();
@@ -105,6 +100,7 @@ function Apps() {
   const [chat, setChat] = useState(false);
   const [trialOpen, setTrialOpen] = useState(false);
   const [sampleOpen, setSampleOpen] = useState(false);
+  const signingOut = useRef(false);
 
   useLayoutEffect(() => {
     const a = store.get();
@@ -120,6 +116,7 @@ function Apps() {
     const show = () => { const now = store.get(); if (now) setAcct((prev) => { const next = forOpenBusiness(now); return prev && JSON.stringify(prev) === JSON.stringify(next) ? prev : next; }); };
     show();
     const onSession = () => {
+      if (signingOut.current) return;
       if (!store.signedIn()) {
         setAcct(null);
         nav({ to: "/", replace: true });
@@ -196,7 +193,7 @@ function Apps() {
     };
   }, [acct]);
 
-  if (!acct) return <main className="app-screen" />;
+  if (!acct || signingOut.current) return <main className="app-screen" />;
 
   const days = trialDaysLeft(acct);
   const planLabel =
@@ -581,10 +578,12 @@ function Apps() {
               <ShopButton
                 variant="ghost"
                 className="justify-start gap-2 text-xs text-destructive hover:text-destructive mt-3"
-                onClick={() => {
-                  void signOutUnified().catch(() => store.signOut());
-                  setProfileOpen(false);
-                  nav({ to: "/", replace: true });
+                onClick={async () => {
+                  if (signingOut.current) return;
+                  signingOut.current = true;
+                  setAcct(null);
+                  await signOutUnified().catch(() => store.signOut());
+                  window.location.replace("/");
                 }}
               >
                 <LogOut className="h-4 w-4" /> {t("signOut")}

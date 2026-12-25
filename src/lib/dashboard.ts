@@ -1,4 +1,5 @@
-import { methodName, moneyMethods, payAmount, saleStatus, type ErpState, type Method } from "@/lib/erp";
+import { reorderPlan } from "./reorder-plan";
+import { stockStatus, methodName, moneyMethods, payAmount, saleStatus, type ErpState, type Method } from "@/lib/erp";
 import { formatMoney, moneyAmountText } from "@/lib/money-format";
 import { theftAlerts } from "@/lib/shop-tools";
 import { expirySummary } from "@/lib/batches";
@@ -28,7 +29,7 @@ const startOfDay = (t: number) => { const d = new Date(t); d.setHours(0, 0, 0, 0
 /** % change against the previous period; null when there is nothing to compare with. */
 const change = (now: number, before: number) => (before > 0 ? Math.round(((now - before) / before) * 1000) / 10 : null);
 
-function periodFigures(s: ErpState, from: number, to: number) {
+export function periodFigures(s: ErpState, from: number, to: number) {
   const p = performance(s, from, to);
   const t = purchaseTotals(s, from, to);
   const inPeriod = (at: number) => at >= from && at <= to;
@@ -122,6 +123,7 @@ export type DashboardView = ReturnType<typeof dashboardView>;
 
 /** Where each alert leads. */
 export const ALERT_GO = {
+  reorder: { to: "/inventory", search: { menu: "reports", sub: "Reorder Report" } },
   lowStock: { to: "/inventory", search: { menu: "products & stock", sub: "All Products", filter: "ATTENTION" } },
   expiry: { to: "/inventory", search: { menu: "products & stock", sub: "Expiry" } },
   receivables: { to: "/contacts", search: { menu: "Customers", sub: "Balances" } },
@@ -130,6 +132,24 @@ export const ALERT_GO = {
   settings: { to: "/settings", search: {} },
   theft: { to: "/sales", search: { menu: "Alerts" } },
 } satisfies Record<string, { to: string; search: ViewSearch }>;
+
+export function dashboardAccess(permissions: readonly string[]) {
+  const has = (key: string) => permissions.includes(key);
+  const view = (app: string) => has("module." + app + ".view");
+  const sales = view("sales") || view("pos"), expenses = view("expenses"), inventory = view("inventory");
+  const costs = has("products.view_cost") || has("products.view_buying_price");
+  const purchases = view("purchases");
+  return { sales, expenses, purchases, inventory, stockValue: inventory && costs,
+    profit: sales && expenses && costs && has("profit.view_margin"),
+    alert(a: BusinessAlert) {
+      if (!view(a.go.to.slice(1))) return false;
+      if (a.id === "reorder") return sales && purchases;
+      if (a.id === "theft") return has("audit.view") && costs;
+      if (a.id === "cashup" || a.id === "payables" || a.go.to === "/contacts") return has("finance.view_balances") && (a.go.to !== "/contacts" || sales);
+      return true;
+    },
+  };
+}
 
 export type BusinessAlert = { id: string; title: string; action?: string; tone: "bad" | "warn"; go: (typeof ALERT_GO)[keyof typeof ALERT_GO] };
 
@@ -142,16 +162,20 @@ export function businessAlerts(s: ErpState, o: { cur: string; tr: (t: string) =>
   const syncIssue = sync.phase === "failed" ? tr("Failed") : (sync.pending ?? 0) > 0 ? `${sync.pending} ${tr("pending")}` : null;
   const items: BusinessAlert[] = [];
   if (low > 0) items.push({ id: "lowstock", title: `${low} ${tr("products are low or out of stock")}`, tone: "warn", action: tr("View Low Stock"), go: ALERT_GO.lowStock });
+  const risk = reorderPlan(s, 14, now).filter(([p]) => stockStatus(p) === "OK").length;
+  if (risk) items.push({ id: "reorder", title: risk + " " + tr(risk === 1 ? "product may run out within 14 days" : "products may run out within 14 days"), tone: "warn", action: tr("Reorder Report"), go: ALERT_GO.reorder });
   // Batches with an expiry date (batches.ts): expired stock first, then what expires within 30 days.
   const ex = expirySummary(s);
   if (ex.expired > 0) items.push({ id: "expired", title: `${ex.expired} ${tr(ex.expired === 1 ? "batch has expired" : "batches have expired")}`, tone: "bad", action: tr("Expiry"), go: ALERT_GO.expiry });
   if (ex.soon > 0) items.push({ id: "expiring", title: `${ex.soon} ${tr(ex.soon === 1 ? "batch expires within 30 days" : "batches expire within 30 days")}`, tone: "warn", action: tr("Expiry"), go: ALERT_GO.expiry });
-  if (p.receivables > 0) items.push({ id: "receivables", title: `${moneyAmountText(cur, cardFigure(p.receivables))} ${tr("uncollected customer debt")}`, tone: "warn", action: tr("Receivables"), go: ALERT_GO.receivables });
+  if (p.receivables > 0) items.push({ id: "receivables", title: `${moneyAmountText(cur, cardFigure(p.receivables))} ${tr("uncollected customer debt")}`, tone: "warn", action: tr("Customers owe you"), go: ALERT_GO.receivables });
+  const credits = new Map<string, number>();
+  for (const r of s.returns) if (r.refund === "credit") credits.set(r.saleId, (credits.get(r.saleId) ?? 0) + r.amount);
   const oldestUnpaid = new Map<string, number>();
   for (const sale of s.sales) {
     const days = Math.floor((now - sale.at) / DAY);
     if (!sale.customerId || !sale.pay.credit || days < 30) continue;
-    const status = saleStatus(s, sale);
+    const status = saleStatus(s, sale, credits);
     if (status !== "Credit" && status !== "P.PAY") continue;
     oldestUnpaid.set(sale.customerId, Math.max(days, oldestUnpaid.get(sale.customerId) ?? 0));
   }
@@ -161,9 +185,9 @@ export function businessAlerts(s: ErpState, o: { cur: string; tr: (t: string) =>
     const title = tr("{customer} has an unpaid sale for {days} days")
       .replace("{days}", String(oldestUnpaid.get(customer.id)))
       .replace("{customer}", () => customer.name);
-    items.push({ id: `unpaid-customer:${customer.id}`, title, tone: "warn", action: tr("Receivables"), go: ALERT_GO.receivables });
+    items.push({ id: `unpaid-customer:${customer.id}`, title, tone: "warn", action: tr("Customers owe you"), go: ALERT_GO.receivables });
   }
-  if (p.payables > 0) items.push({ id: "payables", title: `${moneyAmountText(cur, cardFigure(p.payables))} ${tr("unpaid supplier purchases")}`, tone: "bad", action: tr("Payables"), go: ALERT_GO.payables });
+  if (p.payables > 0) items.push({ id: "payables", title: `${moneyAmountText(cur, cardFigure(p.payables))} ${tr("unpaid supplier purchases")}`, tone: "bad", action: tr("You owe suppliers"), go: ALERT_GO.payables });
   if (p.cashUpPending) items.push({ id: "cashup", title: tr("POS cash-up is pending"), tone: "warn", action: tr("Cash Up"), go: ALERT_GO.cashUp });
   if (syncIssue) items.push({ id: "sync", title: `${tr("Sync")}: ${syncIssue}`, tone: "bad", action: tr("Settings"), go: ALERT_GO.settings });
   // Theft alerts (shop-tools.ts): big discounts, below-cost sales, returns and short cash-ups from the last 7 days.

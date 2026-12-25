@@ -6,6 +6,10 @@ export const ONE_PAGE_ROUTES = ["/", "/signup", "/plans", "/setup"];
 const PAGES = ".auth-split-page, .plans-page, .bsetup-page";
 const MIN_SCALE = 0.5;
 
+// Floating controls and their scrollable lists have independent viewport bounds.
+export const OWN_LAYOUT = "[data-own-scroll], [role=listbox], .glass-scrim, .signup-picker-popover, .glass-overlay";
+
+
 export const isOnePageRoute = (pathname: string) => ONE_PAGE_ROUTES.includes(pathname);
 
 const scrolls = (e: Element) => /auto|scroll|hidden/.test(getComputedStyle(e).overflowY);
@@ -16,6 +20,7 @@ function overflowOf(box: HTMLElement) {
     if (e.clientHeight < 40 || e.closest("[role=dialog]") !== box.closest("[role=dialog]")) continue;
     // Pick lists (currencies, countries, languages) scroll inside themselves by design: never a reason to shrink the page.
     if (e.closest("[role=listbox], [data-own-scroll]")) continue;
+    if (box.matches(PAGES) && e.closest(OWN_LAYOUT)) continue;
     if (!scrolls(e) || getComputedStyle(e).overflowY === "hidden") continue;
     over = Math.max(over, e.scrollHeight - e.clientHeight);
   }
@@ -57,7 +62,7 @@ export function resetBox(box: HTMLElement) { setZoom(box, 1); delete box.dataset
 
 /** Fits the page and every open window on it. */
 export function fitOnePage(reset = false) {
-  const boxes = [...document.querySelectorAll<HTMLElement>(PAGES), ...[...document.querySelectorAll<HTMLElement>("[role=dialog]")].map((d) => {
+  const boxes = [...document.querySelectorAll<HTMLElement>(PAGES), ...[...document.querySelectorAll<HTMLElement>("[role=dialog]:not([data-own-scroll])")].map((d) => {
     // A window's own scroller is the window itself or its first scrolling child (GlassPage keeps its body in .glass-page-body).
     const inner = d.querySelector<HTMLElement>(".glass-page-body");
     return inner ?? d;

@@ -138,8 +138,7 @@
   }
   :root.in-canvas:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-ph6) .shop-app.inventory-app .inv-attention-columns { display: block !important; }
   :root.in-canvas:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-ph6) .shop-app.inventory-app .inv-attention-columns > .inv-attention-table { width: 100% !important; }
-  :root.in-canvas:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-ph6) .shop-app.inventory-app .inv-attention-columns > .inv-attention-table + .inv-attention-table { border: 0 !important; padding: 0 !important; margin: 0 !important; }
-  :root.in-canvas:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-ph6) .shop-app.inventory-app .inv-attention-columns > .inv-attention-table + .inv-attention-table thead { display: none !important; }
+  :root.in-canvas:not(#dq-dash):not(#dq-ph):not(#dq-ph2):not(#dq-ph6) .shop-app.inventory-app .inv-attention-columns > .inv-fast-table { border: 0 !important; padding: 0 !important; margin: 10px 0 0 !important; }
 }
 
 /* The app badge in an upright phone's app header shows its icon only, so it never runs into the shop name (inside the identity
@@ -214,3 +213,54 @@
 html body > .shopbot-fab[data-waiting] { visibility: hidden !important; transition: none !important; }
 /* The sample tab and bar wait too, so neither flashes on the empty screen while a page loads. */
 html body:not(:has(:is(.apps-glass, .shop-app, .dashboard-screen, .pdash) :is(.dash-header, .apps-header, .pd-head))) :is(.sample-tab, .sample-bar) { visibility: hidden !important; }
+
+/* Inventory Overview's bottom card (owner, 2026-12-25): Stock needs attention on the left, Selling fast (last 30 days) on the right
+   with its own small title; 7 days of stock or less reads red. */
+:root:root:root:not(#dq-dash) .shop-app.inventory-app .inv-fast-table > caption.inv-fast-caption {
+  caption-side: top; text-align: start; font-weight: 800 !important; font-size: 1em; padding: 0 0 2px; color: #fbbf24 !important;
+}
+:root:root:root:root:not(.dark):not(#dq-dash) .shop-app.inventory-app .inv-fast-table > caption.inv-fast-caption { color: var(--ink-amber, #92400e) !important; }
+.inventory-app .inv-fast-table td.inv-days-short { color: #f43f5e; font-weight: 700; }
+.inventory-app .inv-fast-table td.inv-fast-empty { text-align: center !important; opacity: .75; padding-block: 10px; }
+:root:root:root:not(#dq-dash) .shop-app.inventory-app .inv-attention-columns > .inv-empty { align-self: center; }
+
+/* Dashboard ERP trial and Sample tabs back on the two edges (owner, 2026-12-25), as in the other apps: orange tabs sitting on the
+   line between the header and the KPI cards, ERP trial flush left and Sample flush right, taking no height; tapping one opens its
+   details in the middle under the header (.dash-reveals). Inside the colours layer so it outranks the centred pills there. */
+@layer shopbook-colours {
+  :root:root:root:not(#dq-dash):not(#dq-edge):not(#dq-edge2) .dashboard-screen > header > .dash-edge-row {
+    display: flex !important; justify-content: space-between !important; align-items: center !important;
+    position: absolute !important; left: 0 !important; right: 0 !important; bottom: -3px !important; top: auto !important; z-index: 45 !important; height: 0 !important; margin: 0 !important; padding: 0 !important;
+    overflow: visible !important; pointer-events: none !important;
+  }
+  :root:root:root:not(#dq-dash):not(#dq-edge):not(#dq-edge2) .dashboard-screen > header:has(> .dash-edge-row) { position: relative !important; }
+  :root:root:root:not(#dq-dash):not(#dq-edge):not(#dq-edge2) .dashboard-screen > header > .dash-edge-row > :is(.dash-trial-edge, .dash-trial-edge-tab) { pointer-events: auto !important; }
+  :root:root:root:not(#dq-dash):not(#dq-edge):not(#dq-edge2) .dashboard-screen > header > .dash-edge-row .dash-trial-edge-tab {
+    display: inline-flex !important; align-items: center !important; gap: 4px !important;
+    height: 20px !important; min-height: 0 !important; width: auto !important; padding: 0 9px !important; margin: 0 !important;
+    transform: translateY(-50%) !important; border: 1px solid #fb923c !important; border-radius: 999px !important;
+    background: linear-gradient(155deg, #b54915, #782b0d) !important; color: #fff7ed !important; box-shadow: 0 3px 10px rgb(0 0 0 / .35) !important;
+    font: 800 12px/1 "Times New Roman", serif !important; letter-spacing: 0 !important;
+  }
+  :root:root:root:not(#dq-dash):not(#dq-edge):not(#dq-edge2) .dashboard-screen > header > .dash-edge-row .dash-trial-edge-tab:not(.dash-sample-handle) { border-left: 0 !important; border-radius: 0 999px 999px 0 !important; }
+  :root:root:root:not(#dq-dash):not(#dq-edge):not(#dq-edge2) .dashboard-screen > header > .dash-edge-row .dash-sample-handle { margin-left: auto !important; border-right: 0 !important; border-radius: 999px 0 0 999px !important; }
+  :root:root:root:not(#dq-dash):not(#dq-edge):not(#dq-edge2) .dashboard-screen > header > .dash-edge-row .dash-trial-edge-tab[aria-expanded="true"] { background: #087b42 !important; border-color: #34d399 !important; }
+  :root:root:root:not(#dq-dash):not(#dq-edge):not(#dq-edge2) .dashboard-screen > header > .dash-edge-row .dash-edge-arrow { font-size: 15px !important; }
+  :root:root:root:not(#dq-dash):not(#dq-edge):not(#dq-edge2) .dashboard-screen > header > .dash-reveals { justify-content: center !important; margin: .45em 0 .25em !important; }
+}
+
+/* Cart: a price below the shop price (owner, 2026-12-25). Amber with "Ask for approval" until the owner or an admin allows it,
+   then green with who approved. Spans the whole cart row. */
+.cart-sheet .cart-row > .cart-floor { grid-column: 1 / -1; margin: 2px 0 4px; padding: 4px 10px; border-radius: 10px; font-size: .85em; font-weight: 700;
+  border: 1px solid #f59e0b; background: rgb(245 158 11 / .14); color: #fbbf24; }
+.cart-sheet .cart-row > .cart-floor.is-ok { border-color: #10b981; background: rgb(16 185 129 / .14); color: #34d399; }
+.cart-sheet .cart-row > .cart-floor button { margin-left: 6px; padding: 2px 10px; border-radius: 999px; border: 0; background: #087b42; color: #fff; font-weight: 800; }
+:root:not(.dark) .cart-sheet .cart-row > .cart-floor { color: var(--ink-amber, #92400e); }
+:root:not(.dark) .cart-sheet .cart-row > .cart-floor.is-ok { color: var(--ink-green, #065f46); }
+
+/* All Products (owner, 2026-12-25): Edit and Delete sit clearly at the far right of each row under an "Actions" heading, and the
+   Selling Price column is as wide as Buying Price so its heading is whole. */
+:root:root:root:not(#dq-dash):not(#dq-pw):not(#dq-pw2) .inventory-app .pw-table :is(th, td):nth-last-child(2) { width: 9% !important; }
+:root:root:root:not(#dq-dash):not(#dq-pw):not(#dq-pw2) .inventory-app .pw-table :is(th, td).pw-c-action, :root:root:root:not(#dq-dash):not(#dq-pw):not(#dq-pw2) .inventory-app .pw-table thead th:last-child { width: 8.5% !important; text-align: end !important; padding-inline-end: 10px !important; }
+:root:root:root:not(#dq-dash):not(#dq-pw):not(#dq-pw2) .inventory-app .pw-table td.pw-c-action .pw-row-actions { display: flex !important; justify-content: flex-end !important; gap: 8px !important; }
+
