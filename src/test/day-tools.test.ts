@@ -26,6 +26,13 @@ describe("barcodes", () => {
     expect(eanCheck(code.slice(0, 12))).toBe(code[12]);
     expect(newBarcode({ products: [{ barcode: code }] as never }, 12345)).not.toBe(code);
   });
+  it("gives the next number after the highest own barcode, skipping codes in use", () => {
+    const first = newBarcode({ products: [] });
+    expect(first).toBe("200000000001" + eanCheck("200000000001"));
+    const after = (n: number) => { const b = "20" + String(n).padStart(10, "0"); return b + eanCheck(b); };
+    expect(newBarcode({ products: [{ barcode: after(41) }, { barcode: "5000000000000" }] as never })).toBe(after(42));
+    expect(newBarcode({ products: [{ barcode: after(41) }, { sku: after(42) }] as never })).toBe(after(43));
+  });
   it("draws Code 128 B with start, check and stop symbols", () => {
     const bars = code128("AB12");
     expect(bars.reduce((a, [, w]) => a + w, 0)).toBe(11 * (4 + 2) + 13);

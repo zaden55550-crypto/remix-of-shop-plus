@@ -816,12 +816,15 @@ export function eanCheck(d12: string) {
   const sum = [...d12].reduce((a, c, i) => a + Number(c) * (i % 2 ? 3 : 1), 0);
   return String((10 - (sum % 10)) % 10);
 }
-/** A new in-store barcode (EAN-13 starting 20, the range kept for a shop's own codes) not used by any product. */
-export function newBarcode(s: Pick<ErpState, "products">, seed = Date.now()) {
+/** A new in-store barcode (EAN-13 starting 20, the range kept for a shop's own codes): the next number after the highest one
+ *  already given (2000000000017, 2000000000024, …), skipping any code in use. `_seed` is kept for older callers and ignored. */
+export function newBarcode(s: Pick<ErpState, "products">, _seed?: number) {
   const used = new Set(s.products.flatMap(p => [code(p.barcode), code(p.sku)]).filter(Boolean));
-  for (let n = 0; n < 1000; n++) {
-    const body = `20${String((seed + n * 7919) % 1e10).padStart(10, "0")}`, code = body + eanCheck(body);
-    if (!used.has(code)) return code;
+  let last = 0;
+  for (const c of used) if (/^20\d{11}$/.test(c!) && eanCheck(c!.slice(0, 12)) === c![12]) last = Math.max(last, Number(c!.slice(2, 12)));
+  for (let n = last + 1; n < last + 1001; n++) {
+    const body = `20${String(n % 1e10).padStart(10, "0")}`, made = body + eanCheck(body);
+    if (!used.has(made)) return made;
   }
   throw new ErpError("Could not make a new barcode");
 }

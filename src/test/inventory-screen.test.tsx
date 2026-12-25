@@ -471,6 +471,16 @@ describe("Inventory screen", () => {
     expect(erp.load().products[0]).toMatchObject({ name: "Amoxil 500mg", categoryId: cat?.id, rx: "prescription" });
   });
 
+  it("Next barcode fills in the shop's next own number", async () => {
+    erp.addProduct({ name: "Old", buy: 1, sell: 2, qty: 0, barcode: "2000000000015" });
+    await open(/Products & Stock/, /Add Product/);
+    fireEvent.change(field(/Product Name/), { target: { value: "New" } });
+    fireEvent.click(screen.getByRole("button", { name: "Next barcode" }));
+    expect((screen.getByRole("textbox", { name: "Barcode" }) as HTMLInputElement).value).toBe("2000000000022");
+    fireEvent.click(screen.getByRole("button", { name: /Save Product/ }));
+    expect(erp.load().products.find((p) => p.name === "New")?.barcode).toBe("2000000000022");
+  });
+
   it("Shop price opens from More details on Add Product and is saved", async () => {
     await open(/Products & Stock/, /Add Product/);
     expect(screen.queryByLabelText(/Shop price/)).toBeNull();

@@ -1066,7 +1066,7 @@ function AddProduct({ s, tr, money, barcode, done, draft, onRegister }: Ctx & { 
           </PwField>
           {hasVariants ? <span /> : <div className="pw-field" role="group" aria-label={tr("Barcode")}>
             <span>{tr("Barcode")}</span>
-            <BarcodeInput value={f.barcode} onChange={(code) => setF({ ...f, barcode: code })} tr={tr} />
+            <BarcodeInput auto value={f.barcode} onChange={(code) => setF({ ...f, barcode: code })} tr={tr} />
             {usedBy(f.barcode, "barcode") && <p className="pw-warn">{tr("Already used by")} {usedBy(f.barcode, "barcode")?.name}</p>}
           </div>}
         </div>

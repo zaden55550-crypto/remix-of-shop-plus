@@ -29980,3 +29980,10 @@ html.in-canvas, html.in-canvas body { overscroll-behavior: none; }
 :root:root .stock-setup .inventory-box, :root:root .stock-setup ul,
 :root:root .product-options { max-height: none !important; height: auto !important; flex: none !important; overflow: visible !important; align-content: start !important; }
 :root:root .stock-setup .sd-section .pv-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+/* Barcode box with "Next barcode" (owner, 2026-12-26): the # sits left of the scan button. */
+.pw-barcode.has-auto > input {
+  padding-inline-end: 3.8em !important;
+}
+.pw-barcode > button.pw-barcode-auto {
+  inset-inline-end: 2.1em;
+}

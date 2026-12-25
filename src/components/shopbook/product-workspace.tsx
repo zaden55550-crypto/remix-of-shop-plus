@@ -5,7 +5,7 @@ import {ProductTrade} from "./trade-inventory";
 // and the Import and Export workflows. Every change goes through the ERP engine (src/lib/erp.ts).
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { GlassPage } from "@/components/shopbook/glass-page";
-import { ArrowDown, ArrowLeft, ArrowUp, ArrowUpDown, ImagePlus, Pencil, Mic, Plus, ScanLine, Share2, Trash2, Upload, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, ArrowUpDown, Hash, ImagePlus, Pencil, Mic, Plus, ScanLine, Share2, Trash2, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { ImportCenter } from "@/components/shopbook/import-center";
@@ -126,11 +126,14 @@ export function AttributePicker({ s, value, onChange, tr }: { s: erp.ErpState; v
 }
 
 /** Barcode box with the scanner button inside it. */
-export function BarcodeInput({ value, onChange, tr }: { value: string; onChange: (v: string) => void; tr: Tr }) {
+/** Barcode box: type, scan, or (with `auto`) tap "Next barcode" for the shop's next own number (`erp.newBarcode`, whole business). */
+export function BarcodeInput({ value, onChange, tr, auto }: { value: string; onChange: (v: string) => void; tr: Tr; auto?: boolean }) {
   const [scan, setScan] = useState(false);
   return (
-    <span className="pw-barcode">
+    <span className={cn("pw-barcode", auto && "has-auto")}>
       <input className="inventory-input" aria-label={tr("Barcode")} value={value} onChange={(e) => onChange(e.target.value)} />
+      {auto && <button type="button" className="pw-barcode-auto" aria-label={tr("Next barcode")} title={tr("Next barcode")}
+        onClick={() => { const made = run(() => erp.newBarcode(erp.load())); if (made) onChange(made); }}><Hash /></button>}
       <button type="button" aria-label={tr("Scan barcode")} title={tr("Scan barcode")} onClick={() => setScan(true)}><ScanLine /></button>
       {scan && <Scanner tr={tr} onClose={() => setScan(false)} onCode={(code) => { setScan(false); onChange(code); }} />}
     </span>
@@ -305,7 +308,7 @@ function ProductEdit({ p, s, tr, money, onBack }: Base & { p: erp.Product; onBac
         <PwField label={tr("Category")}><NamedSelect kind="categories" value={f.categoryId} onChange={(categoryId) => setF({ ...f, categoryId })} s={s} tr={tr} /></PwField>
         <PwField label={tr("Brand")}><NamedSelect kind="brands" value={f.brandId} onChange={(brandId) => setF({ ...f, brandId })} s={s} tr={tr} /></PwField>
         <PwField label={tr("SKU")}><input className="inventory-input" value={f.sku} onChange={set("sku")} /></PwField>
-        <PwField label={tr("Barcode")}><BarcodeInput value={f.barcode} onChange={(barcode) => setF({ ...f, barcode })} tr={tr} /></PwField>
+        <PwField label={tr("Barcode")}><BarcodeInput auto value={f.barcode} onChange={(barcode) => setF({ ...f, barcode })} tr={tr} /></PwField>
       </div>
       <div className="pw-row4">
         <PwField label={tr("Unit")} required>
