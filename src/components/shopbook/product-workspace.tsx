@@ -1,9 +1,11 @@
+import { adjustedPrice, changeSellingPrices, salesPace } from "@/lib/retail-actions";
+import { assignBarcodes } from "@/lib/day-tools";
 import {ProductTrade} from "./trade-inventory";
 // Inventory › Products & Stock › All Products: the product table, read-only Product Details, one-page Edit Product,
 // and the Import and Export workflows. Every change goes through the ERP engine (src/lib/erp.ts).
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { GlassPage } from "@/components/shopbook/glass-page";
-import { ArrowDown, ArrowLeft, ArrowUp, ArrowUpDown, ImagePlus, Pencil, Plus, ScanLine, Share2, Trash2, Upload, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, ArrowUpDown, ImagePlus, Pencil, Mic, Plus, ScanLine, Share2, Trash2, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { ImportCenter } from "@/components/shopbook/import-center";
@@ -19,7 +21,8 @@ import { cn } from "@/lib/utils";
 import * as erp from "@/lib/erp";
 import { store } from "@/lib/shopbook";
 import { stockByLocation } from "@/lib/stock-by-location";
-import { useFeature } from "@/lib/use-features";
+import { openBusinessTypes, useFeature } from "@/lib/use-features";
+import { ExtraChips, productKind, RxSelect, useExtras, type ExtraChip, type RxChoice } from "@/components/shopbook/product-extras";
 import { WholesaleFields, readWholesale, wholesaleDraft } from "@/components/shopbook/wholesale-fields";
 import { SerialManager } from "@/components/shopbook/serial-manager";
 
@@ -172,20 +175,19 @@ function ProductDetails({ p, s, tr, money, onBack }: Base & { p: erp.Product; on
     <div className="inventory-box dash-panel pw-page pw-details">
       <PageHead title={<>{tr("Product Details")} <small>({tr("View Only")})</small></>} onBack={onBack} p={p} tr={tr} />
       {p.image && <img className="pw-photo" src={p.image} alt={p.name} />}
-      <div className="pw-row5">
+      {/* Only what the product has (owner, 2026-12-25): a field with no value (no brand, no barcode, no description…) is left out. */}
+      <div className="pw-detail-grid">
         <Card label={tr("Product Name")} value={p.name} className="pw-product-name" />
-        <Card label={tr("Category")} value={named(s.categories, p.categoryId)} />
-        <Card label={tr("Brand")} value={named(s.brands, p.brandId)} />
-        <Card label={tr("SKU")} value={p.sku} />
-        <Card label={tr("Barcode")} value={p.barcode} />
-      </div>
-      <div className="pw-row5 pw-row5b">
+        {named(s.categories, p.categoryId) && <Card label={tr("Category")} value={named(s.categories, p.categoryId)} />}
+        {named(s.brands, p.brandId) && <Card label={tr("Brand")} value={named(s.brands, p.brandId)} />}
+        {p.sku && <Card label={tr("SKU")} value={p.sku} />}
+        {p.barcode && <Card label={tr("Barcode")} value={p.barcode} />}
         <Card label={tr("Unit")} value={p.unit || "pcs"} />
         <Card label={tr("Current Stock")} value={String(p.qty)} money />
-        <Card label={tr("Buying Price")} value={money(p.buy)} money />
+        {p.buy > 0 && <Card label={tr("Buying Price")} value={money(p.buy)} money />}
         <Card label={tr("Selling Price")} value={money(p.sell)} money />
         {p.wholesale && <Card label={tr("Wholesale price")} value={`${money(p.wholesale.price)} · ${p.wholesale.from}+`} money />}
-        <Card label={tr("Description")} value={p.description} wrap />
+        {p.description?.trim() && <Card label={tr("Description")} value={p.description} wrap className="pw-detail-wide" />}
       </div>
       <ProductTrade p={p} s={s} money={money}/>
       {!!p.variants?.length && (
@@ -208,7 +210,7 @@ function ProductDetails({ p, s, tr, money, onBack }: Base & { p: erp.Product; on
         </div>
       </div>}
       {attributeText(s, p) && <div className="pw-card pw-desc"><span>{tr("Attributes")}</span><p>{attributeText(s, p)}</p></div>}
-      <div className="pw-foot"><span /><button type="button" className="pw-btn" onClick={onBack}>{tr("Close")}</button></div>
+      {/* Closed by the window's red Close at the top (owner, 2026-12-25). */}
     </div>
   );
 }
@@ -243,9 +245,9 @@ function SplitVariantStock({ p, tr, cancel, done }: { p: erp.Product; tr: Tr; ca
 function ProductEdit({ p, s, tr, money, onBack }: Base & { p: erp.Product; onBack: () => void }) {
   const start = useMemo(() => ({
     name: p.name, categoryId: p.categoryId ?? "", brandId: p.brandId ?? "", sku: p.sku ?? "", barcode: p.barcode ?? "",
-    unit: p.unit || "Piece", pieces: String(p.pieces ?? 1), buy: String(p.buy), sell: String(p.sell),
+    unit: p.unit || "Piece", pieces: String(p.pieces ?? 1), buy: String(p.buy), sell: String(p.sell), shopPrice: p.tradePrices?.minimum ? String(p.tradePrices.minimum) : "",
     minStock: p.minStock === undefined ? "" : String(p.minStock), reorderLevel: p.reorderLevel === undefined ? "" : String(p.reorderLevel),
-    description: p.description ?? "", image: p.image ?? "", attributes: p.attributes ?? {},
+    description: p.description ?? "", image: p.image ?? "", attributes: p.attributes ?? {}, rx: (p.rx ?? "") as RxChoice,
   }), [p.id]); // eslint-disable-line react-hooks/exhaustive-deps -- the form starts once per product
   const [f, setF] = useState(start);
   // Wholesale & retail prices: the product's wholesale price and the quantity it starts from (shown while the feature is on).
@@ -255,6 +257,9 @@ function ProductEdit({ p, s, tr, money, onBack }: Base & { p: erp.Product; onBac
   // Prescriptions & controlled drugs: a product can need a prescription or be a controlled drug.
   const rxOn = useFeature("prescriptions");
   const [ws, setWs] = useState(() => wholesaleDraft(p));
+  // Only the essentials show; the rest opens from "More details" (product-extras.tsx).
+  const [extras, toggleExtra] = useExtras();
+  const kind = productKind(s, f.categoryId, openBusinessTypes(), { serials: serialsOn, prescriptions: rxOn });
   const wsStart = useMemo(() => wholesaleDraft(p), [p.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const [ask, setAsk] = useState(false);
   const [split, setSplit] = useState(false);
@@ -273,14 +278,20 @@ function ProductEdit({ p, s, tr, money, onBack }: Base & { p: erp.Product; onBac
     if (!Number.isInteger(pieces) || pieces < 1) { toast.error(tr("Pieces must be a whole number of 1 or more")); return; }
     if (!(Number(f.buy) >= 0) || !(Number(f.sell) >= 0) || f.buy.trim() === "" || f.sell.trim() === "") { toast.error(tr("Prices can't be negative")); return; }
     if (otherShops.some((l) => { const v = shopPrices[l.id]?.trim() ?? ""; return v !== "" && !(Number(v) >= 0); })) { toast.error(tr("Prices can't be negative")); return; }
+    if (f.shopPrice.trim() !== "" && !(Number(f.shopPrice) >= 0)) { toast.error(tr("Prices can't be negative")); return; }
+    if (f.shopPrice.trim() !== "" && Number(f.shopPrice) > Number(f.sell)) { toast.error(tr("The shop price can't be above the selling price")); return; }
     const wholesale = readWholesale(ws, f.unit, s.units);
     if (!wholesale.ok) { toast.error(tr(wholesale.message)); return; }
+    const { minimum: _oldFloor, ...otherTradePrices } = p.tradePrices ?? {};
+    const floor = optional(f.shopPrice);
+    const tradePrices = floor ? { ...otherTradePrices, minimum: floor } : otherTradePrices;
     const ok = attempt(() => erp.runErpTransaction(() => { otherShops.forEach((l) => { const v = shopPrices[l.id]?.trim() ?? ""; erp.setShopPrice(p.id, l.id, v === "" ? null : Number(v)); }); erp.updateProduct(p.id, {
       name: f.name, categoryId: f.categoryId || undefined, brandId: f.brandId || undefined, sku: f.sku, barcode: f.barcode,
-      unit: f.unit, pieces, buy: Number(f.buy), sell: Number(f.sell), minStock: optional(f.minStock), reorderLevel: optional(f.reorderLevel),
+      unit: f.unit, pieces, buy: Number(f.buy), sell: Number(f.sell), tradePrices, minStock: optional(f.minStock), reorderLevel: optional(f.reorderLevel),
       description: f.description.trim() || undefined, image: f.image || undefined,
       attributes: Object.keys(f.attributes).length ? f.attributes : undefined,
       ...(levels || p.wholesale ? { wholesale: wholesale.value } : {}),
+      ...(kind.medicine || p.rx ? { rx: f.rx || undefined } : {}),
     }); }), tr("Product updated"));
     if (ok) onBack();
   };
@@ -296,7 +307,7 @@ function ProductEdit({ p, s, tr, money, onBack }: Base & { p: erp.Product; onBac
         <PwField label={tr("SKU")}><input className="inventory-input" value={f.sku} onChange={set("sku")} /></PwField>
         <PwField label={tr("Barcode")}><BarcodeInput value={f.barcode} onChange={(barcode) => setF({ ...f, barcode })} tr={tr} /></PwField>
       </div>
-      <div className="pw-row6">
+      <div className="pw-row4">
         <PwField label={tr("Unit")} required>
           <select className="inventory-input" value={f.unit} onChange={set("unit")}>
             {unitNames(s, f.unit).map((u) => <option key={u} value={u}>{tr(u)}</option>)}
@@ -305,19 +316,31 @@ function ProductEdit({ p, s, tr, money, onBack }: Base & { p: erp.Product; onBac
         <PwField label={tr("Pieces")} required><input type="number" min="1" step="1" className="inventory-input" value={f.pieces} onChange={set("pieces")} /></PwField>
         <PwField label={tr("Buying Price")} required><input type="number" min="0" step="any" className="inventory-input" value={f.buy} onChange={set("buy")} /></PwField>
         <PwField label={tr("Selling Price")} required><input type="number" min="0" step="any" className="inventory-input" value={f.sell} onChange={set("sell")} /></PwField>
-        {levels && <WholesaleFields value={ws} onChange={setWs} sell={f.sell} Field={PwField} />}
-        <PwField label={tr("Minimum Stock")}><input type="number" min="0" step="any" className="inventory-input" placeholder={String(erp.DEFAULT_MIN_STOCK)} value={f.minStock} onChange={set("minStock")} /></PwField>
-        <PwField label={tr("Reorder Level")}><input type="number" min="0" step="any" className="inventory-input" value={f.reorderLevel} onChange={set("reorderLevel")} /></PwField>
       </div>
-      {otherShops.length > 0 && <div className="pw-row6">
+      {(kind.medicine || p.rx) && <div className="pw-row4"><RxSelect value={f.rx} onChange={(rx) => setF({ ...f, rx })} tr={tr} Field={PwField} /></div>}
+      {(kind.electronic || p.serialTracked) && <SerialManager s={s} productId={p.id} />}
+      <ExtraChips tr={tr} on={extras} toggle={toggleExtra} chips={([
+        { key: "shopPrice", label: "Shop price", filled: !!f.shopPrice.trim() },
+        ...(levels || p.wholesale ? [{ key: "wholesale", label: "Wholesale price", filled: !!ws.price.trim() }] : []),
+        { key: "minStock", label: "Minimum Stock", filled: !!f.minStock.trim() },
+        { key: "reorder", label: "Reorder Level", filled: !!f.reorderLevel.trim() },
+        ...(otherShops.length ? [{ key: "shopPrices", label: "Price per shop", filled: otherShops.some((l) => !!shopPrices[l.id]?.trim()) }] : []),
+        { key: "description", label: "Description", filled: !!f.description.trim() },
+        { key: "photo", label: "Photo", filled: !!f.image },
+        ...(activeAttributes(s).length > 0 || Object.keys(f.attributes).length > 0 ? [{ key: "attributes", label: "Attributes", filled: Object.keys(f.attributes).length > 0 }] : []),
+      ] as ExtraChip[])} />
+      {(extras.has("shopPrice") || (extras.has("wholesale") && (levels || p.wholesale)) || extras.has("minStock") || extras.has("reorder")) && <div className="pw-row6">
+        {extras.has("shopPrice") && <PwField label={tr("Shop price (optional)")}><input type="number" min="0" step="any" className="inventory-input" title={tr("Lowest price without the owner's or an admin's approval")} placeholder={tr("No limit")} value={f.shopPrice} onChange={set("shopPrice")} /></PwField>}
+        {extras.has("wholesale") && (levels || p.wholesale) && <WholesaleFields value={ws} onChange={setWs} sell={f.sell} Field={PwField} />}
+        {extras.has("minStock") && <PwField label={tr("Minimum Stock")}><input type="number" min="0" step="any" className="inventory-input" placeholder={String(erp.DEFAULT_MIN_STOCK)} value={f.minStock} onChange={set("minStock")} /></PwField>}
+        {extras.has("reorder") && <PwField label={tr("Reorder Level")}><input type="number" min="0" step="any" className="inventory-input" value={f.reorderLevel} onChange={set("reorderLevel")} /></PwField>}
+      </div>}
+      {extras.has("shopPrices") && otherShops.length > 0 && <div className="pw-row6">
         {otherShops.map((l) => <PwField key={l.id} label={`${tr("Selling Price")} · ${l.name}`}><input type="number" min="0" step="any" className="inventory-input" placeholder={f.sell} value={shopPrices[l.id] ?? ""} onChange={(e) => setShopPrices({ ...shopPrices, [l.id]: e.target.value })} /></PwField>)}
       </div>}
-      {(serialsOn || p.serialTracked) && <SerialManager s={s} productId={p.id} />}
-      {(rxOn || p.rx) && <PwField label={tr("Prescription")} wide><select className="inventory-input" value={p.rx ?? ""} onChange={(e) => { const v = e.target.value as "" | "prescription" | "controlled"; attempt(() => erp.updateProduct(p.id, { rx: v || undefined }), tr("Saved")); }}>
-        <option value="">{tr("Not needed")}</option><option value="prescription">{tr("Prescription only")}</option><option value="controlled">{tr("Controlled drug (register)")}</option></select></PwField>}
-      <PwField label={tr("Description (optional)")} wide><textarea className="inventory-input" rows={3} value={f.description} onChange={set("description")} /></PwField>
-      {(activeAttributes(s).length > 0 || Object.keys(f.attributes).length > 0) && <AttributePicker s={s} value={f.attributes} onChange={(attributes) => setF({ ...f, attributes })} tr={tr} />}
-      <ImageChooser value={f.image} onChange={(image) => setF({ ...f, image })} tr={tr} />
+      {extras.has("description") && <PwField label={tr("Description (optional)")} wide><textarea className="inventory-input" rows={3} value={f.description} onChange={set("description")} /></PwField>}
+      {extras.has("attributes") && (activeAttributes(s).length > 0 || Object.keys(f.attributes).length > 0) && <AttributePicker s={s} value={f.attributes} onChange={(attributes) => setF({ ...f, attributes })} tr={tr} />}
+      {extras.has("photo") && <ImageChooser value={f.image} onChange={(image) => setF({ ...f, image })} tr={tr} />}
       <p className="pw-note">{tr("Quantity changes only through Stock In, Stock Out, Adjustments, sales and purchases.")}</p>
       {admin && !store.get()?.staff && !p.archived && !!p.variants?.length && (
         <button type="button" className="pw-btn" disabled={dirty}
@@ -392,7 +415,7 @@ function ExportDialog({ s, tr, shop, all, filtered, selected, onClose }: { s: er
   return (
     <div className="pw-modal" role="dialog" aria-modal="true" aria-label={tr("Share Products")} onClick={onClose}>
       <div className="pw-modal-box" onClick={(e) => e.stopPropagation()}>
-        <div className="pw-page-head"><h2>{tr("Share Products")}</h2><button type="button" className="pw-btn" aria-label={tr("Close")} onClick={onClose}><X /></button></div>
+        <div className="pw-page-head"><h2>{tr("Share Products")}</h2><button type="button" className="pw-btn dq-close-x" aria-label={tr("Close")} data-glass-close onClick={onClose}><X /></button></div>
         <p className="pw-label">{tr("Products")}</p>
         <div className="pw-choices" role="radiogroup" aria-label={tr("Products")}>
           <Choice on={scope === "all"} set={() => setScope("all")} label={`${tr("All Products")} (${all.length})`} />
@@ -468,8 +491,49 @@ function StockByLocation({ p, s, tr, onClose }: { p: erp.Product; s: erp.ErpStat
 }
 
 // ---------- The workspace ----------
-export function ProductWorkspace({ s, tr, money, currency, priceDigits, shop, initialStatus = "all", onAdd, onUnknown }: Base & {
-  currency: string; priceDigits: (value: number) => string; shop: string; initialStatus?: string; onAdd: () => void; onUnknown: (code: string) => void;
+function SelectedProducts({rows, tr, money, close, saved}: {
+  rows: erp.Product[]; tr:Tr; money:(n:number)=>string; close:()=>void; saved:()=>void;
+}) {
+  const [amount,setAmount]=useState("");
+  const [site]=useState(()=>erp.selectedShop(erp.load()));
+  const [prices]=useState(()=>rows.map(({id,name,buy,sell,barcode})=>({id,name,buy,sell,barcode})));
+  const missing=prices.filter(p=>!p.barcode);
+  const delta=Number(amount);
+  const valid=prices.length>0 && Number.isFinite(delta) && delta!==0 && prices.every(p=>adjustedPrice(p.sell,delta)>=p.buy && adjustedPrice(p.sell,delta)!==p.sell);
+  function apply(barcodes:boolean) {
+    try {
+      if(barcodes) {
+        erp.runErpTransaction(()=>{
+          const full=erp.load();
+          if(!erp.isAdmin() || erp.selectedShop(full)!==site || missing.some(row=>!full.products.some(p=>p.id===row.id && !p.archived && !p.barcode && erp.atBusiness(p,erp.activeBusiness(full))))) throw Error("Products changed. Review prices again.");
+          assignBarcodes(missing.map(p=>p.id));
+        });
+      } else changeSellingPrices(prices,delta,site);
+      toast.success(tr("Saved")); saved();
+    } catch(err) { toast.error(tr(err instanceof Error?err.message:"Something went wrong")); }
+  }
+  return <GlassPage label={tr("Selected Products")} onClose={close}>
+    <div className="inventory-box dash-panel pw-page space-y-3">
+      <PageHead title={tr("Selected Products")+" ("+prices.length+")"} onBack={close} tr={tr} />
+      <label className="inventory-field">{tr(site?"Shop selling price change (+/-)":"Default selling price change (+/-)")}
+        <input type="number" className="inventory-input" step="0.01" value={amount} onChange={ev=>setAmount(ev.target.value)} />
+      </label>
+      <div className="overflow-auto max-h-[45vh]"><table className="w-full whitespace-nowrap text-start">
+        <thead><tr>{["Product","Selling Price","New price","Barcode"].map(h=><th key={h} className="text-start p-2">{tr(h)}</th>)}</tr></thead>
+        <tbody>{prices.map(p=><tr key={p.id}><td className="p-2">{p.name}</td><td>{money(p.sell)}</td><td>{money(adjustedPrice(p.sell,delta))}</td><td>{p.barcode||"-"}</td></tr>)}</tbody>
+      </table></div>
+      {amount && !valid && <p role="alert">{tr("Review the proposed prices")}</p>}
+      <div className="flex gap-2 overflow-x-auto">
+        <button className="pw-btn is-primary" disabled={!valid} onClick={()=>apply(false)}>{tr("Confirm price changes")}</button>
+        {missing.length>0 && <button className="pw-btn" onClick={()=>apply(true)}>{tr("Generate barcodes")} ({missing.length})</button>}
+        <button className="pw-btn" onClick={close}>{tr("Cancel")}</button>
+      </div>
+    </div>
+  </GlassPage>;
+}
+
+export function ProductWorkspace({ s, tr, money, currency, priceDigits, shop, initialStatus = "all", onAdd, onQuickAdd, onUnknown }: Base & {
+  currency: string; priceDigits: (value: number) => string; shop: string; initialStatus?: string; onAdd: () => void; onQuickAdd?: () => void; onUnknown: (code: string) => void;
 }) {
   const [q, setQ] = useState("");
   const [status, setStatus] = useState(STATUS_FILTERS.includes(initialStatus) ? initialStatus : "all");
@@ -477,9 +541,11 @@ export function ProductWorkspace({ s, tr, money, currency, priceDigits, shop, in
   const [sort, setSort] = useState<{ key: SortKey; up: boolean } | null>(null);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [view, setView] = useState<{ k: "details" | "edit" | "delete"; id: string } | { k: "import" } | null>(null);
+  const [bulk,setBulk]=useState(false);
   const [exporting, setExporting] = useState(false);
   const [scanningBarcode, setScanningBarcode] = useState(false);
 
+  const pace = useMemo(()=>salesPace(s),[s]);
   const active = useMemo(() => s.products.filter((p) => !p.archived), [s.products]);
   const filtered = useMemo(() => {
     const rows = inventoryProducts(s, q, status === "ARCHIVED").filter((p) => {
@@ -518,7 +584,7 @@ export function ProductWorkspace({ s, tr, money, currency, priceDigits, shop, in
       </div>
     </GlassPage>
   ) : view && target ? (
-    <GlassPage label={tr(view.k === "details" ? "Product Details" : "Edit Product")} onClose={close}>
+    <GlassPage label={tr(view.k === "details" ? "Product Details" : "Edit Product")} medium={view.k === "details"} onClose={close}>
       {view.k === "details" ? <ProductDetails p={target} s={s} tr={tr} money={money} onBack={close} /> : <ProductEdit key={target.id} p={target} s={s} tr={tr} money={money} onBack={close} />}
     </GlassPage>
   ) : null;
@@ -554,7 +620,9 @@ export function ProductWorkspace({ s, tr, money, currency, priceDigits, shop, in
         </div>
         {/* One row (owner, 2026-12-22): search and scan · product count · All / Low / Out of Stock · Add Product, Import, Share. */}
         <div className="pw-list-controls pw-toolbar-filters">
-          <span className="pw-count" aria-live="polite">{`${filtered.length} ${tr("products")}`}</span>
+          {picked.size>0 && admin && !store.get()?.staff && status!=="ARCHIVED"
+            ? <button className="pw-btn is-primary" onClick={()=>setBulk(true)}>{tr("Edit selected")} ({picked.size})</button>
+            : <span className="pw-count" aria-live="polite">{`${filtered.length} ${tr("products")}`}</span>}
           {/* Stock Status (owner, 2026-12-01): the same LOW/OUT rules and reorder levels as the rest of Inventory; works with search. */}
           {/* Side-by-side buttons instead of a drop-down (owner, 2026-12-21). */}
           <div className="pw-stock-filter" role="group" aria-label={tr("Stock Status")}>
@@ -569,6 +637,8 @@ export function ProductWorkspace({ s, tr, money, currency, priceDigits, shop, in
           </div>
         </div>
         <button type="button" className="pw-btn is-primary pw-add" onClick={onAdd} aria-label={tr("Add Product")}><Plus /><span>{tr("Add Product")}</span></button>
+        {/* Quick Add (voice or a price-list photo) sits beside Add Product instead of under Stock (owner, 2026-12-26). */}
+        {onQuickAdd && <button type="button" className="pw-btn pw-tool pw-quick-add" onClick={onQuickAdd} aria-label={tr("Quick Add")} title={tr("Quick Add")}><Mic /><span>{tr("Quick Add")}</span></button>}
         <button type="button" className="pw-btn pw-tool pw-import" onClick={() => setView({ k: "import" })} aria-label={tr("Import")} title={tr("Import")}><Upload /><span>{tr("Import")}</span></button>
         <button type="button" className="pw-btn pw-tool pw-export" onClick={() => setExporting(true)} aria-label={tr("Share")} title={tr("Share")}><Share2 /><span>{tr("Share")}</span></button>
       </div>
@@ -589,9 +659,10 @@ export function ProductWorkspace({ s, tr, money, currency, priceDigits, shop, in
                 <Head k="sku" hidden={!hasSku}>{tr("SKU")}</Head>
                 <Head hidden={!hasBarcode}>{tr("Barcode")}</Head>
                 <Head k="qty" className="pw-c-stock">{tr("Stock")}</Head>
+                <Head>{tr("Days left")}</Head>
                 <Head k="buy" end>{tr("Buying Price")}</Head>
                 <Head k="sell" end>{tr("Selling Price")}</Head>
-                <Head>{tr("Action")}</Head>
+                <Head end>{tr("Actions")}</Head>
               </tr>
             </thead>
             <tbody>
@@ -617,6 +688,7 @@ export function ProductWorkspace({ s, tr, money, currency, priceDigits, shop, in
                     <td className="pw-c-stock"><button type="button" className={cn("pw-stock pw-stock-open", `is-${tone(p)}`)} onClick={() => setStockOf(p.id)} aria-label={`${tr("Stock by Location")}: ${p.name}, ${stock}`} title={tr("Stock by Location")}>
                       <span className="pw-stock-quantity">{stock}</span>
                     </button></td>
+                    <td className="pw-c-stock" title={tr("Days of stock remaining")+" / "+tr("Last 30 days")}>{pace(p.id,p.qty) ?? "-"}</td>
                     <td className="pw-c-money is-end" data-label={tr("Buy")}><MoneyAmount currency={currency} digits={priceDigits(p.buy)} /></td>
                     <td className="pw-c-money is-end" data-label={tr("Sell")}><MoneyAmount currency={currency} digits={priceDigits(p.sell)} /></td>
                     <td className="pw-c-action"><span className="pw-row-actions">
@@ -638,6 +710,7 @@ export function ProductWorkspace({ s, tr, money, currency, priceDigits, shop, in
 
       </div>
 
+      {bulk && <SelectedProducts rows={active.filter(p=>picked.has(p.id))} tr={tr} money={money} close={()=>setBulk(false)} saved={()=>{setBulk(false);setPicked(new Set());}} />}
       {popup}
       {stockOf && (() => { const p = s.products.find((x) => x.id === stockOf); return p ? <StockByLocation p={p} s={s} tr={tr} onClose={() => setStockOf(null)} /> : null; })()}
       {exporting && <ExportDialog s={s} tr={tr} shop={shop} all={active} filtered={filtered} selected={s.products.filter((p) => picked.has(p.id))} onClose={() => setExporting(false)} />}

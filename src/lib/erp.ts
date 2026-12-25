@@ -111,7 +111,7 @@ export type Transfer = AtBusiness & {
   /** Set when that end of the transfer is a store or warehouse, whose stock is counted separately. */
   fromId?: string | undefined; toId?: string | undefined;
 };
-export type Audit = AtShop & AtBusiness & { id: string; at: number; action: string; detail: string; user: string };
+export type Audit = AtShop & AtBusiness & { priceProductId?: string; reconciliation?: import("./account-checks").Check; id: string; at: number; action: string; detail: string; user: string };
 export type ErpState = {
   products: Product[]; categories: CatalogItem[]; brands: CatalogItem[]; units: Unit[]; attributes: Attribute[]; locations: Location[];
   movements: Movement[]; transfers: Transfer[]; audit: Audit[]; seq: Record<string, number>;
@@ -688,7 +688,7 @@ function makeCtx(s: ErpState) {
       s.seq[`fmt:${key}|${head}|${m[2]!.length}`] = Date.now();
       return true;
     },
-    audit(action: string, detail: string) { s.audit.unshift({ id: uid(), at: Date.now(), action, detail, user }); },
+    audit(action: string, detail: string, priceProductId?: string) { s.audit.unshift({ id: uid(), at: Date.now(), action, detail, user, ...(priceProductId ? {priceProductId} : {}) }); },
     /** Happens at the active shop unless a location is named; naming MAIN_LOCATION means the main shop whichever shop is active. */
     move(productId: string, type: MoveType, delta: number, reason?: string, source?: string, at?: string, lot?: Lot) {
       const named = at ?? shop, locationId = named === MAIN_LOCATION ? undefined : named;
@@ -908,7 +908,7 @@ export const updateProduct = (id: string, patch: Partial<Omit<Product, "qty" | "
   // Working in another shop, the selling price on the form is that shop's own, and the others keep theirs.
   if (c.shop !== MAIN_LOCATION && patch.sell !== undefined) {
     next.sell = p.sell;
-    if (patch.sell !== shopPrice(p, c.shop)) { c.audit("SHOP PRICE", `${p.name} • ${shopPrice(p, c.shop)} → ${patch.sell}`); next.prices = { ...p.prices, [c.shop]: patch.sell }; }
+    if (patch.sell !== shopPrice(p, c.shop)) { c.audit("SHOP PRICE", `${p.name} • ${shopPrice(p, c.shop)} → ${patch.sell}`, p.id); next.prices = { ...p.prices, [c.shop]: patch.sell }; }
   }
   next.name = next.name.trim(); next.barcode = code(next.barcode); next.sku = code(next.sku);
   if (p.variantGroupId && !next.barcode) next.barcode = newBarcode(s);
@@ -923,7 +923,7 @@ export const updateProduct = (id: string, patch: Partial<Omit<Product, "qty" | "
   if (patch.variants && variantTotal(patch.variants) !== variantTotal(p.variants)) throw new ErpError("Variant quantities change through stock movements");
   const changes = (["buy", "sell"] as const).filter((k) => next[k] !== p[k]).map((k) => `${k === "buy" ? "Buying" : "Selling"} price ${p[k]} → ${next[k]}`);
   Object.assign(p, next);
-  c.audit("PRODUCT EDITED", [p.name, ...changes].join(" • "));
+  c.audit("PRODUCT EDITED", [p.name, ...changes].join(" \u2022 "), changes.length ? p.id : undefined);
 });
 
 /** One shop's own selling price; null puts it back on the main price. */
@@ -932,10 +932,11 @@ export const setShopPrice = (productId: string, shop: string, price: number | nu
   if (shop === MAIN_LOCATION || !s.locations.some((l) => l.id === shop && l.type === "shop")) throw new ErpError("Choose another shop");
   if (price !== null && !(price >= 0 && Number.isFinite(price))) throw new ErpError("Prices can't be negative");
   if (price === (p.prices?.[shop] ?? null)) return;
+  const previous = shopPrice(p, shop);
   const rest = Object.fromEntries(Object.entries(p.prices ?? {}).filter(([id]) => id !== shop));
   const next = price === null ? rest : { ...rest, [shop]: price };
   if (Object.keys(next).length) p.prices = next; else delete p.prices;
-  c.audit("SHOP PRICE", `${p.name} • ${s.locations.find((l) => l.id === shop)?.name} • ${price ?? `back to ${p.sell}`}`);
+  c.audit("SHOP PRICE", `${p.name} • ${s.locations.find((l) => l.id === shop)?.name} • ${previous} -> ${price ?? `back to ${p.sell}`}`, p.id);
 });
 
 /** How many past records use this product: sales, purchases, transfers and stock movements other than its opening stock.
@@ -1109,9 +1110,16 @@ export const removeNamed = (kind: "categories" | "brands", id: string) => commit
 /** `price` is a one-sale override (manual/wholesale); the product's default price is never changed. Quantities may be fractional (3 decimals). */
 /** `serials`: the serials / IMEIs chosen for a serial-tracked product, one per unit. */
 export type CartLine = { productId: string; qty: number; price?: number | undefined; priceReason?: string | undefined; serials?: string[] | undefined;
+  /** Who allowed a price below the product's shop price (the owner, or an admin by PIN), checked on the device before the sale. */
+  approvedBy?: string | undefined;
   /** A full gas cylinder: refill (with the empty brought in) or new (with its deposit). */
   gas?: { mode: "refill"; emptyId: string } | { mode: "new" } | undefined };
 export const roundQty = (q: number) => Math.round(q * 1000) / 1000;
+/** The shop price (owner, 2026-12-25): what the owner gives the product to his shops for, kept as Pricing Setup's minimum price.
+ *  The till fills in the selling price and the cashier may change it, but a price below this needs the owner's or an admin's
+ *  approval. Wholesale prices are the owner's own and are not held to it. */
+export const shopFloor = (p: Pick<Product, "tradePrices">) => { const v = p.tradePrices?.minimum; return v && v > 0 ? v : 0; };
+export const belowShopPrice = (p: Pick<Product, "tradePrices">, price: number, reason?: string) => !reason?.startsWith("Wholesale price") && price < shopFloor(p) - 1e-9;
 /** A serial / IMEI as compared everywhere: trimmed, spaces removed, capitals. */
 export const serialKey = (code: string) => code.replace(/\s+/g, "").toUpperCase();
 /** The date a warranty of `months` starting at `at` ends. */
@@ -1171,8 +1179,8 @@ export const methodOf = (pay: PayRecord) => {
 // ---------- Payment status (P.PAY = part paid, rest still owed) ----------
 export type PayStatus = "Paid" | "P.PAY" | "Credit" | "Cancelled";
 const r2x = (n: number) => Math.round(n * 100) / 100;
-export function saleBalance(s: ErpState, x: Sale) {
-  const credRet = s.returns.filter((r) => r.saleId === x.id && r.refund === "credit").reduce((a, r) => a + r.amount, 0);
+export function saleBalance(s: ErpState, x: Sale, creditReturns?: ReadonlyMap<string, number>) {
+  const credRet = creditReturns ? (creditReturns.get(x.id) ?? 0) : s.returns.filter((r) => r.saleId === x.id && r.refund === "credit").reduce((a, r) => a + r.amount, 0);
   return Math.max(0, r2x(x.pay.credit - (x.settled ?? 0) - credRet));
 }
 export function payStatus(total: number, balance: number, fullyReturned: boolean): PayStatus {
@@ -1180,7 +1188,7 @@ export function payStatus(total: number, balance: number, fullyReturned: boolean
   if (balance <= 0.001) return "Paid";
   return balance >= total - 0.001 ? "Credit" : "P.PAY";
 }
-export const saleStatus = (s: ErpState, x: Sale) => payStatus(x.total, saleBalance(s, x), x.items.every((i) => i.returned >= i.qty));
+export const saleStatus = (s: ErpState, x: Sale, creditReturns?: ReadonlyMap<string, number>) => payStatus(x.total, saleBalance(s, x, creditReturns), x.items.every((i) => i.returned >= i.qty));
 /** Pays down a customer's open sales oldest-first so each sale shows its own balance. */
 function allocateToSales(s: ErpState, customerId: string, amount: number, onlySaleId?: string) {
   let left = amount;
@@ -1210,6 +1218,11 @@ const recordSale = (input: SaleInput, fixed?: { id: string; ref: string; at: num
     if (qty > available + 1e-9) throw new ErpError(`Insufficient stock: ${p.name} (available ${available})`);
     if (isWholeUnit(p.unit, s.units) && !Number.isInteger(qty)) throw new ErpError(`${p.name} is sold in whole ${p.unit || "pcs"} only`);
     if (l.price !== undefined && !(l.price >= 0 && Number.isFinite(l.price))) throw new ErpError(`Invalid price for ${p.name}`);
+    if (belowShopPrice(p, l.price ?? listed, l.priceReason)) {
+      const by = l.approvedBy?.trim();
+      if (!by) throw new ErpError(`${p.name}: a price below the shop price (${shopFloor(p)}) needs the owner's or an admin's approval`);
+      c.audit("SOLD BELOW SHOP PRICE", `${p.name}: ${l.price ?? listed} (shop price ${shopFloor(p)}) • approved by ${by}`);
+    }
     if ((l.price ?? listed) < p.buy) c.audit("SOLD BELOW BUYING PRICE", `${p.name}: ${l.price ?? listed} (buying price ${p.buy})`);
     if (l.price !== undefined && l.price !== listed) c.audit("PRICE OVERRIDE", `${p.name}: ${listed} → ${l.price}${l.priceReason ? ` • ${l.priceReason}` : ""}`);
     const serials = saleSerials(p, l, qty);

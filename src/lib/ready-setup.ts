@@ -226,6 +226,23 @@ export async function endCashier(s: Pick<ErpState, "employees">, secret = "") {
   commit((_s, c) => c.audit("TILL TURN ENDED", who.name));
 }
 
+/** A price below the shop price (owner, 2026-12-25): the owner or an admin allows it. Signed in on the owner's or an admin's own
+ *  device with no cashier switched in at the till, they approve by selling; otherwise the owner's password, the owner's till PIN
+ *  or an admin's PIN is asked for. Returns who approved, which goes on the sale line and in the audit. Managers can't approve. */
+export function approvesPricesDirectly() {
+  const who = tillCashier();
+  if (who) return who.role === "admin" ? who.name : "";
+  const account = store.get();
+  return account && !account.staff ? "Owner" : "";
+}
+export async function approvePrice(s: Pick<ErpState, "employees">, secret: string) {
+  const owner = store.get()?.password, ownerPin = readSettings().ownerPin;
+  if (secret && owner && (await checkPassword(secret, owner)).ok) return "Owner";
+  if (PIN.test(secret) && ownerPin && (await checkPassword(secret, ownerPin)).ok) return "Owner";
+  if (PIN.test(secret)) for (const e of s.employees.filter((x) => x.active && x.pin && x.role === "admin")) if ((await checkPassword(secret, e.pin!)).ok) return e.name;
+  throw new ErpError("Only the owner or an admin can approve this price");
+}
+
 export const confirmStep = (step: "receipt" | "move" | "sample") => saveSettings(step === "receipt" ? { receiptConfirmed: true } : step === "move" ? { moveConfirmed: true } : { sampleTried: true });
 
 /** After Activate: the country's time zone, date format and VAT rate (country-defaults.ts), only where the owner hasn't set them. */

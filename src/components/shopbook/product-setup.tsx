@@ -57,7 +57,7 @@ function Avatar({ item }: { item: erp.CatalogItem }) {
   return item.logo ? <img className="ps-logo" src={item.logo} alt="" /> : <span className="ps-logo ps-letter">{item.name.charAt(0).toUpperCase()}</span>;
 }
 function PanelHead({ title, onClose, tr }: { title: string; onClose: () => void; tr: Tr }) {
-  return <div className="pw-page-head"><span /><h2>{title}</h2><button type="button" className="pw-btn" aria-label={tr("Close")} onClick={onClose}><X /></button></div>;
+  return <div className="pw-page-head"><span /><h2>{title}</h2><button type="button" className="pw-btn" aria-label={tr("Close")} data-glass-close onClick={onClose}><X /></button></div>;
 }
 function FormFoot({ save, onClose, tr }: { save: string; onClose: () => void; tr: Tr }) {
   return <div className="pw-foot"><span /><span className="pw-foot-right"><button type="button" className="pw-btn" onClick={onClose}>{tr("Cancel")}</button><button type="submit" className="pw-btn is-primary">{save}</button></span></div>;

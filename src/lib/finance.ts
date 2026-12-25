@@ -209,7 +209,10 @@ export const confirmPurchase = (input: { lines: PurchaseLine[]; pay: PayRecord; 
   const ref = c.nextRef("PO");
   items.forEach((i, n) => {
     c.move(i.productId, "PURCHASE", i.qty, "Purchase", ref, undefined, { batch: i.batch, expiry: i.expiry });
-    if (input.updateCost && !input.lines[n]?.keepCost) { const p = s.products.find((x) => x.id === i.productId); if (p) p.buy = i.cost; }
+    if (input.updateCost && !input.lines[n]?.keepCost) { const p = s.products.find((x) => x.id === i.productId); if (p && p.buy !== i.cost) {
+      c.audit("BUYING PRICE", `${p.name} / ${ref} / ${p.buy} -> ${i.cost}`, p.id);
+      p.buy = i.cost;
+    } }
   });
   payParts(input.pay).forEach(([m, v]) => { if (m !== "credit") s.payments.unshift({ id: uid(), ref: c.nextRef("PAY"), at: Date.now(), method: m, amount: -v, kind: "PURCHASE", source: ref, user: c.user }); });
   if (sup && input.pay.credit > 0) sup.balance = r2(sup.balance + input.pay.credit);

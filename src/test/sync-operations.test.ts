@@ -1,3 +1,4 @@
+import { saveAccountCheck, checkAccounts } from "@/lib/account-checks";
 import * as flow from "@/lib/inventory-flow";
 // Every kind of ERP action, made by the real engine and outbox, sent in order through the real sync function on a real
 // PostgreSQL engine (PGlite), with every migration applied in deployment order (migration-chain.ts).
@@ -159,6 +160,9 @@ describe("server sync accepts what the engine produces", () => {
     recordSupplierPayment({ supplierId: sup.id, parts: [{ method: "cash", amount: 1 }] });
     const exp = addExpense({ category: "Rent", amount: 100, method: "cash", pay: { cash: 40 } }); payExpense(exp.id, 10, "cash");
     erp.cashEvent("OPENING", 50); erp.cashEvent("CASH IN", 5); erp.cashUp(10, "short");
+    const snapshot = erp.load();
+    const checked = checkAccounts(snapshot).find(m=>m.method==="cash")!;
+    saveAccountCheck({business:erp.activeBusiness(snapshot),shop:erp.activeShop(snapshot),method:"cash",expected:checked.amount,counted:10,reason:"Till count"});
     const worker = erp.addEmployee({ name: "E", role: "Cashier", comp: "salary+commission", salary: 100, rule: { kind: "percent", value: 5, paidOnly: false } });
     erp.confirmSale({ cart: [{ productId: p.id, qty: 1 }], discount: 0, pay: pay(10), channel: "POS", sellerId: worker.id });
     const run = erp.confirmPayroll(worker.id, 1, 2, 0); erp.payPayroll(run.id, "cash", 5);
@@ -169,6 +173,7 @@ describe("server sync accepts what the engine produces", () => {
       expect(remote?.[key].map((r) => r.id).sort(), key).toEqual(local[key].map((r) => r.id).sort());
     }
     expect(remote?.products.find((x) => x.id === p.id)?.qty).toBe(local.products.find((x) => x.id === p.id)?.qty);
+    expect(remote?.audit.find(a=>a.action==="ACCOUNT CHECK")?.reconciliation?.counted).toBe(10);
   });
 
   it("takes money accounts the owner names, and sales, purchases and expenses paid through them", async () => {

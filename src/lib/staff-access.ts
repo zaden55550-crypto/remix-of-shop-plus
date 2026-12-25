@@ -129,6 +129,9 @@ export function filterForStaff(source: Partial<ErpState>, access: { permissions:
   const money = has("finance.view_balances");
   take(["payments", "cash"], money && (view("float") || view("accounting") || view("reports") || view("pos")));
   take(["audit"], has("audit.view"));
+  if (!has("products.view_cost") && !has("products.view_buying_price"))
+    out.audit = out.audit.filter(row => !row.priceProductId && !(row.action === "PRODUCT EDITED" && row.detail.includes("Buying price")));
+  if (!money) out.audit = out.audit.filter(row => row.action !== "ACCOUNT CHECK" && !row.reconciliation);
   // The names of the business's money accounts (no balances), so anyone taking or paying money can choose Airtel Money and the like.
   take(["moneyAccounts"], selling || view("purchases") || view("expenses") || view("float") || view("accounting") || view("reports"));
   take(["employees", "commissions", "payrolls", "payrollPayments", "payrollDrafts"], view("payroll") && has("salary.view"));
