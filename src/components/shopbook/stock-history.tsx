@@ -62,7 +62,7 @@ function StockSource({ doc, s, shop, cur, tr, close }: Context & { doc: StockDoc
       <div className="grid gap-3">
         <div className="flex items-center justify-between">
           <h3>{title}</h3>
-          <button type="button" onClick={close} aria-label={tr("Close")}><X /></button>
+          <button type="button" onClick={close} aria-label={tr("Close")} data-glass-close><X /></button>
         </div>
         {doc.kind === "Sale" ? (
           <Receipt sale={doc.record} s={s} money={money} tr={tr} shop={shop} />

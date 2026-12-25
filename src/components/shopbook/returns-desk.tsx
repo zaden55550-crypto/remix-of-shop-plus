@@ -22,6 +22,7 @@ const filters: Record<string, string[]> = {
   Received: ["Completed", "Partial", "Discrepancy"],
 };
 type Props = {
+  reviewRef?: string;
   s: e.ErpState;
   tr: (v: string) => string;
   money: (n: number) => string;
@@ -723,10 +724,10 @@ function Detail({ row, tr, save, tab, s, money }: Editor & { row: Row }) {
 }
 export function ReturnsDesk(props: Props) {
   const { s, tr, tab } = props;
+  const rows = records(props);
   const [q, setQ] = useState(""),
     [filter, setFilter] = useState("All"),
-    [open, setOpen] = useState("");
-  const rows = records(props);
+    [open, setOpen] = useState(() => rows.find(r => r.ref === props.reviewRef)?.id ?? "");
   const demo =
     !rows.length &&
     !s.sales.length &&

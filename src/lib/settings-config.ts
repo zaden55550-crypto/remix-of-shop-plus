@@ -2,8 +2,11 @@ import { useEffect, useState } from "react";
 export type Branch = { name: string; location: string };
 export type SettingsConfig = { taxPin: string; country: string; city: string; website: string; description: string; branches: Branch[]; businessType: string; location: string; owner: string; phone: string; hours: string; receiptFooter: string; timezone: string; dateFormat: string; timeFormat: string; numberFormat: string; searchBarcodes: boolean; paper: string; copies: number; autoPrint: boolean; autosave: boolean; offline: boolean; autoSync: boolean; autoRetry: boolean; interfaceScale: number; textScale: number; iconScale: number; spacingScale: number; lowStock: number; notifications: boolean; lowStockAlerts: boolean; aiOn: boolean; aiBusiness: boolean; aiSummaries: boolean; aiTrends: boolean; aiGuidance: boolean; aiRecommendations: boolean; aiActions: boolean; hiddenApps: string[]; liveReceipt: boolean; features: Record<string, boolean>;
   /** Missing follows business recommendations. An empty list is an owner's explicit choice. */
+  dailyTargets?: Record<string,{sales:number;profit:number}>;
   tradeProfile?: string;
   compactInventory?: boolean;
+  /** Inventory › Products › Shop Prices tab (Product Setup). Left out: shown when the business has more than one shop. */
+  shopPricesTab?: boolean | undefined;
   conversionPresets?: { source: string; qty: string; outs: { productId: string; qty: string }[] }[];
   inventoryAlerts?: {expiry:number;delay:number;pending:boolean};
   inventoryShortcuts?: string[] | undefined;

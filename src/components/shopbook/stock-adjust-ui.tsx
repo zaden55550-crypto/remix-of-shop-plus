@@ -42,7 +42,7 @@ const inputOf = (d: Draft) => ({
   lines: d.lines.map((l) => ({ productId: l.productId, method: l.method, qty: l.method === "count" ? undefined : num(l.qty), counted: l.method === "count" ? num(l.counted) : undefined, reason: l.reason || undefined })),
 });
 
-export function StockAdjustmentPage({ s, tr, money, shop }: StockDocProps) {
+export function StockAdjustmentPage({ s, tr, money, shop, reviewRef }: StockDocProps) {
   const [status, setStatus] = useState<AdjustmentFilter>("all");
   const [q, setQ] = useState("");
   const [from, setFrom] = useState("");
@@ -51,7 +51,7 @@ export function StockAdjustmentPage({ s, tr, money, shop }: StockDocProps) {
   const [direction, setDirection] = useState<"" | "increase" | "decrease">("");
   const [categoryId, setCategoryId] = useState("");
   const [form, setForm] = useState<{ id?: string } | null>(null);
-  const [view, setView] = useState<string | null>(null);
+  const [view, setView] = useState<string | null>(() => s.stockAdjustments.find(r => r.ref === reviewRef)?.id ?? null);
   const [printing, setPrinting] = useState<string | null>(null);
   const list = s.stockAdjustments ?? [];
   const rows = findAdjustments(s, { status, text: q, from, to, at, direction, categoryId });

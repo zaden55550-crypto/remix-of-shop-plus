@@ -22,7 +22,7 @@ import { DocHead, DocLine, DocRule, PrintPreview, sharePdfTable } from "./print"
 import { Scanner } from "./product-search";
 
 type Tr = (t: string) => string;
-export type StockDocProps = { s: ErpState; tr: Tr; money: (n: number) => string; shop: string };
+export type StockDocProps = { reviewRef?: string | undefined; s: ErpState; tr: Tr; money: (n: number) => string; shop: string };
 
 export const run = (fn: () => unknown, ok: string, tr: Tr) => {
   try { fn(); toast.success(tr(ok)); return true; }
@@ -589,12 +589,12 @@ const outInput = (d: OutDraft) => ({
   lines: d.lines.map((l) => ({ productId: l.productId, qty: num(l.qty), unit: l.unit || undefined, batch: l.batch, serials: parseSerials(l.serials) })),
 });
 
-export function StockOutPage({ s, tr, money, shop }: StockDocProps) {
+export function StockOutPage({ s, tr, money, shop, reviewRef }: StockDocProps) {
   const [settings] = useSettings();
   const [status, setStatus] = useState<StockOutFilter>("all");
   const [q, setQ] = useState("");
   const [form, setForm] = useState<{ id?: string } | null>(null);
-  const [view, setView] = useState<string | null>(null);
+  const [view, setView] = useState<string | null>(() => s.stockOuts.find(r => r.ref === reviewRef)?.id ?? null);
   const [printing, setPrinting] = useState<string | null>(null);
   const rows = findStockOuts(s, { status, text: q });
   const byId = (id: string) => s.stockOuts.find((r) => r.id === id);

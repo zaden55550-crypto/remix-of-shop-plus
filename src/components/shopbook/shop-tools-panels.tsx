@@ -236,33 +236,55 @@ export function ReorderPanel({ s }: { s: erp.ErpState }) {
   </div>;
 }
 
+/** Buying price and current retail price side by side, shown wherever prices are set. */
+export function PriceGuide({ buy, sell, money: cash }: { buy: number; sell: number; money: (n: number) => string }) {
+  const { tr } = useLanguage();
+  const margin = buy > 0 && sell > 0 ? Math.round(((sell - buy) / sell) * 100) : null;
+  return (
+    <p className="price-guide">
+      <span>{tr("Buying price")}: <b>{buy > 0 ? cash(buy) : "—"}</b></span>
+      <span>{tr("Retail price")}: <b>{cash(sell)}</b></span>
+      {margin !== null && <span className={margin < 0 ? "is-loss" : ""}>{tr("Margin")}: <b>{margin}%</b></span>}
+    </p>
+  );
+}
 /* ---------- Price per shop ---------- */
 export function ShopPrices({ s, money }: { s: erp.ErpState; money: Money }) {
   const { tr } = useLanguage();
   const shops = listLocations(s).filter((l) => l.type === "shop" && l.active !== false);
   const [q, setQ] = useState(""), [pid, setPid] = useState(""), [price, setPrice] = useState(""), [pick, setPick] = useState<string[]>([]);
   const p = s.products.find((x) => x.id === pid);
-  const found = !p && q.trim() ? erp.searchProducts(s, q).slice(0, 6) : [];
+  const found = erp.searchProducts(s, q).slice(0, 300);
   useEffect(() => { setPick(shops.map((x) => x.id)); }, [pid]); // eslint-disable-line react-hooks/exhaustive-deps
   const save = () => {
     if (!p) return;
     const v = Number(price);
     if (!(v >= 0)) { toast.error(tr("Enter the new price")); return; }
+    // A price below what the product costs is asked about once before it is saved (owner, 2026-12-26).
+    if (p.buy > 0 && v < p.buy && !window.confirm(`${tr("Below buying price")}: ${money(v)} < ${money(p.buy)}. ${tr("Save anyway?")}`)) return;
     try {
       erp.runErpTransaction(() => { for (const id of pick) { if (id === MAIN_LOCATION) erp.updateProduct(p.id, { sell: v }); else erp.setShopPrice(p.id, id, v); } });
-      toast.success(`${p.name}: ${money(v)} · ${pick.length} ${tr(pick.length === 1 ? "shop" : "shops")}`); setPrice("");
+      toast.success(`${p.name}: ${money(v)} · ${pick.length} ${tr(pick.length === 1 ? "shop" : "shops")}`); setPrice(""); setPid("");
     } catch (e) { fail(tr, e); }
   };
-  return <div className="tools-panel">
-    <h3>{tr("Shop prices")}</h3>
-    <p className="settings-note">{tr("Change a price and choose which shops it applies to. Shops you leave out keep their own price.")}</p>
-    {!p ? <><input className="inventory-input" placeholder={tr("Search products")} value={q} onChange={(e) => setQ(e.target.value)} />
-      <ul className="tools-list">{found.map((x) => <li key={x.id}><span><b>{x.name}</b><small>{money(x.sell)}</small></span><ShopButton variant="outline" onClick={() => setPid(x.id)}>{tr("Choose")}</ShopButton></li>)}</ul></>
-    : <>
-      <div className="tools-row"><b>{p.name}</b><button type="button" className="bsetup-link-btn" onClick={() => { setPid(""); setQ(""); }}>{tr("Change product")}</button></div>
-      <ul className="tools-list">{shops.map((l) => <li key={l.id}><label className="feature-check"><input type="checkbox" checked={pick.includes(l.id)} onChange={(e) => setPick(e.target.checked ? [...pick, l.id] : pick.filter((x) => x !== l.id))} /> {l.name}</label><small>{tr("Now")}: {money(erp.shopPrice(p, l.id))}</small></li>)}</ul>
-      <div className="tools-row"><input className="inventory-input" inputMode="decimal" placeholder={tr("New price")} value={price} onChange={(e) => setPrice(e.target.value)} /><ShopButton disabled={!pick.length} onClick={save}>{tr("Update chosen shops")}</ShopButton></div>
-    </>}
+  // Compact (owner, 2026-12-25): title, note and search on one row, one short line per product, and the buying and retail
+  // prices beside each, so the owner can decide the new price at a glance.
+  return <div className="tools-panel shop-prices-compact">
+    <div className="tools-row shop-prices-head">
+      <h3>{tr("Shop prices")}</h3>
+      <small className="settings-note">{tr("Change a price and choose which shops it applies to. Shops you leave out keep their own price.")}</small>
+      <input className="inventory-input" type="search" placeholder={tr("Search products")} aria-label={tr("Search products")} value={q} onChange={(e) => setQ(e.target.value)} />
+    </div>
+    <ul className="tools-list shop-prices-found">{found.map((x) => <li key={x.id}><b translate="no" title={x.name}>{x.name}</b><small>{tr("Buying price")}: {x.buy > 0 ? money(x.buy) : "—"}</small><small>{tr("Retail price")}: {money(x.sell)}</small><ShopButton variant="outline" onClick={() => { setPid(x.id); setPrice(""); }}>{tr("Choose")}</ShopButton></li>)}</ul>
+    {/* The chosen product opens in a window over the list (owner, 2026-12-25), with the shared red Close. */}
+    {p && <GlassPage narrow label={`${tr("Shop prices")} · ${p.name}`} onClose={() => setPid("")}>
+      <div className="tools-panel shop-prices-compact shop-prices-edit">
+        <h3 translate="no">{p.name}</h3>
+        <PriceGuide buy={p.buy} sell={p.sell} money={money} />
+        <ul className="tools-list">{shops.map((l) => <li key={l.id}><label className="feature-check"><input type="checkbox" checked={pick.includes(l.id)} onChange={(e) => setPick(e.target.checked ? [...pick, l.id] : pick.filter((x) => x !== l.id))} /> {l.name}</label><small>{tr("Now")}: {money(erp.shopPrice(p, l.id))}</small></li>)}</ul>
+        <div className="tools-row"><input className="inventory-input" inputMode="decimal" placeholder={tr("New price")} aria-label={tr("New price")} value={price} onChange={(e) => setPrice(e.target.value)} />{p.buy > 0 && price !== "" && Number(price) < p.buy && <small className="price-below-buy">{tr("Below buying price")}</small>}<ShopButton disabled={!pick.length} onClick={save}>{tr("Update chosen shops")}</ShopButton></div>
+      </div>
+    </GlassPage>}
   </div>;
 }
 

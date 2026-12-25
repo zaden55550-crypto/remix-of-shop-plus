@@ -1,0 +1,54 @@
+/* Inventory's simpler menus (inventory-menus.tsx, owner 2026-12-25). Same look as the Configuration row. */
+.inventory-app .inv-sub-row {
+  display: flex;
+  align-items: center;
+  gap: .4em;
+  min-width: 0;
+}
+.inventory-app .inv-sub-row > .app-menu-tabs { min-width: 0; flex: 1 1 0%; }
+.inventory-app .inv-sub-row > .app-menu-tabs + .app-menu-tabs { flex: 0 1 auto; }
+.inventory-app .inv-sub-row > .pw-btn,
+.inventory-app .inv-sub-row > select {
+  flex: none;
+  border-radius: 999px;
+  font-size: var(--inv-row);
+  white-space: nowrap;
+}
+.inventory-app .inv-sub-row > select { field-sizing: content; width: auto; }
+.inventory-app .inv-sub-row > .inv-go-sell {
+  background: linear-gradient(160deg, #098660, #056047);
+  color: #fff;
+  font-weight: 800;
+}
+.inventory-app .inv-sub-row > .inv-menu-switch { margin-inline-start: auto; }
+.inventory-app .inv-sub-row > .inv-go-sell,
+.inventory-app .inv-sub-row > .inv-menu-switch { min-width: max-content; max-width: none; }
+.inventory-app .inv-sub-title { font-size: var(--inv-title, 1.05em); font-weight: 800; }
+
+.inventory-app .inv-report-tiles small { font-weight: 500; opacity: .75; margin-inline-start: .4em; }
+.inventory-app .inv-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: .6em;
+  margin-top: .6em;
+}
+.inventory-app .inv-tile {
+  display: grid;
+  grid-template-columns: 2.6em 1fr;
+  grid-template-rows: auto auto;
+  align-items: center;
+  gap: .15em .7em;
+  padding: .8em .9em;
+  border: 1px solid var(--lg-rim, rgba(255, 255, 255, .18));
+  border-radius: 16px;
+  background: var(--lg-card, rgba(255, 255, 255, .06));
+  text-align: start;
+  font-size: var(--inv-row);
+  cursor: pointer;
+}
+.inventory-app .inv-tile:hover,
+.inventory-app .inv-tile:focus-visible { border-color: #34d399; }
+.inventory-app .inv-tiles > .inv-tile > svg.inv-tile-icon { grid-row: 1 / 3; width: 2.2em; height: 2.2em; color: #34d399; }
+.inventory-app .inv-tiles > .inv-tile > b { font-size: 1.1em; font-weight: 800; line-height: 1.2; }
+.inventory-app .inv-tiles > .inv-tile > small { font-size: .85em; font-weight: 500; opacity: .8; line-height: 1.3; margin: 0; }
+:root:not(.dark) .inventory-app .inv-tile-icon { color: var(--ink-green, #047857); }

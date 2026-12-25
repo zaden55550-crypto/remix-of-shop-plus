@@ -1,10 +1,12 @@
-import {Extra,overviewTabs,productTabs,configTabs,reportTabs,TradeFields,RuleEditor} from "@/components/shopbook/trade-inventory";
+import {Extra,overviewTabs,productTabs,configTabs,reportTabs,TradeFields,useTradeFieldsOn,RuleEditor,ProductOptions} from "@/components/shopbook/trade-inventory";
 import { ReturnsDesk } from "@/components/shopbook/returns-desk";
+import { NewInventoryNav, ReportTiles, setMenuStyle, useMenuStyle } from "@/components/shopbook/inventory-menus";
 import { clean } from "@/lib/format";
 import { currencyMarker, wholeAmount } from "@/lib/money-format";
 import { openBusinessTypes, useFeature, useFeatures } from "@/lib/use-features";
-import { Pin } from "lucide-react";
+import { Check, Pin } from "lucide-react";
 import { WholesaleFields, readWholesale, wholesaleDraft } from "@/components/shopbook/wholesale-fields";
+import { ExtraChips, productKind, RxSelect, useExtras, type ExtraChip, type RxChoice } from "@/components/shopbook/product-extras";
 import { GasCylinders } from "@/components/shopbook/gas-cylinders";
 import { BreakdownPage, PrescriptionsPage } from "@/components/shopbook/trade-docs";
 import { ReorderPanel, ShopPrices, StockCount, VoiceAdd } from "@/components/shopbook/shop-tools-panels";
@@ -49,6 +51,7 @@ import {
   Ban,
   Upload,
   Boxes,
+  CalendarClock,
 } from "lucide-react";
 import { findByCurrency } from "@/lib/world-data";
 import { toast } from "sonner";
@@ -74,16 +77,20 @@ import { stockOutReasons } from "@/lib/stock-docs";
 import * as fin from "@/lib/finance";
 import { BackupStatus } from "@/components/shopbook/backup-status";
 import { ConnectionStatus } from "@/components/shopbook/connection-status";
-import { useShopErp } from "@/components/shopbook/product-search";
+import { useShopErp, useBusinessErp } from "@/components/shopbook/product-search";
+import { expiringStock } from "@/lib/batches";
 import { ProductListHead, ProductRow } from "@/components/shopbook/product-catalog";
-import { AttributePicker, BarcodeInput, ImageChooser, NamedSearch, ProductWorkspace, PwField } from "@/components/shopbook/product-workspace";
+import { AttributePicker, BarcodeInput, ImageChooser, NamedSelect, ProductWorkspace, PwField } from "@/components/shopbook/product-workspace";
 import { moneyAmountLabel } from "@/components/shopbook/money-amount";
 import { ProductSetup } from "@/components/shopbook/product-setup";
 import { activeAttributes, countLabel, unitNames } from "@/lib/catalog";
-import { useSettings } from "@/lib/settings-config";
+import { readSettings, useSettings } from "@/lib/settings-config";
+import { reorderSuggestions } from "@/lib/shop-tools";
 import { connectedShops, isActiveLocation, listLocations, saveStorageBin, storageStock, type StorageStock } from "@/lib/locations";
 import { ListScreen, type Col } from "@/components/shopbook/purchase-ui";
 import { BarcodeLabels } from "@/components/shopbook/daily-tools";
+import { PhotoGuessPanel, PhotoIdentifyButton } from "@/components/shopbook/product-photo";
+import type { ProductGuess } from "@/lib/ai/product-photo.functions";
 import {
   InventoryField,
   BarcodeField,
@@ -150,8 +157,8 @@ function ConfigurationNav({ sub, setSub, tr, owner }: { sub: string; setSub: (va
   };
   return (
     <div className="inv-config-nav">
-      <Tabs small ariaLabel="Inventory submenu" items={["Product Setup", "Stock Setup", configTabs[0], "Barcode & Labels", configTabs[1], ...visible]} value={sub} onChange={setSub} tr={tr} />
-      {(owner || count > 0) && <div className="flex items-center gap-1">
+      <Tabs small ariaLabel="Inventory submenu" items={["Product Setup", "Stock Setup", configTabs[0], "Barcode & Labels", configTabs[1], ...(owner ? [configTabs[2]] : []), ...visible]} value={sub} onChange={setSub} tr={tr} />
+      {<div className="flex items-center gap-1">
         {count > 0 && <select className="inventory-input" aria-label={tr("More tools")}
           value={!visible.includes(sub) && choices.some(tool => tool === sub) ? sub : ""} onChange={e => setSub(e.target.value)}>
           <option value="" disabled>{tr("More tools")} ({count})</option>
@@ -162,6 +169,7 @@ function ConfigurationNav({ sub, setSub, tr, owner }: { sub: string; setSub: (va
         {owner && <button className="pw-btn" type="button" title={tr("Shortcuts")} onClick={() => setEditing(true)}>
           <Pin size={16} />{tr("Shortcuts")}
         </button>}
+        <button className="pw-btn inv-menu-switch" type="button" onClick={() => setMenuStyle("new")}>{tr("Use new menus")}</button>
       </div>}
       {owner && editing && <GlassPage label={tr("Shortcuts")} narrow onClose={() => setEditing(false)}>
         <div className="inventory-box grid gap-2">
@@ -354,6 +362,8 @@ function Inventory() {
   const [prefillBarcode, setPrefill] = useState("");
   const [addDraft, setAddDraft] = useState<AddDraft | null>(null);
   const [registering, setRegistering] = useState<{ kind: "categories" | "brands"; name: string } | null>(null);
+  // No date button on Inventory (owner, 2026-12-25): its cards show stock as it is now, so "All time" only narrowed the Recent
+  // lists and read as if it changed everything. The Recent lists show the latest movements; Stock History has its own dates.
   const per = usePeriod(null);
 
   useLayoutEffect(() => {
@@ -372,6 +382,16 @@ function Inventory() {
 
   const s = useShopErp();
   const [inventorySettings] = useSettings();
+  // Simpler menus from preview 2 (owner, 2026-12-25). Since 2026-12-26 they are the only choice offered; a device that had
+  // picked the previous menus keeps them until it taps Use new menus (inventory-menus.tsx).
+  const menuStyle = useMenuStyle();
+  const features = useFeatures();
+  const suggested = suggestedTools(openBusinessTypes());
+  const stockTools = [
+    ...suggested.filter((tool) => ["Expiry", "Stock Count", "Reorder"].includes(tool)),
+    ...(features.prescriptions ? ["Prescriptions"] : []), ...(features.gas ? ["Gas Cylinders"] : []), ...(features.breakdown ? ["Breakdown"] : []),
+  ];
+  const manyShops = listLocations(s).filter((l) => l.type === "shop" && isActiveLocation(l)).length > 1;
   const cur = acct?.currency || "USD";
   const currencyLabel = /^[A-Za-z]{3,5}$/.test(cur) ? cur.toLocaleLowerCase() : cur;
   // Read-only prices on screen are whole units (900.00 → 900); the stored price keeps its decimals.
@@ -385,6 +405,7 @@ function Inventory() {
   };
 
   const ctx: Ctx = {
+    reviewRef: menu === search.menu && sub === search.sub && linkFilter !== "all" ? linkFilter : "",
     s,
     money,
     tr,
@@ -418,12 +439,17 @@ function Inventory() {
           shop={acct?.shopName || ""}
           pills
           hideSampleBadge
-          period={menu === "overview" && sub === "Summary" ? per : undefined}
         />
       </header>
 
       {/* 2. 4 MAIN NAVIGATION MENUS & SUBMENUS */}
       <nav aria-label={tr("Inventory navigation")} className="inventory-nav-wrap">
+        {menuStyle === "new" ? (
+          <NewInventoryNav menu={menu} sub={sub} go={go as (m: string, sm?: string) => void} tr={tr}
+            owner={!acct.staff && acct.role !== "staff"} tools={stockTools} variants={suggested.includes("Variant Manager")} shopPrices={inventorySettings.shopPricesTab ?? manyShops}>
+            <AppAccountTabs erp />
+          </NewInventoryNav>
+        ) : <>
         <Tabs
           items={Object.keys(MENUS)}
           value={menu}
@@ -446,11 +472,14 @@ function Inventory() {
           // Add Product opens from the button on All Products, which stays the lit tab behind it.
           <Tabs small ariaLabel="Inventory submenu" items={[...MENUS[menu]].filter(k => k !== "Add Product")} value={sub === "Add Product" ? "All Products" : sub} onChange={setSub} tr={tr} />
         )}
+        </>}
       </nav>
 
       {/* 3. Stock workflows take the same content area as the product list. */}
       <section className="inventory-content flex-1">
-        {(menu === "reports" || (menu === "overview" && sub !== "Summary") || (menu === "products & stock" && productTabs.includes(sub)) || (menu === "configuration" && configTabs.some(t=>t===sub))) ? (
+        {menu === "reports" && sub === "" ? (
+          <ReportTiles tr={tr} open={(report) => go("reports", report)} />
+        ) : (menu === "reports" || (menu === "overview" && sub !== "Summary") || (menu === "products & stock" && productTabs.includes(sub)) || (menu === "configuration" && configTabs.some(t=>t===sub))) ? (
           <Extra key={JSON.stringify([sub, erp.activeBusiness(s), erp.activeShop(s), acct.email])} tab={sub} {...ctx}/>
         ) : menu === "overview" ? (
           <Overview {...ctx} />
@@ -473,6 +502,8 @@ function Inventory() {
                 go("products & stock", "Add Product");
               }}
             />
+            {/* Everything about products in one place (owner, 2026-12-26): the Shop Prices switch and the old Inventory Preferences. */}
+            {sub === "Product Setup" && <ProductOptions manyShops={manyShops} />}
           </div>
         ) : (
           <ProductWorkspace
@@ -485,6 +516,7 @@ function Inventory() {
             shop={ctx.shop}
             initialStatus={linkFilter}
             onAdd={() => setSub("Add Product")}
+            onQuickAdd={() => go("configuration", "Quick Add")}
             onUnknown={(code) => {
               setPrefill(code);
               setSub("Add Product");
@@ -518,6 +550,7 @@ function Inventory() {
   );
 }
 export type Ctx = {
+  reviewRef?: string;
   s: erp.ErpState;
   money: (n: number) => string;
   tr: (t: string) => string;
@@ -599,21 +632,43 @@ function Overview({ s, tr, go, cur, since, until, showProducts }: Ctx) {
   const lowStock = s.products.filter((p) => erp.stockStatus(p) === "LOW");
   const outOfStock = s.products.filter((p) => erp.stockStatus(p) === "OUT");
   const attention = [...outOfStock, ...lowStock];
-  const midpoint = Math.ceil(attention.length / 2);
-  const attentionColumns = attention.length > 1 ? [attention.slice(0, midpoint), attention.slice(midpoint)] : [attention];
+  // Selling fast (owner, 2026-12-25): the right half of the bottom card shows what sold most in the last 30 days, how much is
+  // left and about how many days that lasts, so the card shows what is about to run low as well as what already has.
+  const monthAgo = Date.now() - 30 * 86_400_000;
+  const soldBy = new Map<string, number>();
+  for (const sale of s.sales) if (sale.at >= monthAgo) for (const item of sale.items) {
+    const net = item.qty - (item.returned || 0);
+    if (net > 0) soldBy.set(item.productId, (soldBy.get(item.productId) || 0) + net);
+  }
+  const fast = [...soldBy].map(([id, sold]) => ({ p: s.products.find((x) => x.id === id), sold }))
+    .filter((x): x is { p: erp.Product; sold: number } => !!x.p && !x.p.archived)
+    .sort((a, b) => b.sold - a.sold).slice(0, 12);
+  const daysLeft = (qty: number, sold: number) => (qty <= 0 ? 0 : Math.floor(qty / (sold / 30)));
 
   // Panels hold up to 12 rows and scroll inside themselves, so the page layout never changes.
   const recentIn = s.movements.filter((m) => m.at >= since && m.at <= until && m.qty > 0).slice(0, 12);
   const recentOut = s.movements.filter((m) => m.at >= since && m.at <= until && m.qty < 0 && m.type !== "SALE").slice(0, 12);
   const name = (id: string) => s.products.find((p) => p.id === id)?.name || tr("Deleted product");
 
-  // Same five cards in one row on every screen; each opens the product list behind its figure.
+  // Waiting for approval and Expiring soon sit in the KPI row too (owner, 2026-12-25): seven cards in one row on every screen.
+  // Approvals count what the Pending Approvals page lists; expiring uses the expiry warning from Stock Setup (30 days unless changed) over the whole business.
+  const business = useBusinessErp();
+  const waiting = s.stockOuts.filter((r) => r.status === "pending").length
+    + s.stockAdjustments.filter((r) => r.status === "pending").length
+    + [...s.sales, ...s.purchases].reduce((a, d) => a + (d.cases ?? []).filter((r) => r.status === "Pending").length, 0)
+    + s.transfers.filter((t) => t.status === "PENDING").length;
+  // How many products the reorder list suggests ordering, shown on its button (owner, 2026-12-26).
+  const toOrder = reorderSuggestions(s).length;
+  const expiring = expiringStock(business, readSettings().inventoryAlerts?.expiry ?? 30).length;
+  // Each card opens the list behind its figure.
   const kpis = [
     { label: "Total Products", icon: Package, tone: KPI_COLOR.info, value: compactFmt(s.products.filter((p) => !p.archived).length), curr: "", open: () => showProducts("all") },
     { label: "Stock Value", icon: Database, tone: KPI_COLOR.good, value: compactFmt(totalStockVal), curr: toCurrencySymbol(cur), open: () => showProducts("all") },
-    { label: "Potential Profit", icon: Coins, tone: KPI_COLOR.profit, value: compactFmt(potential), curr: toCurrencySymbol(cur), open: () => go("reports","Stock Valuation") },
+    { label: "Profit if all stock sells", icon: Coins, tone: KPI_COLOR.profit, value: compactFmt(potential), curr: toCurrencySymbol(cur), open: () => go("reports","Stock Valuation") },
     { label: "Low Stock", icon: TriangleAlert, tone: KPI_COLOR.warn, value: compactFmt(lowStock.length), curr: "", open: () => showProducts("LOW") },
     { label: "Out of Stock", icon: Ban, tone: KPI_COLOR.bad, value: compactFmt(outOfStock.length), curr: "", open: () => showProducts("OUT") },
+    { label: "Waiting for approval", icon: Clock, tone: KPI_COLOR.info, value: compactFmt(waiting), curr: "", open: () => go("overview", "Pending Approvals") },
+    { label: "Expiring soon", icon: CalendarClock, tone: KPI_COLOR.warn, value: compactFmt(expiring), curr: "", open: () => go("overview", "Expiring Soon") },
   ];
 
   const activity = (p: {
@@ -662,7 +717,7 @@ function Overview({ s, tr, go, cur, since, until, showProducts }: Ctx) {
 
   return (
     <div className="inv-overview app-overview">
-      {/* 1. Four KPI cards in one row on every screen */}
+      {/* 1. Seven KPI cards in one row on every screen */}
       <div className="inv-kpis app-overview-metrics">
         {kpis.map((k) => (
           <button key={k.label} type="button" className="dash-kpi" style={{ "--tone": k.tone } as CSSProperties} onClick={k.open}>
@@ -711,34 +766,50 @@ function Overview({ s, tr, go, cur, since, until, showProducts }: Ctx) {
             <h3>{tr("Stock needs attention")}</h3>
             <p>{tr("Low-stock and out-of-stock products requiring replenishment")}</p>
           </div>
+          {/* Reorder lives here now, not as a Stock tab (owner, 2026-12-26). */}
+          <button type="button" className="pw-btn inv-reorder-btn" onClick={() => go("configuration", "Reorder")}><ShoppingCart size={16} />{tr("Reorder list")}{toOrder > 0 && <span className="inv-reorder-count">{toOrder}</span>}</button>
         </div>
-        {attention.length ? (
-          <div className="inv-rows inv-low inv-overview-table-scroll" role="region" tabIndex={0} aria-label={tr("Stock needs attention")}>
-            <div className="inv-attention-columns">
-              {attentionColumns.map((rows, index) => (
-                <table key={index} className="inv-overview-table inv-attention-table" aria-label={tr("Stock needs attention")}>
-                  <thead><tr>
-                    <th scope="col">{tr("No.")}</th><th scope="col">{tr("Product")}</th><th scope="col">{tr("Availability")}</th>
-                    <th scope="col">{tr("Reorder level")}</th><th scope="col">{tr("Status")}</th>
-                  </tr></thead>
-                  <tbody>
-                    {/* Numbered straight through both columns: the right column carries on from the left. */}
-                    {rows.map((p, n) => <tr key={p.id}>
-                      <td>{attentionColumns.slice(0, index).reduce((sum, c) => sum + c.length, 0) + n + 1}</td>
-                      <td title={p.name}>{p.name}</td><td>{countLabel(s, p.qty, p.unit)}</td>
-                      <td>{p.minStock ?? erp.DEFAULT_MIN_STOCK}</td><td><Status p={p} className="inv-status" /></td>
-                    </tr>)}
-                  </tbody>
-                </table>
-              ))}
-            </div>
+        <div className="inv-rows inv-low inv-overview-table-scroll" role="region" tabIndex={0} aria-label={tr("Stock needs attention")}>
+          <div className="inv-attention-columns">
+            {attention.length ? (
+              <table className="inv-overview-table inv-attention-table" aria-label={tr("Stock needs attention")}>
+                <thead><tr>
+                  <th scope="col">{tr("No.")}</th><th scope="col">{tr("Product")}</th><th scope="col">{tr("Availability")}</th>
+                  <th scope="col">{tr("Reorder level")}</th><th scope="col">{tr("Status")}</th>
+                </tr></thead>
+                <tbody>
+                  {attention.map((p, n) => <tr key={p.id}>
+                    <td>{n + 1}</td>
+                    <td title={p.name}>{p.name}</td><td>{countLabel(s, p.qty, p.unit)}</td>
+                    <td>{p.minStock ?? erp.DEFAULT_MIN_STOCK}</td><td><Status p={p} className="inv-status" /></td>
+                  </tr>)}
+                </tbody>
+              </table>
+            ) : (
+              <div className="inv-empty">
+                <CheckCircle2 />
+                <span>{tr("All products are well stocked")}</span>
+              </div>
+            )}
+            <table className="inv-overview-table inv-attention-table inv-fast-table" aria-label={tr("Selling fast (last 30 days)")}>
+              <caption className="inv-fast-caption">{tr("Selling fast (last 30 days)")}</caption>
+              <thead><tr>
+                <th scope="col">{tr("No.")}</th><th scope="col">{tr("Product")}</th><th scope="col">{tr("Sold")}</th>
+                <th scope="col">{tr("In stock")}</th><th scope="col">{tr("Days left")}</th>
+              </tr></thead>
+              <tbody>
+                {fast.length ? fast.map(({ p, sold }, n) => {
+                  const days = daysLeft(p.qty, sold);
+                  return <tr key={p.id}>
+                    <td>{n + 1}</td>
+                    <td title={p.name}>{p.name}</td><td>{countLabel(s, sold, p.unit)}</td><td>{countLabel(s, p.qty, p.unit)}</td>
+                    <td className={days <= 7 ? "inv-days-short" : undefined}>{days > 365 ? "365+" : days}</td>
+                  </tr>;
+                }) : <tr><td colSpan={5} className="inv-fast-empty">{tr("No sales in the last 30 days")}</td></tr>}
+              </tbody>
+            </table>
           </div>
-        ) : (
-          <div className="inv-empty">
-            <CheckCircle2 />
-            <span>{tr("All products are well stocked")}</span>
-          </div>
-        )}
+        </div>
       </section>
     </div>
   );
@@ -759,7 +830,7 @@ type AddDraft = {
   showAttributes: boolean;
 };
 
-function AddProduct({ s, tr, barcode, done, draft, onRegister }: Ctx & { barcode: string; done: () => void; draft: AddDraft | null; onRegister: (kind: "categories" | "brands", name: string, draft: AddDraft) => void }) {
+function AddProduct({ s, tr, money, barcode, done, draft, onRegister }: Ctx & { barcode: string; done: () => void; draft: AddDraft | null; onRegister: (kind: "categories" | "brands", name: string, draft: AddDraft) => void }) {
   const blank = {
     tradeFields: {} as Record<string,string>,
     name: "",
@@ -779,19 +850,48 @@ function AddProduct({ s, tr, barcode, done, draft, onRegister }: Ctx & { barcode
   // Wholesale & retail prices: an optional wholesale price from a set quantity (shown while the feature is on).
   const levels = useFeature("priceLevels");
   const [ws, setWs] = useState(() => wholesaleDraft());
+  // Only the essentials show; wholesale, description and photo open from "More details" (product-extras.tsx). Electronics get
+  // serial / IMEI tracking and a warranty, medicines "Prescription needed", by themselves.
+  const [extras, toggleExtra] = useExtras();
+  const serialsOn = useFeature("serials"), rxOn = useFeature("prescriptions");
+  const kind = productKind(s, f.categoryId, openBusinessTypes(), { serials: serialsOn, prescriptions: rxOn });
+  const [rx, setRx] = useState<RxChoice>("");
+  const hasTradeFields = useTradeFieldsOn();
+  const [serialTracked, setSerialTracked] = useState(false);
+  const [warranty, setWarranty] = useState("");
+  const [shopPrice, setShopPrice] = useState("");
   const noTicks = { category: false, brand: false, sku: false, barcode: Boolean(barcode) };
   const [ticks, setTicks] = useState(draft?.ticks ?? noTicks);
-  /** Unticking clears that detail, so what isn't ticked is never saved. */
-  const tick = (k: keyof typeof ticks, on: boolean) => {
-    setTicks({ ...ticks, [k]: on });
-    if (!on) setF({ ...f, ...{ category: { categoryId: "" }, brand: { brandId: "" }, sku: { sku: "" }, barcode: { barcode: "" } }[k] });
-  };
   const usedBy = (value: string, key: "sku" | "barcode") => {
     const code = value.trim().toLowerCase();
     return code ? s.products.find((p) => p[key]?.toLowerCase() === code) : undefined;
   };
   const set = (k: keyof typeof blank) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   const saving = useRef(false);
+  // Fill from photo (product-photo.tsx): what the AI found fills the form; the owner checks it and saves as usual.
+  const [guess, setGuess] = useState<ProductGuess | null>(null);
+  const byName = (list: erp.CatalogItem[], name: string | null) => {
+    const k = name?.trim().toLowerCase();
+    return k ? list.find((x) => x.active !== false && x.name.trim().toLowerCase() === k) : undefined;
+  };
+  const applyGuess = (g: ProductGuess, photo: string) => {
+    setGuess(g);
+    if (!g.found) return;
+    const cat = byName(s.categories, g.category), brand = byName(s.brands, g.brand);
+    const unit = g.unit ? unitNames(s, f.unit).find((u) => u.toLowerCase() === g.unit!.toLowerCase()) : undefined;
+    const code = g.barcode && !usedBy(g.barcode, "barcode") && !hasVariants ? g.barcode : "";
+    setF({
+      ...f,
+      name: g.name || f.name,
+      description: f.description.trim() ? f.description : (g.description ?? ""),
+      image: f.image || photo,
+      unit: unit ?? f.unit,
+      categoryId: cat?.id ?? f.categoryId,
+      brandId: brand?.id ?? f.brandId,
+      barcode: code || f.barcode,
+    });
+    setTicks({ ...ticks, category: ticks.category || !!cat, brand: ticks.brand || !!brand, barcode: ticks.barcode || !!code });
+  };
   const [attributes, setAttributes] = useState<Record<string, string[]>>(draft?.attributes ?? {});
   const [showAttributes, setShowAttributes] = useState(draft?.showAttributes ?? false);
 
@@ -885,6 +985,14 @@ function AddProduct({ s, tr, barcode, done, draft, onRegister }: Ctx & { barcode
       toast.error(tr(wholesale.message));
       return;
     }
+    const floor = extras.has("shopPrice") ? shopPrice.trim() : "";
+    if (floor && !(Number(floor) >= 0)) { toast.error(tr("Prices can't be negative")); return; }
+    if (floor && Number(floor) > Number(f.sell)) { toast.error(tr("The shop price can't be above the selling price")); return; }
+    const months = warranty.trim();
+    if (kind.electronic && months && !(Number.isInteger(Number(months)) && Number(months) >= 0 && Number(months) <= 120)) {
+      toast.error(tr("Warranty months must be a whole number from 0 to 120"));
+      return;
+    }
     // addProduct checks any supplied identifiers and records opening stock as a movement.
     saving.current = true;
     const made = run(() => {
@@ -901,6 +1009,10 @@ function AddProduct({ s, tr, barcode, done, draft, onRegister }: Ctx & { barcode
         image: f.image || undefined,
         attributes: Object.keys(attributes).length ? attributes : undefined,
         ...(levels && wholesale.value ? { wholesale: wholesale.value } : {}),
+        ...(kind.medicine && rx ? { rx } : {}),
+        ...(Number(floor) > 0 ? { tradePrices: { minimum: Number(floor) } } : {}),
+        ...(kind.electronic && serialTracked ? { serialTracked: true } : {}),
+        ...(kind.electronic && Number(months) > 0 ? { warrantyMonths: Number(months) } : {}),
       };
       if (!withVariants) return erp.addProduct({ ...base, qty: Number(f.qty), barcode: f.barcode });
       return erp.addVariantProducts(base, variants.map((v, i) => ({
@@ -922,6 +1034,7 @@ function AddProduct({ s, tr, barcode, done, draft, onRegister }: Ctx & { barcode
     setVariants([]);
     setAttributes({});
     setShowAttributes(false);
+    setRx(""); setSerialTracked(false); setWarranty(""); setShopPrice("");
   };
 
   return (
@@ -932,10 +1045,32 @@ function AddProduct({ s, tr, barcode, done, draft, onRegister }: Ctx & { barcode
         <span />
       </div>
       <div className="fluid-form space-y-2.5">
-        <div className="pw-row6a">
+        <PhotoIdentifyButton s={s} units={unitNames(s, f.unit)} tr={tr} onFound={applyGuess} />
+        {guess && <PhotoGuessPanel
+          guess={guess} s={s} tr={tr} money={money}
+          newCategory={guess.found && guess.category && !byName(s.categories, guess.category) ? guess.category : null}
+          newBrand={guess.found && guess.brand && !byName(s.brands, guess.brand) ? guess.brand : null}
+          onUsePrice={(price) => setF({ ...f, sell: String(price) })}
+          onCreate={(kind, name) => onRegister(kind, name, { f, ticks: { ...ticks, [kind === "categories" ? "category" : "brand"]: true }, hasVariants, variants, attributes, showAttributes })}
+          onDismiss={() => setGuess(null)}
+        />}
+        <div className="pw-row5">
           <PwField label={tr("Product Name")} required>
             <input className={inventoryInput} value={f.name} onChange={set("name")} placeholder={tr("e.g. Cotton T-Shirt, Milk 1L")} required />
           </PwField>
+          <PwField label={tr("Category")}><NamedSelect kind="categories" value={f.categoryId} onChange={(categoryId) => setF({ ...f, categoryId })} s={s} tr={tr} /></PwField>
+          <PwField label={tr("Brand")}><NamedSelect kind="brands" value={f.brandId} onChange={(brandId) => setF({ ...f, brandId })} s={s} tr={tr} /></PwField>
+          <PwField label={tr("SKU")}>
+            <input className={inventoryInput} value={f.sku} onChange={set("sku")} />
+            {usedBy(f.sku, "sku") && <p className="pw-warn">{tr("Already used by")} {usedBy(f.sku, "sku")?.name}</p>}
+          </PwField>
+          {hasVariants ? <span /> : <div className="pw-field" role="group" aria-label={tr("Barcode")}>
+            <span>{tr("Barcode")}</span>
+            <BarcodeInput value={f.barcode} onChange={(code) => setF({ ...f, barcode: code })} tr={tr} />
+            {usedBy(f.barcode, "barcode") && <p className="pw-warn">{tr("Already used by")} {usedBy(f.barcode, "barcode")?.name}</p>}
+          </div>}
+        </div>
+        <div className="pw-row5 pw-row5-even">
           <PwField label={tr("Unit")}>
             <select className={inventoryInput} value={f.unit} onChange={set("unit")}>
               {unitNames(s, f.unit).map((u) => (
@@ -949,15 +1084,7 @@ function AddProduct({ s, tr, barcode, done, draft, onRegister }: Ctx & { barcode
             <input type="number" min="1" step="1" className={inventoryInput} value={f.pieces} onChange={set("pieces")} />
           </PwField>
           <PwField label={tr("Opening Stock")}>
-            <input
-              type="number"
-              min="0"
-              step="any"
-              disabled={hasVariants}
-              className={inventoryInput}
-              value={hasVariants ? totalVariantQty : f.qty}
-              onChange={set("qty")}
-            />
+            <input type="number" min="0" step="any" disabled={hasVariants} className={inventoryInput} value={hasVariants ? totalVariantQty : f.qty} onChange={set("qty")} />
           </PwField>
           <PwField label={tr("Buying Price")} required>
             <input type="number" min="0" step="any" className={inventoryInput} value={f.buy} onChange={set("buy")} />
@@ -965,76 +1092,46 @@ function AddProduct({ s, tr, barcode, done, draft, onRegister }: Ctx & { barcode
           <PwField label={tr("Selling Price")} required>
             <input type="number" min="0" step="any" className={inventoryInput} value={f.sell} onChange={set("sell")} />
           </PwField>
-          {levels && <WholesaleFields value={ws} onChange={setWs} sell={f.sell} Field={PwField} />}
         </div>
-
-        <div className="pw-ticks">
-          {(["category", "brand", "sku", "barcode"] as const).filter(k => k !== "barcode" || !hasVariants).map((k) => (
-            <label key={k}>
-              <input type="checkbox" checked={ticks[k]} onChange={(e) => tick(k, e.target.checked)} />
-              <span>{tr({ category: "Category", brand: "Brand", sku: "SKU", barcode: "Barcode" }[k])}</span>
-            </label>
-          ))}
-          <label>
-            <input
-              type="checkbox"
-              checked={hasVariants}
-              onChange={(e) => {
-                setHasVariants(e.target.checked);
-                if (!e.target.checked) setVariants([]);
-              }}
-            />
-            <span>{tr("Variant")}</span>
-          </label>
-          {activeAttributes(s).length > 0 && (
-            <label>
-              <input type="checkbox" checked={showAttributes} onChange={(e) => { setShowAttributes(e.target.checked); if (!e.target.checked) setAttributes({}); }} />
-              <span>{tr("Attributes")}</span>
-            </label>
-          )}
-        </div>
+        {(kind.medicine || kind.electronic) && <div className="pw-row4">
+          {kind.medicine && <RxSelect value={rx} onChange={setRx} tr={tr} Field={PwField} />}
+          {kind.electronic && <PwField label={tr("Serial / IMEI")}>
+            <label className="pw-inline-check"><input type="checkbox" checked={serialTracked} onChange={(e) => setSerialTracked(e.target.checked)} /><span>{tr("Track serial / IMEI")}</span></label>
+          </PwField>}
+          {kind.electronic && <PwField label={tr("Warranty (months)")}>
+            <input type="number" min="0" max="120" step="1" className={inventoryInput} placeholder={tr("Optional")} value={warranty} onChange={(e) => setWarranty(e.target.value)} />
+          </PwField>}
+        </div>}
+        <ExtraChips tr={tr} on={extras} toggle={toggleExtra} chips={([
+          { key: "shopPrice", label: "Shop price", filled: !!shopPrice.trim() },
+          ...(levels ? [{ key: "wholesale", label: "Wholesale price", filled: !!ws.price.trim() }] : []),
+          { key: "description", label: "Description", filled: !!f.description.trim() },
+          { key: "photo", label: "Photo", filled: !!f.image },
+          ...(hasTradeFields ? [{ key: "trade", label: "Extra fields", filled: Object.values(f.tradeFields).some((v) => v?.trim()) }] : []),
+        ] as ExtraChip[])}>
+          <button type="button" className={cn("pw-extra-chip", hasVariants && "is-on")} aria-pressed={hasVariants}
+            onClick={() => { const on = !hasVariants; setHasVariants(on); if (!on) setVariants([]); }}>
+            {hasVariants ? <Check aria-hidden /> : <Plus aria-hidden />}<span>{tr("Variant")}</span>
+          </button>
+          {activeAttributes(s).length > 0 && <button type="button" className={cn("pw-extra-chip", showAttributes && "is-on")} aria-pressed={showAttributes}
+            onClick={() => { const on = !showAttributes; setShowAttributes(on); if (!on) setAttributes({}); }}>
+            {showAttributes ? <Check aria-hidden /> : <Plus aria-hidden />}<span>{tr("Attributes")}</span>
+          </button>}
+        </ExtraChips>
+        {(extras.has("shopPrice") || (levels && extras.has("wholesale"))) && <div className="pw-row4">
+          {extras.has("shopPrice") && <PwField label={tr("Shop price (optional)")}><input type="number" min="0" step="any" className={inventoryInput} title={tr("Lowest price without the owner's or an admin's approval")} placeholder={tr("No limit")} value={shopPrice} onChange={(e) => setShopPrice(e.target.value)} /></PwField>}
+          {levels && extras.has("wholesale") && <WholesaleFields value={ws} onChange={setWs} sell={f.sell} Field={PwField} />}
+        </div>}
         {showAttributes && <AttributePicker s={s} value={attributes} onChange={setAttributes} tr={tr} />}
         {showAttributes && combinations > 0 && (
           <button type="button" className="pw-btn" onClick={generateSelected}>
             <Plus />{tr("Generate variants")} ({combinations})
           </button>
         )}
-
-        {(ticks.category || ticks.brand || ticks.sku || (ticks.barcode && !hasVariants)) && (
-          <div className="pw-tick-details">
-            {ticks.category && (
-              <div className="pw-tick-detail" role="group" aria-label={tr("Category")}>
-                <span>{tr("Category")}</span>
-                <NamedSearch kind="categories" value={f.categoryId} onChange={(categoryId) => setF({ ...f, categoryId })} s={s} tr={tr} onRegister={(name) => onRegister("categories", name, { f, ticks, hasVariants, variants, attributes, showAttributes })} />
-              </div>
-            )}
-            {ticks.brand && (
-              <div className="pw-tick-detail" role="group" aria-label={tr("Brand")}>
-                <span>{tr("Brand")}</span>
-                <NamedSearch kind="brands" value={f.brandId} onChange={(brandId) => setF({ ...f, brandId })} s={s} tr={tr} onRegister={(name) => onRegister("brands", name, { f, ticks, hasVariants, variants, attributes, showAttributes })} />
-              </div>
-            )}
-            {ticks.sku && (
-              <label className="pw-tick-detail">
-                <span>{tr("SKU")}</span>
-                <input className={inventoryInput} aria-label={tr("SKU")} value={f.sku} onChange={set("sku")} />
-                {usedBy(f.sku, "sku") && <p className="pw-warn">{tr("Already used by")} {usedBy(f.sku, "sku")?.name}</p>}
-              </label>
-            )}
-            {ticks.barcode && !hasVariants && (
-              <div className="pw-tick-detail" role="group" aria-label={tr("Barcode")}>
-                <span>{tr("Barcode")}</span>
-                <BarcodeInput value={f.barcode} onChange={(code) => setF({ ...f, barcode: code })} tr={tr} />
-                {usedBy(f.barcode, "barcode") && <p className="pw-warn">{tr("Already used by")} {usedBy(f.barcode, "barcode")?.name}</p>}
-              </div>
-            )}
-          </div>
-        )}
-
-        <PwField label={tr("Description (optional)")} wide>
+        {extras.has("description") && <PwField label={tr("Description (optional)")} wide>
           <textarea className={inventoryInput} rows={2} value={f.description} onChange={set("description")} />
-        </PwField>
-        <ImageChooser value={f.image} onChange={(image) => setF({ ...f, image })} tr={tr} />
+        </PwField>}
+        {extras.has("photo") && <ImageChooser value={f.image} onChange={(image) => setF({ ...f, image })} tr={tr} />}
 
         {/* Variants / Sizes */}
         <div className="space-y-3">
@@ -1171,7 +1268,7 @@ function AddProduct({ s, tr, barcode, done, draft, onRegister }: Ctx & { barcode
           )}
         </div>
       </div>
-      <TradeFields value={f.tradeFields} onChange={tradeFields=>setF({...f,tradeFields})}/>
+      {hasTradeFields && extras.has("trade") && <TradeFields value={f.tradeFields} onChange={tradeFields=>setF({...f,tradeFields})}/>}
       <div className="pw-foot">
         <span />
         <span className="pw-foot-right">
@@ -1193,13 +1290,13 @@ function AddProduct({ s, tr, barcode, done, draft, onRegister }: Ctx & { barcode
 function StockInScreen({ s, tr, shop, money }: Ctx) {
   return <StockInPage s={s} tr={tr} shop={shop} money={money} />;
 }
-function StockOutScreen({ s, tr, shop, money }: Ctx) {
-  return <StockOutPage s={s} tr={tr} shop={shop} money={money} />;
+function StockOutScreen({ s, tr, shop, money, reviewRef }: Ctx) {
+  return <StockOutPage reviewRef={reviewRef} s={s} tr={tr} shop={shop} money={money} />;
 }
 
 /** 2.5 Stock Adjustment: correction documents with approval (stock-adjust-ui.tsx, engine stock-docs.ts). */
-function AdjustmentsScreen({ s, tr, shop, money }: Ctx) {
-  return <StockAdjustmentPage s={s} tr={tr} shop={shop} money={money} />;
+function AdjustmentsScreen({ s, tr, shop, money, reviewRef }: Ctx) {
+  return <StockAdjustmentPage reviewRef={reviewRef} s={s} tr={tr} shop={shop} money={money} />;
 }
 /* =========================================================================
    3. RETURNS & TRANSFERS
@@ -1247,10 +1344,10 @@ function StockDocSettings({ tr }: { tr: Ctx["tr"] }) {
   const extra = cfg.reasons ?? [];
   const put = (patch: Partial<NonNullable<typeof settings.stockDocs>>) => save({ stockDocs: { ...cfg, ...patch } });
   const toggles: [keyof typeof cfg, string, string][] = [
-    ["approval", "Stock out needs approval", "Off: recording a stock out removes the stock at once"],
-    ["batches", "Batch numbers and expiry dates", "Groceries, pharmacies and anything with a shelf life"],
-    ["units", "Other units of measure", "Receive or remove in cartons, sacks or other units that convert to stock units"],
-    ["ordered", "Ordered quantity on receipts", "Compare what was ordered with what arrived (partial deliveries)"],
+    ["approval", "Ask the owner to approve each Stock Out", "When this is off, stock leaves the moment a Stock Out is recorded."],
+    ["batches", "Ask for the batch number and expiry date", "Useful for food, medicine and anything else that goes off."],
+    ["units", "Let staff count in cartons, sacks or packs", "The system turns them into the unit you keep stock in."],
+    ["ordered", "Show how much was ordered on Stock In", "So you can see when a supplier delivers less than you ordered."],
   ];
   const addReason = () => {
     const r = reason.trim();
@@ -1259,7 +1356,7 @@ function StockDocSettings({ tr }: { tr: Ctx["tr"] }) {
     put({ reasons: [...extra, r] }); setReason("");
   };
   return (
-    <Box title={tr("Stock In & Stock Out")} sub={tr("Choose what your receipts and stock-out records ask for")}>
+    <Box title={tr("When stock comes in or goes out")} sub={tr("Choose what staff fill in on Stock In and Stock Out")}>
       <div className="grid gap-2">
         {toggles.map(([k, title, detail]) => (
           <label key={k} className="flex items-start gap-2">
@@ -1267,9 +1364,9 @@ function StockDocSettings({ tr }: { tr: Ctx["tr"] }) {
             <span className="min-w-0"><span className="block text-xs font-semibold text-foreground">{tr(title)}</span><span className="block text-[11px] text-muted-foreground">{tr(detail)}</span></span>
           </label>
         ))}
-        <p className="text-[11px] text-muted-foreground">{tr("Serial / IMEI numbers are asked for only on products set to track them. Stock can never go below zero.")}</p>
+        <p className="text-[11px] text-muted-foreground">{tr("Serial or IMEI numbers are asked for only on products set up to track them.")}</p>
         <div className="mt-2">
-          <p className="text-xs font-semibold text-foreground">{tr("Stock out reasons")}</p>
+          <p className="text-xs font-semibold text-foreground">{tr("Reasons staff can choose for a Stock Out")}</p>
           <div className="mt-1 flex flex-wrap gap-1.5">
             {stockOutReasons(extra).map((r) => (
               <span key={r} className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-lg bg-muted text-foreground font-medium">{tr(r)}
@@ -1291,21 +1388,20 @@ function StockDocSettings({ tr }: { tr: Ctx["tr"] }) {
 function StockSetupScreen({ tr, go }: Ctx) {
   // These describe rules the stock engine (erp.ts) always applies; they were toggles that saved nothing.
   const rules: [string, string][] = [
-    ["Negative stock is always prevented", "Sales, stock out, transfers and adjustments stop when stock would go below zero"],
-    ["Adjustments always need a reason", "Every correction records the previous, new and difference in the audit trail"],
-    ["Whole units stay whole", "Pieces, boxes, packets and similar units can't be received, removed or counted in fractions"],
-    ["Unique barcodes and SKUs", "A barcode or SKU can belong to one product only"],
-    ["Batch and expiry", "Review recorded batches under Reports > Expiry Report"],
-    [`Default reorder level: ${erp.DEFAULT_MIN_STOCK}`, "Used for low-stock alerts when a product has no level of its own"],
+    ["Stock can't go below zero", "A sale, Stock Out, transfer or correction stops if there isn't enough stock."],
+    ["Every correction needs a reason", "The old number, the new number and the difference are kept in the history."],
+    ["Whole items stay whole", "Pieces, boxes and packets can't be sold, received or counted as halves."],
+    ["One barcode or SKU per product", "Two products can't share the same barcode or SKU."],
+    [`Low stock starts at ${erp.DEFAULT_MIN_STOCK}`, "For products that don't have their own reorder level."],
   ];
 
   return (
-    <div className="w-full space-y-4">
-      <h2 className="text-base font-bold text-foreground">{tr("Stock Setup & Warehouse Rules")}</h2>
+    <div className="w-full space-y-4 inv-compact stock-setup">
+      <h2 className="text-base font-bold text-foreground">{tr("Stock Setup")}</h2>
 
       <RuleEditor go={go}/>
       {/* Rules the stock engine always applies */}
-      <Box title={tr("Stock Management Safeguards")} sub={tr("Always on for every inventory movement")}>
+      <Box title={tr("Rules the system follows for you")} sub={tr("These protect your stock and can't be switched off")}>
         <ul className="space-y-2.5">
           {rules.map(([title, detail]) => (
             <li key={title} className="flex items-start gap-2">

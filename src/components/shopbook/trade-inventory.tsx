@@ -1,3 +1,8 @@
+import { repeatedShortages, salesPace } from "@/lib/retail-actions";
+import { useLanguage } from "@/hooks/use-language";
+import { replenishment, supplierPrices } from "@/lib/retail-sourcing";
+import { store } from "@/lib/shopbook";
+import { reorderPlan } from "@/lib/reorder-plan";
 import type { Ctx } from "@/routes/inventory";
 import type { ReactNode } from "react";
 import type { KpiTone } from "./kpi";
@@ -10,7 +15,7 @@ import { GlassPage } from "@/components/shopbook/glass-page";
 import { Kpi, KpiRow } from "@/components/shopbook/kpi";
 import { useBusinessErp } from "@/components/shopbook/product-search";
 import { ExpiryList } from "@/components/shopbook/expiry-list";
-import { StockCount } from "@/components/shopbook/shop-tools-panels";
+import { PriceGuide, StockCount } from "@/components/shopbook/shop-tools-panels";
 import { saveAdjustment } from "@/lib/stock-docs";
 import { expiringStock } from "@/lib/batches";
 import { listLocations } from "@/lib/locations";
@@ -20,11 +25,22 @@ import * as e from "@/lib/erp";
 import { BreakdownPage } from "@/components/shopbook/trade-docs";
 import { ListScreen } from "@/components/shopbook/purchase-ui";
 import { productBatches } from "@/lib/batches";
-export const overviewTabs = ["Summary", "Pending Approvals", "Expiring Soon", "Alerts"];
+import { productActivity, stockAge, dayMs } from "@/lib/retail-insights";
+import { FeaturePanel } from "./type-picker";
+import { useFeatures, openBusinessTypes } from "@/lib/use-features";
+import { saveFeatures } from "@/lib/trade-features";
+
+function BusinessFeatures() {
+  const features = useFeatures();
+  return <div className="pv-body"><FeaturePanel value={features} types={openBusinessTypes()} onChange={saveFeatures} /></div>;
+}
+
+export const overviewTabs = ["Summary", "Pending Approvals", "Expiring Soon", "Alerts", "Profitability", "Stock Aging", "Stock Valuation"];
 export const productTabs = ["Stock Count", "Stock by Location", "Stock Conversion"];
-export const configTabs = ["Pricing Setup", "Inventory Preferences"] as const;
+export const configTabs = ["Pricing Setup", "Inventory Preferences", "Business Features"] as const;
 export const reportTabs = [
   "Stock Valuation",
+  "Profitability", "Slow-moving stock", "Dead stock", "Reservations",
   "Stock Movement",
   "Stock Performance",
   "Stock Aging",
@@ -40,7 +56,8 @@ const O = "overview",
   R = "returns & transfers",
   C = "configuration",
   D = "reports";
-const defaultRules = { expiry: 7, delay: 24, pending: true };
+// One expiry window for the Overview card, the Expiring Soon list and the alerts (owner, 2026-12-26): 30 days unless changed.
+export const defaultRules = { expiry: 30, delay: 24, pending: true };
 const industry: Record<string, string> = {
   "Retail shop": "Shelf|Supplier code|Pack size",
   Grocery: "Selling weight|Batch|Expiry date",
@@ -183,12 +200,13 @@ export function Extra({ tab, s, go, tr, money, shop, acct }: Props) {
       onChange={(ev) => query(ev.target.value)}
     />
   );
-  const inlineTools = ["Pending Approvals", "Expiring Soon", "Alerts", "Stock Count", "Stock by Location"].includes(tab);
+  // Pricing Setup too (owner, 2026-12-25): title, note, search and Shop Prices share one row.
+  const inlineTools = ["Pending Approvals", "Expiring Soon", "Alerts", "Stock Count", "Stock by Location", "Pricing Setup"].includes(tab);
   const page = (description: string, controls: ReactNode, content: ReactNode) => (
     <div className={inlineTools ? "pv-body pv-compact" : "pv-body"}>
       <header className="sd-head">
         <div>
-          <h2>{tab}</h2>
+          <h2>{tr(tab)}</h2>
           {description && <p>{description}</p>}
         </div>
         {inlineTools && controls && <div className="pv-tools">{controls}</div>}
@@ -212,6 +230,7 @@ export function Extra({ tab, s, go, tr, money, shop, acct }: Props) {
         button("Count sheet", () => choose("")),
         <StockCount />,
       );
+    const flagged = repeatedShortages({...s,stockAdjustments:full.stockAdjustments.filter(d=>!d.from && e.atShop(d,site))});
     const carried = e.carriedAt(full, site),
       rows = full.products
         .filter((p) => !p.archived && carried.has(p.id))
@@ -272,7 +291,7 @@ export function Extra({ tab, s, go, tr, money, shop, acct }: Props) {
               const delta = Number(vals[p.id]) - p.qty,
                 show = !blind && counted.includes(p);
               return [
-                p.name,
+                !blind && flagged.has(p.id) ? <span className="text-warning">{p.name} / {tr("Repeated shortages")}</span> : p.name,
                 blind ? "—" : p.qty,
                 <input
                   aria-label={p.name}
@@ -334,33 +353,20 @@ export function Extra({ tab, s, go, tr, money, shop, acct }: Props) {
         {jump(C, "Shop Prices")}
       </>,
       table(
-        "Product|Retail|Wholesale|Bulk|Minimum|Special customer|Promotion|Edit",
+        "Product|Buying|Retail|Wholesale|Bulk|Shop price|Special customer|Promotion|Edit",
         items.map((p) => [
           p.name,
+          p.buy ? cash(p.buy) : "—",
           cash(p.sell),
           p.wholesale ? cash(p.wholesale.price) + " · " + p.wholesale.from + "+" : "—",
           ...priceKeys.map((key) => (p.tradePrices?.[key] ? cash(p.tradePrices[key]!) : "—")),
-          <EditPrices key={p.id} p={p} />,
+          <EditPrices key={p.id} p={p} money={cash} />,
         ]),
       ),
     );
-  if (tab === "Inventory Preferences")
-    return page(
-      "Choose a shop type to adapt the Add Product form.",
-      null,
-      <div className="inventory-box dash-panel pv-example">
-        <label><input type="checkbox" checked={settings.compactInventory ?? false} onChange={ev=>saveSettings({compactInventory:ev.target.checked})}/> Compact inventory lists</label>
-        {pick("Business type", Object.keys(industry), industryName, (v) =>
-          saveSettings({ tradeProfile: v }),
-        )}
-        <h3>Additional product fields</h3>
-        <p>{industry[industryName]?.split("|").join(" · ")}</p>
-        <div className="pv-inline">
-          {button("Add Product", () => go(P, "Add Product"), true)}
-          {jump(C, "Product Setup")}
-        </div>
-      </div>,
-    );
+  // Inventory Preferences now lives on Product Setup (owner, 2026-12-26); an old link still opens the same options.
+  if (tab === "Inventory Preferences") return <div className="pv-body"><ProductOptions manyShops={locations.filter((l) => l.type === "shop").length > 1} /></div>;
+  if (tab === "Business Features" && acct && !acct.staff && acct.role !== "staff") return <BusinessFeatures />;
   if (reportTabs.includes(tab)) return <Reports {...{ s, tab, go, money, tr, shop }} />;
   const alerts: ReactNode[][] = [];
   if (rules.pending || tab === "Pending Approvals") {
@@ -414,7 +420,41 @@ export function Extra({ tab, s, go, tr, money, shop, acct }: Props) {
   );
 }
 
+/** Product options on Product Setup (owner, 2026-12-26): everything about products in one place, including the Shop Prices tab
+ *  switch (on by itself when the business has more than one shop) and what used to be Inventory Preferences. */
+export function ProductOptions({ manyShops }: { manyShops: boolean }) {
+  const { tr } = useLanguage();
+  const [settings, saveSettings] = useSettings();
+  const kind = settings.tradeProfile ?? "Retail shop";
+  const shopPrices = settings.shopPricesTab ?? manyShops;
+  return (
+    <section className="inventory-box dash-panel product-options" aria-label={tr("Product options")}>
+      <h3>{tr("Product options")}</h3>
+      <label className="product-option">
+        <input type="checkbox" checked={shopPrices} onChange={(ev) => saveSettings({ shopPricesTab: ev.target.checked })} />
+        <span><b>{tr("Shop Prices")}</b><small>{tr("Show the Shop Prices tab, to give a product a different price in each shop.")}</small></span>
+      </label>
+      <label className="product-option">
+        <input type="checkbox" checked={settings.compactInventory ?? false} onChange={(ev) => saveSettings({ compactInventory: ev.target.checked })} />
+        <span><b>{tr("Compact lists")}</b><small>{tr("Show more products on the screen with smaller rows.")}</small></span>
+      </label>
+      <label className="product-option is-select">
+        <span><b>{tr("Extra fields on Add Product")}</b><small>{(industry[kind]?.split("|") ?? []).join(" · ")}</small></span>
+        <select className="inventory-input" aria-label={tr("Extra fields on Add Product")} value={kind} onChange={(ev) => saveSettings({ tradeProfile: ev.target.value })}>
+          {Object.keys(industry).map((k) => <option key={k} value={k}>{k}</option>)}
+        </select>
+      </label>
+    </section>
+  );
+}
+
 const priceKeys = ["bulk", "minimum", "special", "promo"] as const;
+/** Whether the business's trade profile adds its own product fields (Shelf, Supplier code…), shown behind "More details". */
+export function useTradeFieldsOn(): boolean {
+  const [settings] = useSettings();
+  return !!industry[settings.tradeProfile ?? "Retail shop"];
+}
+
 export function TradeFields({
   value,
   onChange,
@@ -445,10 +485,10 @@ export function RuleEditor({ go }: { go: Go }) {
   const [r, set] = useState({ ...rules });
   return (
     <div className="sd-section">
-      <h3>Alert rules</h3>
+      <h3>Alerts</h3>
       <div className="pv-tools">
-        {pick("Expiry warning · days", [1, 7, 14, 30], r.expiry, (v) => set({ ...r, expiry: +v }))}
-        {pick("Transfer reminder · hours", [0, 12, 24, 48], r.delay, (v) =>
+        {pick("Warn about expiry · days before", [7, 14, 30, 60, 90], r.expiry, (v) => set({ ...r, expiry: +v }))}
+        {pick("Remind me when a transfer isn't received · after hours", [0, 12, 24, 48], r.delay, (v) =>
           set({ ...r, delay: +v }),
         )}
         <label>
@@ -457,10 +497,10 @@ export function RuleEditor({ go }: { go: Go }) {
             checked={r.pending}
             onChange={() => set({ ...r, pending: !r.pending })}
           />{" "}
-          Pending approvals
+          Show requests waiting for my approval
         </label>
         {button(
-          "Apply and view alerts",
+          "Save and see alerts",
           () => {
             save({ inventoryAlerts: r });
             go(O, "Alerts");
@@ -471,7 +511,8 @@ export function RuleEditor({ go }: { go: Go }) {
     </div>
   );
 }
-function EditPrices({ p }: { p: e.Product }) {
+function EditPrices({ p, money }: { p: e.Product; money: (n: number) => string }) {
+  const { tr } = useLanguage();
   const [open, setOpen] = useState(false);
   const [prices, set] = useState<Record<string, number | string>>({
     retail: p.sell,
@@ -489,6 +530,9 @@ function EditPrices({ p }: { p: e.Product }) {
       )
     )
       throw Error("A price is below the minimum");
+    // Any price below what the product costs is asked about once before saving (owner, 2026-12-26).
+    const below = [retail, wholesale, prices["bulk"], prices["special"], prices["promo"]].filter((x) => x !== "" && +x! > 0 && +x! < p.buy);
+    if (p.buy > 0 && below.length && !window.confirm(`${tr("Below buying price")} (${money(p.buy)}): ${below.map((x) => money(+x!)).join(", ")}. ${tr("Save anyway?")}`)) return;
     e.updateProduct(p.id, {
       sell: +retail,
       wholesale: +wholesale ? { price: +wholesale, from: +from } : undefined,
@@ -502,13 +546,16 @@ function EditPrices({ p }: { p: e.Product }) {
       {button("Set prices", () => setOpen(true))}
       {open && (
         <GlassPage narrow label={"Pricing · " + p.name} onClose={() => setOpen(false)}>
+          <h3 translate="no">{p.name}</h3>
+          {/* What it costs and what it sells for now, so the owner can decide each price (owner, 2026-12-25). */}
+          <PriceGuide buy={p.buy} sell={p.sell} money={money} />
           <div className="pv-attributes">
             {Object.entries({
               retail: "Retail price",
               wholesale: "Wholesale price",
               from: "Wholesale quantity",
               bulk: "Bulk price",
-              minimum: "Minimum price",
+              minimum: "Shop price (lowest without approval)",
               special: "Special customer price",
               promo: "Promotional price",
             }).map(([k, label]) => (
@@ -521,6 +568,7 @@ function EditPrices({ p }: { p: e.Product }) {
                   value={prices[k] ?? ""}
                   onChange={(ev) => set({ ...prices, [k]: ev.target.value })}
                 />
+                {k !== "from" && p.buy > 0 && prices[k] !== "" && +prices[k]! > 0 && +prices[k]! < p.buy && <small className="price-below-buy">Below buying price</small>}
               </label>
             ))}
           </div>
@@ -542,6 +590,8 @@ export function ProductTrade({
   p: e.Product;
   money: Ctx["money"];
 }) {
+  const {tr}=useLanguage();
+  const cover=salesPace(s)(p.id,p.qty);
   const [view, set] = useState("Availability"),
     [n, qty] = useState(1),
     [k, kind] = useState("Reserved");
@@ -589,25 +639,30 @@ export function ProductTrade({
       <div className="pv-tools">
         <div className="pw-list-controls pw-toolbar-filters">
           <div className="pw-stock-filter">
-            {["Availability", "Batches & Expiry", "Suppliers", "Pricing", "Trade fields"].map(
+            {["Availability", "Timeline", "Price history", "Batches & Expiry", "Suppliers", "Pricing", "Trade fields"].map(
               (v) => (
                 <button
                   className={"pw-stock-chip " + (view === v ? "is-on" : "")}
                   key={v}
                   onClick={() => set(v)}
                 >
-                  {v}
+                  {tr(v)}
                 </button>
               ),
             )}
           </div>
         </div>
       </div>
+      {view === "Timeline" && table(["Date","Type","Reference","Quantity","Balance","User"].map(x=>tr(x)).join("|"),
+        s.movements.filter(m=>m.productId===p.id).sort((a,b)=>b.at-a.at).map(m=>[new Date(m.at).toLocaleString("en-GB"),tr(m.type),m.source||m.reason||"-",m.qty,m.next,m.user]))}
+      {view === "Price history" && table(["Date","Type","Details","User"].map(x=>tr(x)).join("|"),
+        s.audit.filter(a=>a.priceProductId===p.id).sort((a,b)=>b.at-a.at).map(a=>[new Date(a.at).toLocaleString("en-GB"),tr(a.action),a.detail,a.user]))}
       {view === "Availability" && (
         <>
           {table("Physical|Reserved|Damaged|Quarantined|Available|Incoming orders|In transit", [
             [stock, ...counts, p.qty, orders, transit],
           ])}
+          <p>{tr("Days of stock remaining")} ({tr("Last 30 days")}) &middot; {cover===null?tr("No recent sales"):cover}</p>
           {button("Manage holds", () => manage(true))}
           {managing && (
             <GlassPage narrow label="Manage holds" onClose={() => manage(false)}>
@@ -657,14 +712,15 @@ export function ProductTrade({
       )}
       {view === "Pricing" && (
         <>
-          {table("Retail|Wholesale|Bulk|Minimum|Special|Promo", [
+          {table("Buying|Retail|Wholesale|Bulk|Shop price|Special|Promo", [
             [
+              p.buy ? cash(p.buy) : "—",
               cash(p.sell),
               p.wholesale ? cash(p.wholesale.price) : "—",
               ...priceKeys.map((k) => (p.tradePrices?.[k] ? cash(p.tradePrices[k]!) : "—")),
             ],
           ])}
-          <EditPrices p={p} />
+          <EditPrices p={p} money={cash} />
         </>
       )}
       {view === "Trade fields" &&
@@ -685,6 +741,7 @@ function Reports({
 }: Pick<Props, "tab" | "s" | "go" | "money" | "tr" | "shop">) {
   const cash = money,
     business = useBusinessErp();
+  const [sourceView, setSourceView] = useState("Reorder Report");
   const [days, set] = useState(14),
     [loss, type] = useState("Losses");
   const p = s.products.filter((x) => !x.archived),
@@ -692,8 +749,8 @@ function Reports({
     day = (at: number) => new Date(at).toLocaleDateString("en-GB");
   const list = (columns: string, data: Cells[], empty = "No records for this report") => (
     <ListScreen
-      key={tab + loss}
-      title={tab}
+      key={tab + loss + sourceView}
+      title={tab === "Reorder Report" ? tr(sourceView) : tab}
       shop={shop}
       tr={tr}
       money={money}
@@ -762,24 +819,45 @@ function Reports({
         })
         .sort((a, b) => Number(b[1]) - Number(a[1])),
     );
+  if (tab === "Profitability") {
+    content = list("Product|Buying price|Retail price|Unit profit|Margin|Wholesale price|Special price",
+      p.map(x => [x.name, cash(x.buy), cash(x.sell), cash(x.sell - x.buy),
+        x.sell > 0 ? ((x.sell - x.buy) * 100 / x.sell).toFixed(1) + "%" : "-",
+        x.wholesale ? cash(x.wholesale.price) : "-", x.tradePrices?.special != null ? cash(x.tradePrices.special) : "-"]));
+    tools = button(tr("Pricing Setup"), () => go(C, "Pricing Setup"));
+  }
+  if (tab === "Reservations") {
+    const reserved = new Map<string, number>();
+    for (const m of s.movements) {
+      if (m.stockHold === "Reserved") reserved.set(m.productId, (reserved.get(m.productId) ?? 0) - m.qty);
+    }
+    const available = new Map(p.map(x => [x.id, x.qty]));
+    const holds = p.filter(x => e.roundQty(reserved.get(x.id) ?? 0) > 0);
+    tools = button(tr("All Products"), () => go(P, "All Products"));
+    content = list("Reference|Product|Reserved|Available|Due date", [
+      ...holds.map(x => [tr("Stock hold"), x.name, e.roundQty(reserved.get(x.id) ?? 0), x.qty, "-"]),
+      ...s.laybys.filter(l => l.status === "open").flatMap(l => l.items.map(i => [
+        l.ref, i.name, i.qty, available.get(i.productId) ?? "-", l.dueAt ? day(l.dueAt) : "-"
+      ]))
+    ]);
+  }
   if (tab === "Stock Aging") {
-    tools = "Aging by time since last sale or registration";
-    content = list(
-      "Product|Last sale|Inactive days|Available|Value at cost",
-      p
-        .filter((x) => x.qty > 0)
-        .map((x) => {
-          const last = s.sales.find((d) => d.items.some((l) => l.productId === x.id))?.at;
-          return [
-            x.name,
-            last ? day(last) : "Never sold",
-            Math.floor((Date.now() - (last || x.createdAt)) / 86400000),
-            x.qty,
-            cash(x.qty * x.buy),
-          ];
-        })
-        .sort((a, b) => Number(b[2]) - Number(a[2])),
-    );
+    tools = tr("Estimated days since receipt (FIFO)");
+    content = list("Product|Available|0-29 days|30-59 days|60-89 days|90+ days|Unknown|Value at cost",
+      stockAge(s).map(({ p, buckets, unknown }) => [p.name, p.qty, ...buckets.map(q => e.roundQty(q)), e.roundQty(unknown), cash(p.qty * p.buy)]));
+  }
+  if (tab === "Slow-moving stock" || tab === "Dead stock") {
+    const now = Date.now();
+    const rows = productActivity(s, now - 30 * dayMs, now, now)
+      .filter(r => r.p.qty > 0 && (tab === "Dead stock" ? r.idle >= 90 : r.idle >= 30 && r.idle < 90))
+      .sort((a,b) => b.idle - a.idle);
+    tools = tr("Days since last sale or registration");
+    content = <>
+      {metrics([tr("Products"), rows.length], [tr("Value at cost"), cash(rows.reduce((a,r) => a + r.p.qty * r.p.buy, 0)), "warn"])}
+      {list("Product|Last sale|Inactive days|Available|Value at cost", rows.map(r => [
+        r.p.name, r.last ? day(r.last) : tr("Never sold"), r.idle, r.p.qty, cash(r.p.qty * r.p.buy)
+      ]))}
+    </>;
   }
   if (tab === "Loss & Waste") {
     const rows = s.stockOuts.filter(
@@ -834,41 +912,44 @@ function Reports({
     );
   }
   if (tab === "Reorder Report") {
-    const daily = (x: e.Product) => sold(s, x, Date.now() - 30 * 86400000) / 30;
-    const plan = p
-      .map((x) => {
-        const incoming = s.purchaseOrders
-          .filter((o) => ["Sent", "Partially Received"].includes(o.status))
-          .flatMap((o) => o.lines)
-          .filter((l) => l.productId === x.id)
-          .reduce((a, l) => a + l.qty - l.received, 0);
-        return [
-          x,
-          incoming,
-          Math.ceil(
-            Math.max(x.minStock ?? e.DEFAULT_MIN_STOCK, daily(x) * days) - x.qty - incoming,
-          ),
-        ] as const;
-      })
-      .filter((l) => l[2] > 0);
+    const staff = store.get()?.staff;
+    const canCompare = !staff || (staff.permissions.includes("module.purchases.view") &&
+      (staff.permissions.includes("products.view_cost") || staff.permissions.includes("products.view_buying_price")));
+    const canTransfer = !staff && listLocations(business).filter(l=>l.active!==false).length > 1;
+    const views = ["Reorder Report", ...(canCompare ? ["Supplier prices"] : []), ...(canTransfer ? ["Branch replenishment"] : [])];
+    const active = views.includes(sourceView) ? sourceView : views[0]!;
+    const pace = salesPace(s);
+    const plan = reorderPlan(s, days);
     tools = (
       <>
-        {pick("Days of cover", [3, 7, 14, 30], days, (v) => set(+v))}
-        <small>Average daily sales over the last 30 days. No orders are placed.</small>
+        {views.length > 1 && <select className="inventory-input" aria-label={tr("Report")} value={active} onChange={ev=>setSourceView(ev.target.value)}>
+          {views.map(view=><option key={view} value={view}>{tr(view)}</option>)}
+        </select>}
+        {active !== "Supplier prices" && pick(tr("Days of cover"), [3, 7, 14, 30], days, (v) => set(+v))}
+        {active === "Reorder Report" && <small>Average daily sales over the last 30 days. No orders are placed.</small>}
+        {active === "Supplier prices" && <small>{tr("Latest purchase per supplier, per stock unit")}</small>}
+        {active === "Branch replenishment" && <>{button(tr("Transfers"),()=>go(R,"Transfers"))}<small>{tr("All shops. Suggestions only. Products with open transfers excluded.")}</small></>}
       </>
     );
-    content = (
+    if (active === "Supplier prices") {
+      content = list("Product|Unit|Supplier|Last cost|Above lowest|Date|Reference",
+        supplierPrices(s).map(r=>[r.name,r.unit,r.supplier,cash(r.cost),cash(r.difference),day(r.at),r.ref]));
+    } else if (active === "Branch replenishment") {
+      content = list("Product|From|To|Suggested|Remaining",
+        replenishment(business,days).map(r=>[r.product,r.from,r.to,r.qty,r.remaining]));
+    } else content = (
       <>
         {metrics(
           ["Products", plan.length],
           ["Estimated spend", cash(plan.reduce((a, [x, i, n]) => a + x.buy * n, 0)), "warn"],
         )}
         {list(
-          "Product|Daily demand|Available|On order|Minimum|Suggested|Cost",
-          plan.map(([x, i, n]) => [
+          "Product|Daily demand|Available|Days left|On order|Minimum|Suggested|Cost",
+          plan.map(([x, i, n, daily]) => [
             x.name,
-            e.roundQty(daily(x)),
+            e.roundQty(daily),
             x.qty,
+            pace(x.id,x.qty) ?? "-",
             i,
             x.minStock ?? e.DEFAULT_MIN_STOCK,
             n,
@@ -937,7 +1018,7 @@ function Reports({
     <div className="pv-body">
       <header className="sd-head">
         <div>
-          <h2>{tab}</h2>
+          <h2>{tr(tab)}</h2>
         </div>
         {tools && <div className="pv-inline">{tools}</div>}
       </header>

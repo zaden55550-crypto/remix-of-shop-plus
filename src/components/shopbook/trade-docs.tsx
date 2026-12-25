@@ -263,17 +263,22 @@ export function BreakdownPage({ s, money }: { s: erp.ErpState; money: Money }) {
 
 export function PrescriptionsPage({ s }: { s: erp.ErpState }) {
   const { tr } = useLanguage();
-  const [tab, setTab] = useState<"register" | "all">("register");
+  const [tab, setTab] = useState<"products" | "register" | "all">("products");
+  // Products marked "Prescription needed" on Add or Edit Product: the till asks for the prescription before selling them.
+  const rxList = s.products.filter((p) => p.rx && !p.archived);
   const reg = controlledRegister(s);
   const head = [tr("Date"), tr("Sale"), tr("Product"), tr("Qty"), tr("Patient"), tr("Prescriber"), tr("Prescription number"), tr("Served by")];
   const print = () => void sharePdfTable(tr("Controlled drugs register"), new Date().toLocaleDateString("en-GB"), head, reg.map((r) => [day(r.at), r.saleRef, r.product, String(r.qty), r.patient, r.prescriber, r.number ?? "", r.user]));
   return <div className="gas-page">
     <div className="gas-toolbar">
-      <div className="doc-filter">{(["register", "all"] as const).map((t) => <button key={t} type="button" className={cn(tab === t && "is-on")} onClick={() => setTab(t)}>{tr(t === "register" ? "Controlled drugs register" : "All prescriptions")}</button>)}</div>
+      <div className="doc-filter">{(["products", "register", "all"] as const).map((t) => <button key={t} type="button" className={cn(tab === t && "is-on")} onClick={() => setTab(t)}>{tr(t === "products" ? "Products needing a prescription" : t === "register" ? "Controlled drugs register" : "All prescriptions")}{t === "products" ? ` (${rxList.length})` : ""}</button>)}</div>
       {tab === "register" && <ShopButton disabled={!reg.length} onClick={print}>{tr("Print register")}</ShopButton>}
     </div>
     <p className="settings-note">{tr("Mark products as prescription-only or controlled in Inventory › Edit Product. The till then asks for the prescription before the sale.")}</p>
-    {tab === "register" ? (reg.length ? <div className="doc-list">{reg.map((r, i) => <div key={i} className="doc-row">
+    {tab === "products" ? (rxList.length ? <div className="doc-list">{rxList.map((p) => <div key={p.id} className="doc-row">
+        <div className="doc-main"><b translate="no">{p.name}</b><small>{tr(p.rx === "controlled" ? "Controlled drug (register)" : "Prescription only")}</small></div></div>)}</div>
+      : <p className="settings-note">{tr("No products need a prescription yet.")}</p>)
+    : tab === "register" ? (reg.length ? <div className="doc-list">{reg.map((r, i) => <div key={i} className="doc-row">
         <div className="doc-main"><b>{r.product}</b> × {r.qty} · {day(r.at)} · {r.saleRef}<small>{r.patient} · {r.prescriber}{r.number ? ` · ${r.number}` : ""}</small></div></div>)}</div>
       : <p className="settings-note">{tr("No controlled drugs sold yet.")}</p>)
       : (s.prescriptions.length ? <div className="doc-list">{s.prescriptions.map((r) => <div key={r.id} className="doc-row">

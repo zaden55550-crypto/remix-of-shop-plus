@@ -13423,7 +13423,8 @@ button.ps-chip {
   --app-blue-glass: linear-gradient(155deg, rgb(233 248 255 / .9), rgb(186 224 248 / .73));
 }
 :root.dark {
-  --dash-dark-glass: linear-gradient(155deg, rgb(61 111 187 / .16), transparent 64%), rgb(27 47 78 / .72);
+  --lg-record-base: #1B2F4E;
+  --dash-dark-glass: linear-gradient(155deg, rgb(61 111 187 / .16), transparent 64%), var(--lg-record-base);
   --app-blue-glass: var(--dash-dark-glass);
 }
 .app-account-tabs { display: none; }
@@ -13787,7 +13788,7 @@ body:has(.erp-account-tabs[data-sample]) > :is(.sample-tab, .sample-bar) {
   :root:not(#dq-dash) .inventory-app .inv-overview .inv-low:where(.laptop-layout, .laptop-layout *) { padding-bottom: 4px; }
   .inventory-app .inv-overview .inv-low-text:where(.laptop-layout, .laptop-layout *) { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .65em; min-width: 0; }
   .inventory-app .inv-overview .inv-status:where(.laptop-layout, .laptop-layout *) { font-size: 10px !important; }
-  .inventory-app:where(.laptop-layout, .laptop-layout *) { --inv-list-size: 12px; }
+  :is(.shop-app, .dashboard-screen):where(.laptop-layout, .laptop-layout *) { --inv-list-size: 12px; }
   :root:not(#dq-dash) .inventory-app[data-products-stock] .pw-table :is(th, td):not(.pw-c-check):not(.pw-c-action):where(.laptop-layout, .laptop-layout *) { font-size: var(--inv-list-size) !important; }
   :root:not(#dq-dash) .inventory-app[data-products-stock] .pw-table thead th:not(.pw-c-check):where(.laptop-layout, .laptop-layout *) {
     font-size: 13px !important;
@@ -14491,7 +14492,7 @@ body:has(.erp-account-tabs[data-sample]) > :is(.sample-tab, .sample-bar) {
 /* --- INVENTORY TYPE: every Inventory screen takes its sizes from All Products, through these tokens. Text starts at its final
        size, so fit-text has nothing to shrink when a menu is opened. Rows and labels are regular; titles, KPI figures and action
        buttons stay bold. --- */
-.shop-app.inventory-app {
+:is(.shop-app, .dashboard-screen, .pdash) {
   --inv-row: 13.5px;
   --inv-product-label: 13px;
   --inv-head: 15.5px;
@@ -14500,7 +14501,7 @@ body:has(.erp-account-tabs[data-sample]) > :is(.sample-tab, .sample-bar) {
   --inv-control: 16.5px;
 }
 @media (max-width: 1099px) {
-  .shop-app.inventory-app {
+  :is(.shop-app, .dashboard-screen, .pdash) {
     --inv-row: 12.5px;
     --inv-head: 13px;
     --inv-title: 15px;
@@ -14509,7 +14510,7 @@ body:has(.erp-account-tabs[data-sample]) > :is(.sample-tab, .sample-bar) {
   }
 }
 @media (max-width: 767px) {
-  .shop-app.inventory-app {
+  :is(.shop-app, .dashboard-screen, .pdash) {
     --inv-row: 10px;
     --inv-head: 10px;
     --inv-title: 12px;
@@ -15089,82 +15090,11 @@ html:not([data-scale-ready]) body > * {
 :root:root:root .shop-app .pm-overview .pm-table :is(th, td) {
   padding-inline: 0.35em;
 }
-/* Four compact navy glass cards above the sections: one row from tablet up, two by two on phones. */
-:root:root:root:root .shop-app .pm-overview > .pm-kpis {
-  display: grid;
+/* The overview strip spans the purchase panels, including on phones. */
+.pm-overview > .pm-kpis {
   grid-column: 1 / -1;
-  grid-auto-flow: row !important;
-  grid-auto-columns: auto !important;
-  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
-  gap: clamp(0.4rem, 0.8vw, 0.75rem);
   width: 100%;
-  overflow: visible !important;
-}
-@media (max-width: 599px) {
-  :root:root:root:root .shop-app .pm-overview > .pm-kpis {
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-  }
-}
-:root:root:root:root .shop-app .pm-kpis > .dash-kpi {
   min-width: 0;
-  width: auto;
-  min-height: clamp(3.2rem, 5vw, 4.2rem);
-  padding: clamp(0.4rem, 0.8vw, 0.7rem);
-}
-:root:root:root:root.dark .shop-app .pm-kpis > .dash-kpi {
-  border: 1px solid color-mix(in oklab, #60a5fa 28%, transparent);
-  background: linear-gradient(
-    160deg,
-    color-mix(in oklab, #1e3a5f 62%, transparent),
-    color-mix(in oklab, #0b1a33 82%, transparent)
-  );
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08);
-}
-:root:root:root:root:root:root .shop-app .pm-kpis > .dash-kpi {
-  display: flex !important;
-  align-items: center;
-  gap: clamp(0.4rem, 0.7vw, 0.7rem);
-}
-:root:root:root:root:root:root .shop-app .pm-kpis .dash-kpi-icon {
-  display: grid !important;
-  flex: none;
-  place-items: center;
-  width: clamp(1.7rem, 2.4vw, 2.3rem);
-  height: clamp(1.7rem, 2.4vw, 2.3rem);
-  border-radius: 0.6em;
-}
-:root:root:root:root:root:root.dark .shop-app .pm-kpis .dash-kpi-icon {
-  background: color-mix(in oklab, #34d399 14%, transparent);
-  color: #34d399;
-}
-:root:root:root:root:root:root .shop-app .pm-kpis .dash-kpi-icon svg {
-  display: block !important;
-  width: 58%;
-  height: 58%;
-}
-:root:root:root:root:root:root .shop-app .pm-kpis .dash-kpi-body {
-  display: flex !important;
-  flex: 1;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.1em;
-  min-width: 0;
-}
-:root:root:root:root:root:root .shop-app .pm-kpis .dash-kpi-body > * {
-  justify-self: start;
-  text-transform: none;
-}
-:root:root:root:root .shop-app .pm-kpis .dash-kpi-label {
-  font-size: clamp(0.72rem, 0.9vw, 0.9rem);
-}
-:root:root:root:root.dark .shop-app .pm-kpis .dash-kpi-label {
-  color: var(--muted-foreground);
-}
-:root:root:root:root .shop-app .pm-kpis .dash-kpi-value {
-  font-size: clamp(0.85rem, 1.15vw, 1.15rem);
-}
-:root:root:root:root.dark .shop-app .pm-kpis .dash-kpi-value {
-  color: var(--foreground);
 }
 .pm-grow {
   flex: 1;
@@ -16612,25 +16542,84 @@ body::after {
 :root:root:root.dark .avatar-menu-surface {
   background-color: rgb(8 16 38 / 94%) !important;
 }
-.avatar-menu-surface .avatar-size-button {
-  background-color: var(--size-fill) !important;
-  color: white !important;
-  font-weight: 800;
-  min-height: 2rem;
+/* Dashboard privacy preserves measured dimensions and masks new figures before paint. */
+[data-dash-private] [data-mask-value],
+[data-dash-private] :is(.dash-pie, .pd-donut, .recharts-wrapper, .dash-bell-pop, .pd-menu.is-alerts) {
+  opacity: 0 !important;
+  transition: none !important;
 }
-.avatar-size-button.is-smaller { --size-fill: #b42336; }
-.avatar-size-button.is-larger { --size-fill: #047348; }
-.avatar-menu-surface .avatar-size-button svg { color: inherit !important; }
-.avatar-size-button:enabled:hover { filter: brightness(.9); }
-.avatar-size-button:focus-visible {
-  outline: 2px solid var(--foreground);
-  outline-offset: 1px;
+[data-dash-private] [data-masked-area] { pointer-events: none; }
+.shop-size-scale {
+  width: min(100%, 22rem);
+  padding: 0 4px;
+  --size-track: color-mix(in srgb, var(--foreground) 27%, transparent);
 }
-.avatar-menu-surface .avatar-size-button:disabled {
-  filter: saturate(.45);
-  opacity: 1;
-  cursor: not-allowed;
+.shop-size-scale > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding-inline: 4px;
+  font: 500 16px/1.1 system-ui, sans-serif;
+  color: var(--foreground);
+  user-select: none;
 }
+.shop-size-scale > div span:last-child { font-size: 28px; }
+.shop-size-scale > .size-ticks {
+  align-items: end;
+  margin: 4px 12px -9px;
+  padding: 0;
+  pointer-events: none;
+}
+.size-ticks i {
+  width: 1px;
+  height: 6px;
+  background: currentColor;
+  opacity: .6;
+}
+.size-ticks i:nth-child(5n + 1) { height: 10px; opacity: .95; }
+@media (min-width: 1024px) {
+  html:not(.phone-device) .app-header-bar .dash-header-row.has-app-identity {
+    display: grid !important;
+    grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr) !important;
+  }
+  html:not(.phone-device) .app-header-bar .has-app-identity .dash-header-left {
+    justify-self: stretch !important;
+  }
+  html:not(.phone-device) .app-header-bar .has-app-identity .dash-header-right { justify-self: end; }
+  html:not(.phone-device) .app-header-bar .has-app-identity .header-connection { margin-inline: auto; }
+}
+.shop-size-scale input[type="range"] {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 44px;
+  margin: -5px 0 0;
+  padding: 0;
+  border: none;
+  box-shadow: none;
+  background-color: transparent !important;
+  background-repeat: no-repeat;
+  background-position: center;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+.shop-size-scale input::-webkit-slider-thumb {
+  appearance: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 1px 5px #0005, 0 0 0 1px #0001;
+}
+.shop-size-scale input::-moz-range-thumb {
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 1px 5px #0005, 0 0 0 1px #0001;
+}
+.shop-size-scale input:focus-visible { outline: 2px solid var(--foreground); border-radius: 1rem; }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   :root:root:root:root .avatar-menu-surface {
     background-color: #fff !important;
@@ -22488,6 +22477,11 @@ body::after {
     0 14px 34px rgb(20 33 61 / 0.26),
     inset 0 1px 0 #fff;
 }
+.signup-picker-popover.language-panel { padding: 12px; }
+.language-panel .language-results { scrollbar-gutter: stable; }
+.language-panel .language-results button { min-height: 34px; gap: 8px; font-size: 14px; }
+.language-panel .language-results button span:last-child { font-size: 13px; }
+.language-panel input[type="text"] { min-height: 36px; font-size: 16px; }
 .signup-picker-menu {
   display: flex;
   flex: 1 1 auto;
@@ -27526,7 +27520,7 @@ html.phone-device.laptop-view:root:root:root:root:root:root:root:root:root:root:
 html:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sample-bar { max-width: none !important; }
 html:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sample-bar > span:not(.sample-grip) { overflow: visible !important; text-overflow: clip !important; max-width: none !important; }
 /* Inventory on phones reads at the same larger size as the other apps */
-html.phone-device.laptop-view:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .shop-app.inventory-app { --inv-row: 17px; --inv-head: 18px; --inv-title: 21px; --inv-kpi: 19px; --inv-control: 19px; }
+html.phone-device.laptop-view:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root :is(.shop-app,.dashboard-screen,.pdash) { --inv-row: 17px; --inv-head: 18px; --inv-title: 21px; --inv-kpi: 19px; --inv-control: 19px; }
 html:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .is-after-sample { justify-content: flex-start !important; text-align: left !important; min-width: 0; overflow: hidden; }
 html:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root:root .is-after-sample h1 { white-space: nowrap !important; overflow: hidden; text-overflow: ellipsis; display: block !important; -webkit-line-clamp: unset !important; }
 
@@ -28952,7 +28946,7 @@ html.in-canvas, html.in-canvas body { overscroll-behavior: none; }
 .inventory-app .pv-attributes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(175px,100%),1fr));gap:.65em;margin-bottom:.65em}
 .inventory-app .pv-body .pm-screen{min-width:0;overflow:auto}
 .inventory-app .pv-body .pv-table,.inventory-app .pv-body .pm-card{padding-bottom:3em}
-.inventory-app .inv-overview .inv-kpis{grid-template-columns:repeat(5,minmax(0,1fr))!important}
+.inventory-app .inv-overview .inv-kpis{grid-template-columns:repeat(7,minmax(0,1fr))!important}
 .inventory-app :is(.pv-tools,.pv-inline){max-width:100%;overflow:auto}
 .inventory-app .pv-body .pv-field{flex:none}
 .inventory-app .pv-attributes input{min-width:0;width:100%}
@@ -29083,3 +29077,906 @@ html.in-canvas, html.in-canvas body { overscroll-behavior: none; }
   & :is(.pv-body,.sd-records,.rt-desk) { gap: .25rem; }
 }
 .inventory-app .gas-page .pv-tools select { width: auto; max-width: 45vw; }
+
+/* SHOPBOOK DESIGN SYSTEM — shared glass colours.
+   Layered colour declarations take precedence over legacy unlayered !important
+   themes without overriding their sizing, positioning, or screen-fit rules. */
+@layer shopbook-colours {
+  @media screen {
+    .dashboard-screen {
+      & > header:has(.dash-edge-row) { height:auto !important; flex-shrink:0 !important; }
+      & > header > .dash-edge-row {
+        display:flex !important;
+        align-items:center !important;
+        justify-content:center !important;
+        gap:.6em;
+        position:static !important;
+        width:auto !important;
+        height:auto !important;
+        margin:.25em 0 0 !important;
+        transform:none !important;
+        grid-area:auto !important;
+      }
+      & .dash-edge-row :is(.dash-trial-edge,.dash-trial-edge-tab) {
+        position:static !important;
+        margin:0 !important;
+        transform:none !important;
+        border-radius:999px !important;
+        width:auto !important;
+        height:auto !important;
+      }
+      & .dash-edge-row .dash-trial-edge-tab {
+        padding:.15em .8em !important;
+        background:var(--lg-header-pane) !important;
+        color:var(--lg-pane-text) !important;
+        box-shadow:var(--lg-tab-edge) !important;
+        border:1px solid var(--lg-pane-line) !important;
+      }
+      & .dash-edge-row button[aria-expanded=true] { background:var(--lg-action-pane) !important; color:white !important; }
+      & > header > .dash-reveals {
+        display:flex !important;
+        justify-content:center;
+        flex-wrap:wrap;
+        margin:.25em 0 !important;
+        grid-area:auto !important;
+      }
+      & :is(.dash-pay-list,.dash-wb-scroll,.dash-glass-alert-list,.dash-panel,.dash-panel *) {
+        scrollbar-width:thin !important;
+        scrollbar-color:color-mix(in srgb,var(--lg-pane-text) 32%,transparent) transparent !important;
+      }
+      & :is(.dash-panel-title,.dash-glass-alert-title) { font-weight:700 !important; }
+      & .dash-main :is(td,[role=cell],.dash-wb-tile-text,.dash-alert-copy,.dash-tx-badge),
+      & .dash-main :is(td,[role=cell],.dash-wb-tile-text) * {
+        font-weight:500 !important;
+        -webkit-text-stroke:0 !important;
+        text-shadow:none !important;
+      }
+      & .dash-main :is(th,[role=columnheader],.dash-alert-action,.dash-money,.dash-fin-value,.dash-pay-table td:not(:first-child)),
+      & .dash-main :is(.dash-money,.dash-fin-value,[role=columnheader]) * { font-weight:600 !important; }
+      & .dash-main :is(.dash-kpi-value,.dash-wb-total,.dash-pay-footer,.dash-donut-center) :is(.dash-money,.dash-fin-value,span,b),
+      & .dash-main .dash-kpi .dash-kpi-value { font-weight:800 !important; }
+      & .dash-main .dash-kpi-label { font-weight:600 !important; }
+      & .dash-main :is(.dash-wb-note,.dash-tx-details) { font-weight:400 !important; }
+      & :is(.dash-wb-tile,.dash-tx-badge,.dash-tx-row:not(.is-head),.dash-glass-alert) {
+        border:1px solid var(--lg-pane-line) !important;
+        box-shadow:none !important;
+      }
+      & .dash-glass-alert-list { gap:.45em !important; padding-block:.35em !important; overflow-y:auto !important; }
+      & .dash-glass-alert {
+        height:auto !important;
+        min-height:2.5em !important;
+        padding:.45em .6em !important;
+        gap:.5em !important;
+        align-items:center !important;
+      }
+      & .dash-alert-copy { white-space:normal !important; overflow-wrap:anywhere; }
+      & .dash-return-caption {
+        display:flex;
+        align-items:center;
+        justify-content:center;
+        flex-wrap:wrap;
+        gap:.35em;
+        padding-block:.25em;
+        font-weight:500;
+      }
+    }
+    :root {
+      --lg-header-pane: #e2ecff;
+      --lg-tab-fill: #ffffff78;
+      --lg-tab-hover: #ffffffb8;
+      --lg-filter-selected: #1456bb;
+      --lg-metric-pane: #d2f1efec;
+      --lg-metric-edge: #45878269;
+      --lg-record-pane: #f7faffed;
+      --lg-launcher-pane: #dbeafeed;
+      --lg-launcher-ink: #09263a;
+      --lg-column-pane: #d6e2f3;
+      --lg-pane-text: #102444;
+      --lg-pane-line: #31477124;
+      --lg-pane-shine: linear-gradient(175deg,#ffffff42,transparent 55%);
+      --lg-pane-edge: inset 0 1px 0 #ffffff54, 0 2px 6px #00112912;
+      --lg-tab-edge: inset 0 1px #ffffff52, 0 1px 3px #00133324;
+      --lg-action-pane: #047655;
+    }
+    :root.dark {
+      --lg-page-base: #0B192E;
+      --lg-header-pane: #142D50;
+      --lg-tab-fill: #85bcff24;
+      --lg-tab-hover: #85bcff40;
+      --lg-filter-selected: #1569de;
+      --lg-metric-pane: #12464F;
+      --lg-metric-edge: #8be7e050;
+      --lg-record-pane: var(--dash-dark-glass);
+      --lg-launcher-pane: #102c52ed;
+      --lg-launcher-ink: #f6fcff;
+      --lg-column-pane: #29476E;
+      --lg-pane-text: #f1f6ff;
+      --lg-pane-line: #c5daff26;
+      --lg-pane-shine: linear-gradient(173deg,#ffffff19,transparent 60%);
+      --lg-pane-edge: inset 0 1px 0 #ffffff22, 0 2px 6px #0002;
+    }
+
+    :root.dark, :root.dark body::after {
+      background: var(--lg-page-base) !important;
+    }
+    :root.dark body::after { filter: none !important; }
+    :root.dark :is(.shop-app,.dashboard-screen,.apps-home.apps-glass,.bsetup-page,.plans-page,.auth-split-page) {
+      background: var(--lg-page-base) !important;
+    }
+    /* Header and navigation share a base. Each tab floats above it in every state. */
+    :is(.dash-header,.apps-header,.pd-head,.bsetup-head,.assistant-shell > header,
+        .app-menu-tabs,.settings-nav,.bsetup-access-tabs) {
+      --lg-pane: var(--lg-header-pane);
+    }
+    :is(.dash-panel,.inventory-box,.pm-card,.rt-list,.sh-table,.expiry-table,.sd-section,
+        .glass-section,.pd-card,.shop-chart-section,.auth-split-card,.bsetup-card,.assistant-shell,.plans-card-grid > div:not([data-selected])) {
+      --lg-pane: var(--lg-record-pane);
+    }
+    /* Alerts & Approvals already includes the blue sheen. Avoid a second overlay. */
+    :root.dark :is(.dash-panel,.dash-laptop-news,.dash-phone-working,.dash-phone-payment,.pd-card,
+        .inventory-box,.inventory-panel,.inventory-glass-surface,.pm-card,.rt-list,.sh-table,
+        .expiry-table,.sd-section,.glass-section,.shop-chart-section,.settings-panel,
+        .settings-section,.settings-row,.auth-split-card,.bsetup-card,.assistant-shell,
+        .plans-card-grid > div:not([data-selected])):not(.print-area,.receipt-paper,.print-area *,.receipt-paper *,
+        .dash-kpi,.pd-kpi,.kpi-item,.dash-kpi *,.pd-kpi *) {
+      background: var(--lg-record-pane) !important;
+      border-color: var(--lg-rim) !important;
+      box-shadow: var(--lg-shadow) !important;
+    }
+    /* Keep the panel visible behind its title and table. Sticky column headings
+       need a solid blue backing so scrolling records cannot show through. */
+    :root.dark :is(.dashboard-screen,.shop-app,.pd-card) :is(
+        .dash-panel-head,.dash-tx-head,.dash-tx-table,.dash-tx-column,.dash-wb-list,.dash-wb-scroll,
+        .dash-pay-body,.dash-pay-fit,.dash-pay-list,.dash-pay-table,.pd-card-head,.pd-table,
+        .inv-panel-head,.sd-head,.pm-table-wrap,.pw-table-scroll,.sd-table-scroll
+      ):not(.print-area *, .receipt-paper *) {
+      background: transparent !important;
+      box-shadow: none !important;
+    }
+    :root.dark :is(.dashboard-screen,.shop-app,.pd-card) :is(
+        .dash-panel-title,.pd-card-head h2,.inv-panel-title h2,.sd-head h2,.money-heading
+      ):not(.print-area *, .receipt-paper *) {
+      background: transparent !important;
+      color: var(--lg-pane-text) !important;
+      -webkit-text-fill-color: currentColor !important;
+    }
+    :root.dark :is(.dashboard-screen,.pd-card) :is(.dash-tx-row.is-head,.dash-pay-table th,.pd-table [role=columnheader]) {
+      background: var(--lg-column-pane) !important;
+      color: var(--lg-pane-text) !important;
+    }
+    .apps-home.apps-glass {
+      background: linear-gradient(150deg, color-mix(in srgb, var(--lg-launcher-pane) 92%, white),
+        color-mix(in srgb, var(--lg-launcher-pane) 76%, #05152e)) !important;
+    }
+    .apps-glass :is(.apps-tile,.apps-account-handle.is-sample) {
+      background: var(--lg-sheen), var(--lg-launcher-pane) !important;
+      color: var(--lg-launcher-ink) !important;
+      border-color: color-mix(in srgb,var(--lg-launcher-ink) 25%,transparent) !important;
+      box-shadow: var(--lg-shadow) !important;
+    }
+    .apps-glass .apps-tile::before { content: none !important; }
+    :is(.dash-header,.apps-header,.pd-head,.bsetup-head,.assistant-shell > header,.app-menu-tabs,.settings-nav,.bsetup-access-tabs,
+        .dash-panel,.inventory-box,.pm-card,.rt-list,.sh-table,.expiry-table,.sd-section,
+        .glass-section,.pd-card,.shop-chart-section,.auth-split-card,.bsetup-card,.assistant-shell,.plans-card-grid > div:not([data-selected])):not(.print-area *, .receipt-paper *) {
+      background: var(--lg-pane-shine),var(--lg-pane) !important;
+      border-color: var(--lg-pane-line) !important;
+      color: var(--lg-pane-text) !important;
+      box-shadow: var(--lg-pane-edge) !important;
+    }
+    :is(.app-menu-tabs .inventory-tab,.settings-nav-item,.bsetup-access-tabs [role=tab]) {
+      background: var(--lg-pane-shine),var(--lg-tab-fill) !important;
+      color: var(--lg-pane-text) !important;
+      border-color: var(--lg-pane-line) !important;
+      border-radius: .75rem !important;
+      box-shadow: inset 0 0 0 1px var(--lg-pane-line), var(--lg-tab-edge) !important;
+      text-shadow: none !important;
+    }
+    :is(.app-menu-tabs .inventory-tab,.settings-nav-item,.bsetup-access-tabs [role=tab]):hover {
+      background-color: var(--lg-tab-hover) !important;
+    }
+    :is(.app-menu-tabs .inventory-tab,.settings-nav-item,.bsetup-access-tabs [role=tab]):is([aria-selected=true],.is-active) {
+      background: linear-gradient(#ffffff16,transparent),var(--lg-action-pane) !important;
+      color: white !important;
+      border-color: #ffffff4a !important;
+      box-shadow: var(--lg-tab-edge) !important;
+    }
+    :is(.inventory-tab,.settings-nav-item) > :is(span,svg) { color: inherit !important; }
+
+    .inv-kpis .dash-kpi:first-child { --tone: #3587fc !important; }
+    .inv-kpis .dash-kpi:nth-child(4) { --tone: #f59820 !important; }
+    :is(.dash-kpi,.pd-kpi) {
+      --metric-tone: var(--tone,var(--pd-tone,#06b6d4));
+      --metric-figure: color-mix(in srgb,var(--metric-tone) 36%,#03172e);
+      background: linear-gradient(165deg,#ffffff19,transparent 60%),var(--lg-metric-pane) !important;
+      border-color: var(--lg-metric-edge) !important;
+      color: var(--lg-pane-text) !important;
+      box-shadow: var(--lg-pane-edge) !important;
+    }
+    .dash-kpi:has(.is-negative), .pd-kpi:has(.is-neg) { --metric-tone: #ef4444; }
+    .pd-kpi { --metric-tone: var(--pd-tone,#06b6d4); }
+    .dark :is(.dash-kpi,.pd-kpi) { --metric-figure: color-mix(in srgb,var(--metric-tone) 44%,white); }
+    :is(.dash-kpi-body,.pd-kpi-text) { row-gap: .18em !important; }
+    :is(.dash-kpi-label,.pd-kpi-label) { font-weight: 600 !important; }
+    :is(.dash-kpi-value,.pd-kpi .pd-money,.dash-wb-total .dash-fin-value,.dash-payment-total-amount) {
+      font-weight: 800 !important;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    :is(.dashboard-screen,.pd-card) :is(.dash-money,.dash-fin-value,.pd-money,.dash-pay-table,.dash-tx-row) {
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    :is(.dashboard-screen,.pd-card) :is(.dash-pay-table tbody tr,.dash-tx-row:not(.is-head)):nth-child(even) {
+      background-color: color-mix(in srgb,var(--lg-pane-text) 4%,transparent) !important;
+    }
+    :is(.dash-kpi,.pd-kpi)::before, :is(.dash-kpi,.pd-kpi)::after { background: transparent !important; }
+    :is(.dash-kpi-label,.pd-kpi-label) { color: var(--lg-pane-text) !important; text-shadow: none !important; }
+    :is(.dash-kpi,.pd-kpi) :is(.dash-kpi-value,.dash-kpi-value *,.dash-kpi-icon,.dash-kpi-icon svg,.pd-kpi-icon,.pd-money,.pd-money small) {
+      color: var(--metric-figure) !important;
+      -webkit-text-fill-color: currentColor !important;
+      text-shadow: none !important;
+    }
+    :is(.dash-kpi-icon,.pd-kpi-icon) { background: transparent !important; box-shadow: none !important; border-color: transparent !important; }
+
+    :is(.shop-app,.dashboard-screen,.bsetup-page,.glass-page) {
+      & :is(thead th,.expiry-row.is-head,.sh-row-head):not(.print-area *, .receipt-paper *) {
+        background: var(--lg-column-pane) !important;
+        color: var(--lg-pane-text) !important;
+        opacity: 1 !important;
+      }
+      & tbody tr:nth-child(even) td:not(.print-area *, .receipt-paper *) {
+        background-color: color-mix(in srgb,var(--lg-pane-text) 4%,transparent) !important;
+      }
+      & tbody tr:hover td:not(.print-area *, .receipt-paper *) { background-color: #508eff25 !important; }
+      & .pw-stock-filter { background: var(--lg-record-pane) !important; }
+      & .pw-stock-chip:is(.is-on,[aria-pressed=true]) { background: var(--lg-filter-selected) !important; color:white !important; }
+      & :is(.pw-btn.is-primary,.sd-btn.is-primary,.inventory-save,.pm-primary):not(.is-danger,:disabled,[aria-disabled=true]) {
+        background: var(--lg-pane-shine),var(--lg-action-pane) !important;
+        color: white !important;
+        border-color: #ffffff36 !important;
+      }
+    }
+    /* Authentication icons sit above the black field, including during autofill. */
+    .signup-field-input-wrap {
+      --auth-field-text: #fff;
+      --auth-field-placeholder: #e2edff;
+      & .signup-field-input::placeholder {
+        color: var(--auth-field-placeholder) !important;
+        -webkit-text-fill-color: var(--auth-field-placeholder) !important;
+        opacity: 1 !important;
+      }
+      & :is(.signup-field-icon,.signup-field-action) {
+        color: var(--auth-field-text) !important;
+        opacity: 1 !important;
+        z-index: 2;
+      }
+      & :is(.signup-field-icon,.signup-field-action) svg {
+        color: inherit !important;
+        stroke: currentColor !important;
+        opacity: 1 !important;
+      }
+      & .signup-field-action:is(:hover,:focus-visible) { color: #82d7ff !important; }
+    }
+    :is(input:not([type]),input:is([type=text],[type=search],[type=email],[type=password],[type=tel],[type=url],[type=number],[type=date],[type=time],[type=datetime-local],[type=month],[type=week]),textarea,[contenteditable=true]):not(.print-area *, .receipt-paper *) {
+      color-scheme: dark !important;
+      background: #020305 !important;
+      color: white !important;
+      caret-color: #82d7ff !important;
+      -webkit-text-fill-color: white !important;
+      border-color: #72819d !important;
+      box-shadow: inset 0 2px 6px #000a !important;
+      &::placeholder { color: #b2bece !important; -webkit-text-fill-color: #b2bece !important; opacity: 1 !important; }
+      &:focus-visible { outline: 2px solid #4ca4ff !important; outline-offset: 1px; }
+      &:-webkit-autofill { box-shadow: inset 0 0 0 1000px #020305 !important; }
+    }
+  }
+}
+
+/* Shared Inventory scale for application content. Preserve device zoom,
+   navigation, the print sheet and the fitter's inline reductions. */
+@layer shopbook-density {
+  @media screen {
+    :is(.shop-app:not(.inventory-app),.dashboard-screen,.pdash) {
+      --app-list-size: var(--inv-list-size, min(var(--inv-product-label),var(--inv-row)));
+      --shared-product-row-size: var(--app-list-size);
+    }
+    .shop-app:not(.inventory-app) > :is(.inventory-content,.glass-overlay) {
+      --text-xs: var(--app-list-size) !important;
+      --text-sm: var(--inv-row) !important;
+      --text-base: var(--inv-head) !important;
+      --text-lg: var(--inv-title) !important;
+      --ds-xs: var(--app-list-size) !important;
+      --ds-sm: var(--inv-row) !important;
+      --ds-gap: .4rem;
+      font-size: var(--inv-row) !important;
+      font-size-adjust: none !important;
+      & :is(h2,h3,.dash-panel-title,.inventory-form-title,.money-heading,.shop-chart-title,.feature-group-name):not([data-fit],.print-area *,.receipt-paper *) {
+        font-size: var(--inv-title) !important;
+        line-height: 1.2 !important;
+      }
+      & :is(.pm-screen,.pm-overview,.pm-form,.money-screen,.glass-section) {
+        gap: .4rem !important;
+      }
+      & :is(.pm-toolbar,.pw-toolbar,.pm-summary,.dash-panel-head) {
+        gap: .45em !important;
+        font-size: var(--inv-product-label) !important;
+      }
+      & :is(.inventory-input,.pw-btn,.inventory-save,.pm-toolbar button,.shop-chart-filters button,.settings-inline select):not([data-fit],.print-area *,.receipt-paper *) {
+        font-size: min(var(--inv-control),var(--inv-product-label)) !important;
+        font-size-adjust: none !important;
+      }
+      & :is(.pm-toolbar,.pw-toolbar) :is(.inventory-input,.pw-btn) {
+        min-height: 2.2em !important;
+        padding-block: .32em !important;
+      }
+      & :is(.pm-table-wrap,.pw-table-scroll) { overflow-x: auto; }
+      & :is(td,th):not(.print-area *,.receipt-paper *) {
+        padding-block: .35em !important;
+        font-variant-numeric: tabular-nums;
+      }
+      & :is(.pm-table,.pw-table) :is(th,td) { white-space: nowrap; }
+      & :is(.pm-table,.pw-table) td:not(.pm-actions,.pw-c-action) {
+        max-width: none;
+        font-weight: 400 !important;
+      }
+      & :is(.pur-row,.pos-row,.money-line,.money-record,.settings-row,.shop-report-row) {
+        padding-block: .35em !important;
+        min-height: 2.2em !important;
+      }
+      & :is(.inventory-field,.pw-field,.pm-field,.settings-inline) > span {
+        font-size: var(--inv-row) !important;
+      }
+    }
+    :is(.shop-app:not(.inventory-app) > :is(.inventory-content,.glass-overlay),.dashboard-screen,.pdash) {
+      & :is(td,th,td :is(span,small,b,strong,button,a),th span,.pur-badge,.pur-muted,.inv-meta,
+        .money-audit,.money-trial,.pw-card > *,.pw-note,.pm-summary dt,.pm-summary dd,.settings-note,
+        .dash-empty,.dash-row,.dash-glass-alert,.dash-tx-row,.dash-tx-row [role=cell],.pd-table [role=cell],
+        .pos-head,.pos-product-button .truncate,.shop-chart-rank,
+        :is(.pur-row,.pos-row,.money-record,.money-line,.shop-report-row,.settings-row,.settings-audit,.settings-inline,.inv-row),
+        :is(.pur-row,.pos-row,.money-record,.money-line,.shop-report-row,.settings-row,.settings-audit,.inv-row) :is(span,p,small,strong,b)):not([data-fit],.print-area *,.receipt-paper *,.dash-kpi *,.kpi-row *) {
+        font-size: var(--app-list-size) !important;
+        font-size-adjust: none !important;
+        line-height: 1.2 !important;
+      }
+    }
+    :is(.dashboard-screen,.pdash) :is(.dash-panel-title,.dash-glass-alert-title,.pd-card-head h2):not([data-fit]) {
+      font-size: var(--inv-title) !important;
+      font-size-adjust: none !important;
+    }
+    .shop-app:not(.inventory-app) .kpi-row {
+      display: grid !important;
+      grid-auto-flow: column !important;
+      grid-template-columns: none !important;
+      grid-auto-columns: minmax(12em,1fr) !important;
+      grid-template-rows: auto !important;
+      align-items: stretch !important;
+      gap: .4rem !important;
+      margin-block: 0 !important;
+      padding-block: 0 !important;
+      min-width: 0;
+      max-width: 100%;
+      height: auto !important;
+      flex: none !important;
+      overflow-x: auto !important;
+      font-size: var(--app-list-size) !important;
+    }
+    .shop-app:not(.inventory-app) .kpi-row > .dash-kpi {
+      display: flex !important;
+      align-items: center !important;
+      min-width: 0 !important;
+      min-height: 0 !important;
+      height: auto !important;
+      padding: .45em .7em !important;
+      gap: .55em !important;
+      font-size: var(--app-list-size) !important;
+      & .dash-kpi-icon {
+        display: grid !important;
+        place-items: center;
+        flex: none !important;
+        width: 2.25em !important;
+        height: 2.25em !important;
+        font-size: inherit !important;
+      }
+      & .dash-kpi-icon svg { width: 75% !important; height: 75% !important; }
+      & .dash-kpi-body {
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: flex-start !important;
+        gap: .1em !important;
+        flex: 1;
+        min-width: 0;
+      }
+    }
+    :is(.shop-app:not(.inventory-app),.dashboard-screen,.pdash) :is(.dash-kpi,.pd-kpi) {
+      font-size-adjust: none !important;
+      & :is(.dash-kpi-label,.pd-kpi-label):not([data-fit]) { font-size: var(--app-list-size) !important; }
+      & :is(.dash-kpi-value,.pd-money):not([data-fit]) { font-size: var(--inv-kpi) !important; }
+    }
+  }
+}
+
+/* Current app identity uses the launcher's accent, independent of menu selection. */
+@layer shopbook-identity {
+  @media screen {
+    .has-app-identity {
+      position: relative !important;
+    }
+    .has-app-identity::after {
+      content: "";
+      position: absolute;
+      pointer-events: none;
+      inset: auto 3% 0;
+      height: 2px;
+      background: linear-gradient(90deg,transparent,var(--app-accent) 12% 88%,transparent);
+      filter: drop-shadow(0 0 3px var(--app-accent));
+    }
+    .has-app-identity .app-identity {
+      display: inline-flex !important;
+      align-items: center;
+      flex: none;
+      gap: .35em;
+      padding: 0 .6em 0 .3em;
+      height: var(--hb, 2em);
+      box-sizing: border-box;
+      border: 1px solid var(--app-accent);
+      border-radius: .7em;
+      background: var(--lg-pane-shine),color-mix(in srgb,var(--app-accent) 33%,var(--lg-header-pane));
+      color: var(--lg-pane-text) !important;
+      font: 800 clamp(13px,1.25vw,20px)/1 "Times New Roman",serif !important;
+      white-space: nowrap;
+      box-shadow: inset 0 1px #fff3;
+    }
+    .app-identity img {
+      display: block !important;
+      height: 88% !important;
+      width: auto !important;
+      aspect-ratio: 1;
+      object-fit: contain;
+      flex: none;
+    }
+    .app-identity > span {
+      display: block !important;
+      max-width: 10em;
+      color: inherit !important;
+      font-family: inherit !important;
+    }
+    .has-app-identity .dash-header-title {
+      position: static !important;
+      transform: none !important;
+      min-width: 0 !important;
+      flex: 1 1 0 !important;
+      justify-content: center !important;
+    }
+    .has-app-identity .dash-header-left {
+      display: flex !important;
+      align-items: center;
+      gap: .4em !important;
+      flex: none;
+    }
+    .pd-head.has-app-identity { gap: 4px; container-type: inline-size; }
+    .pd-head .app-identity { font-size: 12px !important; height: 26px; }
+    .pd-head .pd-apps { padding-inline: 4px !important; gap: 2px !important; }
+    .pd-head .pd-apps svg:nth-child(2) { display: none !important; }
+    .pd-head .pd-title { min-width: 0; }
+    @container (max-width: 450px) {
+      .pd-head .pd-apps span { display: none; }
+      .pd-head .pd-apps, .pd-head .pd-conn, .pd-head .pd-icon-btn, .pd-head .pd-avatar {
+        width: clamp(24px,7.5cqw,32px);
+        height: clamp(24px,7.5cqw,32px);
+        justify-content: center;
+      }
+      .pd-head .pd-head-btns { gap: 1px; }
+      .pd-head .pd-icon-btn svg { width: 70%; height: 70%; }
+      .pd-head .app-identity { padding-inline: .25em; gap: .2em; }
+      .pd-head .pd-title b { white-space: normal !important; line-height: 1.05; }
+    }
+    @media (max-width: 767px) {
+      .has-app-identity .dash-header-left .dash-divider { display:none !important; }
+      .has-app-identity .app-identity { gap: .2em; padding-inline: .25em; }
+    }
+  }
+}
+
+/* ---- COMPACT PRICES & GLASS WINDOWS (owner, 2026-12-25): Shop Prices and every window opened over a screen read small, like
+        All Products' rows: title, note and search on one line, one short line per product with its buying and retail prices, and
+        labels, fields and buttons inside windows at the list size instead of large form sizes. ---- */
+.price-guide { display: flex; flex-wrap: wrap; align-items: center; gap: .35em; margin: 0 0 .5em; font-size: .9em; }
+.price-guide > span { padding: .15em .6em; border-radius: 999px; border: 1px solid rgb(148 197 255 / .35); background: rgb(255 255 255 / .06); white-space: nowrap; }
+.price-guide > span.is-loss { border-color: rgb(239 68 68 / .6); color: #fca5a5; }
+.price-below-buy { color: #f87171; font-size: .85em; font-weight: 700; }
+:root:root .shop-app .tools-panel.shop-prices-compact { gap: 6px; width: 100%; font-size: var(--inv-row, 14px); font-size-adjust: none; }
+:root:root .shop-app .shop-prices-compact .tools-list.shop-prices-found { grid-template-columns: minmax(0, 1fr); max-width: 52em; }
+:root:root .shop-app .shop-prices-compact .shop-prices-found > li { display: grid; grid-template-columns: minmax(8em, 1fr) 11em 11em auto; }
+:root:root .shop-app .shop-prices-compact .tools-row > .inventory-input { flex: 0 1 14em; width: auto !important; }
+:root:root .shop-app .shop-prices-compact .shop-prices-head { flex-wrap: nowrap; align-items: center; gap: .6em; }
+:root:root .shop-app .shop-prices-compact .shop-prices-head h3 { flex: none; font-size: 1.25em; white-space: nowrap; }
+:root:root .shop-app .shop-prices-compact .shop-prices-head .settings-note { flex: 0 1 auto; min-width: 0; font-size: .85em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root:root .shop-app .shop-prices-compact .shop-prices-head input { flex: 1 1 14em; min-width: 10em; }
+:root:root .shop-app .shop-prices-compact :is(.inventory-input, input) { min-height: 2.1em !important; height: auto !important; padding-block: .25em !important; font-size: 1em !important; }
+:root:root .shop-app .shop-prices-compact .tools-row { align-items: center; gap: .6em; }
+:root:root .shop-app .shop-prices-compact .tools-row .price-guide { margin: 0; }
+:root:root .shop-app .shop-prices-compact .tools-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(24em, 100%), 1fr)); gap: 4px; }
+:root:root .shop-app .shop-prices-compact .tools-list > li { gap: .7em; padding: .3em .6em; border-radius: 9px; min-height: 0; font-size: 1em; }
+:root:root .shop-app .shop-prices-compact .tools-list > li > b { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root:root .shop-app .shop-prices-compact .tools-list > li > small { flex: none; white-space: nowrap; opacity: .85; font-size: .9em; }
+:root:root .shop-app .shop-prices-compact .tools-list > li .feature-check { flex: 1 1 auto; padding: 0; border: 0; background: none; font-size: 1em; }
+:root:root .shop-app .shop-prices-compact :is(button, .tools-row > button) { flex: none !important; width: auto !important; min-height: 2em !important; height: auto !important; padding: .2em .9em !important; font-size: .95em !important; }
+
+/* Windows (GlassPage) hold their content at the list size; they were drawn with large form labels and tall fields. */
+:root:root:root .shop-app .glass-page-body :is(.sd-field, .pv-field) { font-size: var(--inv-row, 14px) !important; font-size-adjust: none !important; gap: .2em !important; }
+:root:root:root .shop-app .glass-page-body :is(.sd-field, .pv-field) > :is(input, select, textarea) { min-height: 2.2em !important; height: auto !important; padding-block: .25em !important; font-size: 1.05em !important; }
+:root:root:root .shop-app .glass-page-body .pv-attributes { grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: .45em .6em; margin-bottom: .5em; }
+:root:root:root .shop-app .glass-page-body :is(.pv-inline > button, .price-guide) { font-size-adjust: none !important; }
+:root:root:root .shop-app .glass-page-body .pv-inline > button { min-height: 2.1em !important; height: auto !important; padding: .25em 1em !important; font-size: var(--inv-head, 15px) !important; }
+
+/* ---- INVENTORY READS LIKE PRICES (owner, 2026-12-25): every Inventory screen that still drew large text, tall boxes and big
+        buttons (Warehouse Stock, Labels & Barcodes, Shop Prices, Returns, Transfers, the stock tools, Reports, Product Setup,
+        Stock Setup, Inventory Preferences) uses Pricing Setup's scale: list-size text with no font-size-adjust, titles at the
+        Inventory title size, slim controls and one short line per product. Overview, All Products and Stock In / Stock Out /
+        History / Adjustment keep their own tuned sizes. ---- */
+.inventory-app:not(#dq-dash):not(#dq-row):not(#dq-cmp) .inventory-content :is(.pv-body, .inv-compact, .rt-desk, .ps-page, .inventory-workflow > .pm-form, .inventory-workflow > .tools-panel) {
+  --trade-row: var(--inv-list-size, min(var(--inv-product-label), var(--inv-row)));
+  font-size: var(--trade-row) !important;
+  font-size-adjust: none !important;
+  & :is(p, label, li, dt, dd, td, th, input, select, option, textarea, button, a, span, b, strong, em, small):not(.dash-kpi *) {
+    font-size: var(--trade-row) !important;
+    font-size-adjust: none !important;
+  }
+  & :is(small, .settings-note, .pw-note, .sd-head p, .ps-title p, .ps-card-head p):not(.dash-kpi *) { font-size: calc(var(--trade-row) * .92) !important; }
+  & :is(h2, h3, .ps-card-title b, .ps-title b) { font-size: var(--inv-title) !important; font-size-adjust: none !important; line-height: 1.25 !important; }
+  & h4 { font-size: calc(var(--trade-row) * 1.1) !important; font-size-adjust: none !important; }
+  & :is(button, input:not([type=checkbox]):not([type=radio]), select):not(.ps-tile) {
+    min-height: 2.2em !important;
+    height: auto !important;
+    padding-block: .3em !important;
+  }
+  & :is(button.pw-btn, button.pw-add, .tools-row > button) { padding-inline: .9em !important; width: auto !important; flex: none !important; }
+  & :is(button, .pm-search) svg { width: 1.15em !important; height: 1.15em !important; flex: none; }
+  & .pm-search { min-height: 2.2em !important; height: auto !important; }
+  & .pm-toolbar, & .rt-tools { gap: .5em !important; align-items: center !important; }
+  & .ps-tile { min-height: 0 !important; height: auto !important; padding: .3em .6em !important; }
+  & .dash-empty { font-size: var(--trade-row) !important; font-size-adjust: none !important; text-transform: none; }
+  /* Tool panels (Labels, Shop Prices, Reorder, Stock Count, …): full width, one short line per item. */
+  &.tools-panel, & .tools-panel { width: 100%; gap: 6px; }
+  & .tools-panel h3, &.tools-panel h3 { margin: 0; flex: none; white-space: nowrap; align-items: center; }
+  & .tools-panel h3 svg, &.tools-panel h3 svg { width: 1.1em; height: 1.1em; }
+  & .tools-row { align-items: center !important; gap: .6em !important; }
+  & .tools-list > li { gap: .8em; padding: .3em .6em; border-radius: 9px; min-height: 0; white-space: nowrap; }
+  & .tools-list > li > span { flex-direction: row; align-items: center; gap: .8em; min-width: 0; }
+  & .tools-list > li :is(b, span) { overflow: hidden; text-overflow: ellipsis; }
+  /* KPI cards on report pages: the same slim cards as the review pages. */
+  & .kpi-row { display: grid !important; grid-template-columns: repeat(auto-fit, minmax(12em, 1fr)) !important; height: auto !important; min-height: 0 !important; flex: none !important; margin: 0 !important; padding: 0 !important; }
+  & .kpi-row > .dash-kpi { min-height: 0 !important; height: auto !important; aspect-ratio: auto !important; padding: .45em .7em !important; gap: .55em !important; }
+  & .dash-kpi-label { font-size: var(--trade-row) !important; font-size-adjust: none !important; }
+  & .dash-kpi-value { font-size: var(--inv-kpi) !important; font-size-adjust: none !important; }
+}
+/* Labels & Barcodes: title, search and the print button on one line; each product one row, name · barcode · price · labels. */
+.inventory-app:not(#dq-dash):not(#dq-row):not(#dq-cmp) .label-compact {
+  & .label-head { flex-wrap: nowrap; }
+  & .label-head > input { flex: 1 1 14em; min-width: 10em; width: auto !important; }
+  & .label-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(30em, 100%), 1fr)); gap: 4px; max-height: none; overflow: visible; }
+  & .label-pick > li { display: grid; grid-template-columns: minmax(6em, 1fr) auto auto 4.5em; align-items: center; }
+  & .label-pick > li > b { min-width: 0; font-weight: 400 !important; }
+  & .label-pick > li > small { opacity: .85; }
+  & .label-pick .tools-small { width: 4.5em !important; min-width: 0; text-align: center; }
+}
+/* Shop Prices: the product list shows at once and uses the full width, several rows across like Labels. */
+.inventory-app:not(#dq-dash):not(#dq-row):not(#dq-cmp) .shop-prices-compact .tools-list.shop-prices-found {
+  max-width: none; grid-template-columns: repeat(auto-fill, minmax(min(36em, 100%), 1fr));
+}
+.inventory-app:not(#dq-dash):not(#dq-row):not(#dq-cmp) .shop-prices-compact .shop-prices-found > li { grid-template-columns: minmax(6em, 1fr) auto auto auto; }
+.inventory-app:not(#dq-dash):not(#dq-row):not(#dq-cmp) .shop-prices-compact .shop-prices-found > li > b { font-weight: 400 !important; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---- ONE TEXT SIZE IN EVERY WINDOW (owner, 2026-12-25): inside any pop-up window (GlassPage, glass-card) in any app, every
+        label, heading, list, picker, number box and button reads at the same list size as the form fields; nothing keeps the
+        big-screen font-size-adjust that made New Transfer's Products, Add product, product picker, quantity, totals, Save Draft
+        and Submit Transfer larger than the rest. Titles are a little larger; controls share one slim height. ---- */
+/* In the earliest layer: an !important there outranks the app density layers' !important sizes, so windows match in every app. */
+@layer base {
+:root:root:root:root :is(.glass-page-body, .glass-card) {
+  font-size-adjust: none !important;
+  & :is(p, label, span, b, strong, small, li, td, th, dt, dd, a, em, h4, h5):not(.dash-kpi *) {
+    font-size: var(--inv-row, 14px) !important;
+    font-size-adjust: none !important;
+  }
+  & :is(input, select, textarea, button, option):not(.dash-kpi *) {
+    font-size: calc(var(--inv-row, 14px) * 1.05) !important;
+    font-size-adjust: none !important;
+  }
+  & :is(h1, h2, h3, .inventory-form-title, .dash-panel-title, .money-heading):not(.dash-kpi *) {
+    font-size: var(--inv-title, 17px) !important;
+    font-size-adjust: none !important;
+    line-height: 1.25 !important;
+  }
+  & :is(button, input:not([type=checkbox]):not([type=radio]), select):not(.dash-kpi *) {
+    min-height: 2.2em !important;
+    height: auto !important;
+    padding-block: .3em !important;
+  }
+  & :is(.sd-btn, .rt-main, .pw-btn, .pw-add) { padding-inline: .9em !important; }
+  & button svg { width: 1.15em !important; height: 1.15em !important; flex: none; }
+}
+}
+
+/* ---- RED CLOSE ON EVERY WINDOW (owner, 2026-12-25; glass-page.tsx): one red "✕ Close" on the top edge of every GlassPage, at the
+        right, outside the scrolling body so it covers nothing and stays in view. The windows'
+        own top-right X icons are hidden so there is only one; bottom Cancel / Close buttons stay. ---- */
+:root:root:root .glass-page > .glass-page-close {
+  position: absolute;
+  top: 0;
+  right: 1.1em;
+  z-index: 6;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: .35em;
+  min-height: 2.1em;
+  padding: .25em .85em;
+  border-radius: 999px;
+  border: 1px solid rgb(254 202 202 / .6);
+  background: linear-gradient(180deg, #ef4444, #b91c1c);
+  color: #fff;
+  font-size: var(--inv-row, 14px);
+  font-size-adjust: none;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  box-shadow: 0 4px 14px rgb(185 28 28 / .4), inset 0 1px 0 rgb(255 255 255 / .3);
+  cursor: pointer;
+}
+:root:root:root .glass-page > .glass-page-close svg { width: 1.1em; height: 1.1em; color: #fff; }
+:root:root:root .glass-page > .glass-page-close:hover { filter: brightness(1.1); }
+:root:root:root .glass-page > .glass-page-close:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+/* Room above every window for the Close that sits on its top edge. */
+:root:root .glass-overlay { padding-top: max(1.6em, clamp(8px, 2vw, 28px)) !important; }
+/* Only one close at the top: the windows' own X icons give way to the shared red one. */
+:root:root:root .glass-page-body button[data-glass-close]:not(.glass-page-close):not(:has(span)):has(> svg:only-child) { display: none !important; }
+/* Medium windows (product details): narrower than a form, wider than a question. */
+.glass-page.is-medium { width: min(820px, 100%); }
+/* Product details: the fields the product has, side by side in slim cards. */
+:root:root:root .glass-page .pw-detail-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(11.5em, 100%), 1fr)); gap: .45em; margin-block: .4em; }
+:root:root:root .glass-page .pw-detail-grid > .pw-card { min-height: 0 !important; height: auto !important; padding: .4em .65em !important; gap: .1em !important; }
+:root:root:root .glass-page .pw-detail-grid > .pw-product-name, :root:root:root .glass-page .pw-detail-grid > .pw-detail-wide { grid-column: span 2; }
+
+/* ---- PRINT PREVIEW AS A GLASS WINDOW (owner, 2026-12-25; print.tsx): a small liquid-glass card over the page, which stays
+        visible behind; title · Print · red Exit on one line at the top; the white paper scrolls inside. No backdrop-filter on the
+        card itself (it would trap the print area), the blur sits on a layer behind it. ---- */
+.print-preview-scrim { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: clamp(8px, 2vw, 28px); background: var(--glass-scrim-fill, rgb(2 6 16 / .24)); }
+.print-preview-card { position: relative; display: flex; flex-direction: column; gap: .5em; width: min(460px, 100%); max-height: 100%; padding: .7em; border: 1px solid var(--glass-rim, rgb(148 197 255 / .32)); border-radius: var(--lg-card-radius, 18px); box-shadow: var(--glass-shadow, 0 24px 60px rgb(0 0 0 / .45)); font-size: var(--inv-row, 14px); font-size-adjust: none; isolation: isolate; }
+.print-preview-card::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background-color: var(--glass-fill, rgb(14 24 46 / .62)); background-image: linear-gradient(165deg, rgb(255 255 255 / .12), rgb(255 255 255 / .02) 40%, transparent 70%); -webkit-backdrop-filter: blur(22px) saturate(175%); backdrop-filter: blur(22px) saturate(175%); }
+.print-preview-head { display: flex; align-items: center; gap: .5em; }
+.print-preview-head > p { flex: 1 1 auto; min-width: 0; margin: 0; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root:root .print-preview-head > .print-preview-btn { flex: none; width: auto; height: auto; min-height: 2.2em; padding: .3em .9em; font-size: 1em; gap: .35em; }
+.print-preview-exit { flex: none; display: inline-flex; align-items: center; gap: .3em; min-height: 2.2em; padding: .3em .85em; border-radius: 999px; border: 1px solid rgb(254 202 202 / .55); background: linear-gradient(180deg, #ef4444, #b91c1c); color: #fff; font-weight: 700; white-space: nowrap; box-shadow: 0 4px 14px rgb(185 28 28 / .35); }
+.print-preview-exit svg { width: 1.1em; height: 1.1em; }
+.print-preview-status { margin: 0; text-align: center; font-size: .9em; opacity: .85; }
+.print-preview-status.is-failed { color: #f87171; opacity: 1; }
+.print-preview-paper { min-height: 0; overflow-y: auto; }
+.print-preview-actions { display: grid; gap: .4em; }
+@media print { .print-preview-scrim, .print-preview-card { position: static; background: none; box-shadow: none; border: 0; padding: 0; } .print-preview-card::before { display: none; } }
+/* The same red close as a round X where a window has no room for the word (shared Dialog, Share Products). */
+:root:root:root .dq-close-x { display: inline-grid; place-items: center; width: 2em; height: 2em; min-height: 0 !important; padding: 0 !important; border-radius: 999px; border: 1px solid rgb(254 202 202 / .55) !important; background: linear-gradient(180deg, #ef4444, #b91c1c) !important; color: #fff !important; opacity: 1; box-shadow: 0 4px 14px rgb(185 28 28 / .35); }
+:root:root:root .dq-close-x svg { width: 1.05em !important; height: 1.05em !important; color: #fff !important; }
+:root:root:root .dq-close-x:hover { filter: brightness(1.1); }
+/* The window is the card: what it holds never draws a second card inside it (a layered app rule had brought the box back). */
+@layer base {
+  :root:root:root:root .glass-page-body > :is(.inventory-box, .dash-panel, .pw-page, .fluid-form, .inventory-glass-surface),
+  :root:root:root:root .glass-page-body > * > :is(.fluid-form, .inventory-glass-surface):only-child {
+    background: none !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+  }
+}
+
+/* ---- SMALL GLASS TRIAL & SAMPLE TABS ON THE LAPTOP DASHBOARD (owner, 2026-12-25: "the ones on the dashboard of laptop
+        only"): the Dashboard's ERP trial and Sample tabs on a laptop are small, thin liquid-glass pills instead of orange.
+        Other apps, the launcher and phones keep their own tabs. In the earliest layer so its !important outranks the older
+        Dashboard rules. ---- */
+@layer base {
+  @media (min-width: 1100px) {
+    :root:root:root:root:is(.laptop-layout) body:has(.dashboard-screen) :is(.dash-trial-edge-tab, .dash-sample-edge, .sample-tab) {
+      height: 14px !important;
+      min-width: 0 !important;
+      width: auto !important;
+      padding: 0 6px !important;
+      gap: 2px !important;
+      font-size: 9px !important;
+      line-height: 1 !important;
+      font-weight: 700 !important;
+      background: linear-gradient(160deg, rgb(255 255 255 / .22), rgb(255 255 255 / .06)) !important;
+      border: 1px solid rgb(255 255 255 / .38) !important;
+      color: #fff !important;
+      box-shadow: inset 0 1px 0 rgb(255 255 255 / .35), 0 2px 8px rgb(0 0 0 / .22) !important;
+      text-shadow: 0 1px 1px rgb(0 0 0 / .25);
+    }
+    :root:root:root:root:is(.laptop-layout):not(.dark) body:has(.dashboard-screen) :is(.dash-trial-edge-tab, .dash-sample-edge, .sample-tab) {
+      background: linear-gradient(160deg, rgb(255 255 255 / .8), rgb(255 255 255 / .45)) !important;
+      border-color: rgb(20 33 61 / .18) !important;
+      color: #14213d !important;
+      text-shadow: none;
+      box-shadow: inset 0 1px 0 rgb(255 255 255 / .9), 0 2px 8px rgb(20 33 61 / .14) !important;
+    }
+    :root:root:root:root:is(.laptop-layout) body:has(.dashboard-screen) :is(.dash-trial-edge-tab, .dash-sample-edge, .sample-tab)[aria-expanded="true"] {
+      background: linear-gradient(160deg, rgb(255 255 255 / .34), rgb(255 255 255 / .12)) !important;
+    }
+    :root:root:root:root:is(.laptop-layout) body:has(.dashboard-screen) :is(.dash-trial-edge-tab, .sample-tab) :is(span, .sample-tab-text) { font-size: 9px !important; }
+    :root:root:root:root:is(.laptop-layout) body:has(.dashboard-screen) .dash-trial-edge-tab .dash-edge-arrow { font-size: 11px !important; }
+  }
+}
+
+/* ---- FILL FROM PHOTO (owner, 2026-12-25; product-photo.tsx): Add Product's photo button and what it found, at the form's size. ---- */
+.pp-bar { display: flex; align-items: center; gap: .7em; flex-wrap: wrap; }
+.pp-bar > small { flex: 1 1 18em; min-width: 0; opacity: .8; }
+.pp-btn svg { width: 1.15em; height: 1.15em; }
+.pp-spin { animation: pp-spin 1.1s linear infinite; }
+@keyframes pp-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .pp-spin { animation: none; } }
+.pp-panel { display: grid; gap: .4em; padding: .55em .75em; border-radius: 12px; border: 1px solid rgb(148 197 255 / .35); background: rgb(255 255 255 / .06); }
+.pp-line { display: flex; align-items: center; gap: .5em .7em; flex-wrap: wrap; }
+.pp-line > b { min-width: 0; }
+.pp-tag { display: inline-flex; align-items: center; gap: .3em; padding: .1em .6em; border-radius: 999px; border: 1px solid rgb(148 197 255 / .35); white-space: nowrap; font-size: .92em; }
+.pp-tag svg { width: 1em; height: 1em; }
+.pp-tag.is-online, .pp-tag.is-high { border-color: rgb(16 185 129 / .6); color: #34d399; }
+.pp-tag.is-medium { border-color: rgb(251 191 36 / .6); color: #fbbf24; }
+.pp-tag.is-low { border-color: rgb(248 113 113 / .6); color: #f87171; }
+:root:not(.dark) .pp-tag.is-online, :root:not(.dark) .pp-tag.is-high { color: #047857; }
+:root:not(.dark) .pp-tag.is-medium { color: #b45309; }
+:root:not(.dark) .pp-tag.is-low { color: #b91c1c; }
+.pp-x { margin-inline-start: auto; width: 1.8em; height: 1.8em; border-radius: 999px; border: 1px solid rgb(148 197 255 / .35); line-height: 1; font-size: 1.1em; }
+.pp-warn { margin: 0; color: #fbbf24; font-weight: 700; }
+:root:not(.dark) .pp-warn { color: #b45309; }
+.pp-sources { display: flex; flex-wrap: wrap; align-items: center; gap: .3em .8em; font-size: .92em; }
+.pp-sources a { display: inline-flex; align-items: center; gap: .25em; max-width: 22em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: underline; }
+.pp-sources a svg { width: .9em; height: .9em; flex: none; }
+/* Take photo / Choose image (owner, 2026-12-26): the photo being named shows small beside the spinner; a dragged picture lights
+   the bar; the laptop webcam opens in a small window with a live view and Capture. */
+.pp-bar { border-radius: 12px; padding: .2em; transition: box-shadow .15s; }
+.pp-bar.is-over { box-shadow: 0 0 0 2px #34d399 inset; background: rgb(16 185 129 / .08); }
+.pp-busy { display: inline-flex; align-items: center; gap: .5em; font-weight: 700; }
+.pp-busy img { width: 2.4em; height: 2.4em; object-fit: cover; border-radius: 8px; border: 1px solid rgb(148 197 255 / .35); }
+.pp-busy svg { width: 1.15em; height: 1.15em; }
+.pp-camera { display: grid; gap: .6em; }
+.pp-camera h3 { margin: 0; }
+.pp-camera video { width: 100%; max-height: 60vh; border-radius: 12px; background: #000; object-fit: contain; }
+.pp-camera-actions { display: flex; justify-content: flex-end; gap: .5em; }
+.pp-camera-actions svg { width: 1.15em; height: 1.15em; }
+/* Reorder list button on the Overview's Stock needs attention card (owner, 2026-12-26). */
+:root:root:root .shop-app .inv-panel-head > .inv-reorder-btn { margin-inline-start: auto; flex: none; align-self: center; gap: .35em; white-space: nowrap; font-size: var(--inv-row, 14px) !important; font-size-adjust: none !important; min-height: 2em !important; height: auto !important; padding: .2em .9em !important; }
+/* Quick Add beside Add Product is a small microphone button (its name is in the tooltip), so the search keeps its width. */
+:root:root:root .shop-app .pw-toolbar .pw-quick-add > span { display: none !important; }
+:root:root:root .shop-app .pw-toolbar .pw-quick-add { flex: none !important; padding-inline: .55em !important; }
+
+/* ---- INVENTORY PAGES MATCH ALL PRODUCTS (owner, 2026-12-26): the Inventory pages that were drawn at their own large sizes
+        (Prescriptions, Breakdown, Gas Cylinders, Shop Prices, Quick Add, Stock Count, Reorder, Expiry, Pricing Setup, report tiles)
+        read at All Products' sizes, measured from it: text and cells at --inv-list-size, titles at --inv-title, buttons like Add
+        Product (about 30px tall, never stretched across the page), switches like the stock filter chips, fields like its search.
+        Pages already built on All Products' scale (Stock In, Stock Out, Adjustments, History, Returns, Transfers, All Products)
+        are left as they are. ---- */
+:root:root:root .shop-app.inventory-app:not(#dq-a):not(#dq-b):not(#dq-c) > .inventory-content :is(.gas-page, .tools-panel, .expiry-list, .pv-body, .stock-count) :is(p, li, td, th, label, small, dt, dd, legend, .settings-note) {
+  font-size: var(--inv-list-size, 12px) !important;
+  font-size-adjust: 0.57 !important;
+}
+:root:root:root .shop-app.inventory-app:not(#dq-a):not(#dq-b):not(#dq-c) > .inventory-content :is(.gas-page, .tools-panel, .expiry-list, .pv-body, .stock-count) :is(h2, h3) {
+  font-size: var(--inv-title, 17px) !important;
+  font-size-adjust: 0.57 !important;
+  line-height: 1.2 !important;
+}
+:root:root:root .shop-app.inventory-app:not(#dq-a):not(#dq-b):not(#dq-c) > .inventory-content :is(.gas-page, .tools-panel, .expiry-list, .pv-body, .stock-count) :is(h4, h5) {
+  font-size: var(--inv-head, 15.5px) !important;
+  font-size-adjust: 0.57 !important;
+}
+:root:root:root .shop-app.inventory-app:not(#dq-a):not(#dq-b):not(#dq-c) > .inventory-content :is(.gas-page, .tools-panel, .stock-count) :is(input:not([type=checkbox]):not([type=radio]), select, textarea) {
+  font-size: var(--inv-control, 16.5px) !important;
+  font-size-adjust: 0.57 !important;
+  min-height: 0 !important;
+  height: auto !important;
+  padding-block: .3em !important;
+}
+/* Big full-width buttons (ShopButton) and the buttons on those pages: like Add Product. */
+:root:root:root .shop-app.inventory-app:not(#dq-a):not(#dq-b):not(#dq-c) > .inventory-content :is(button.h-12.w-full, :is(.gas-page, .tools-panel, .stock-count) button:not(.doc-filter > *, .expiry-chip, [role=tab])) {
+  font-size: var(--inv-head, 15.5px) !important;
+  font-size-adjust: 0.57 !important;
+  font-weight: 700 !important;
+  min-height: 0 !important;
+  height: auto !important;
+  padding: .3em .95em !important;
+  flex: none !important;
+  width: auto !important;
+  max-width: 100%;
+  border-radius: 999px !important;
+  line-height: 1.2 !important;
+}
+:root:root:root .shop-app.inventory-app:not(#dq-a):not(#dq-b):not(#dq-c) > .inventory-content :is(.pv-body .pv-table button, .pv-body .pv-tools button) {
+  font-size: 12.5px !important;
+  font-size-adjust: 0.57 !important;
+  min-height: 0 !important;
+  height: auto !important;
+  padding: .25em .8em !important;
+}
+/* Small switches (Controlled drugs register / All prescriptions, expiry windows) read like the stock filter chips. */
+:root:root:root .shop-app.inventory-app:not(#dq-a):not(#dq-b):not(#dq-c) > .inventory-content :is(.doc-filter > button, .expiry-chip, :is(.gas-page, .tools-panel) [role=tab]) {
+  font-size: 12.5px !important;
+  font-size-adjust: 0.57 !important;
+  min-height: 0 !important;
+  height: auto !important;
+  padding: .3em .75em !important;
+}
+/* Report tiles: title at the heading size, the line under it at the list size. */
+:root:root:root .shop-app.inventory-app:not(#dq-a):not(#dq-b):not(#dq-c) > .inventory-content .inv-tile { font-size: var(--inv-head, 15.5px) !important; font-size-adjust: 0.57 !important; }
+:root:root:root .shop-app.inventory-app:not(#dq-a):not(#dq-b):not(#dq-c) > .inventory-content .inv-tile :is(small, span:not(:first-child), p) { font-size: var(--inv-list-size, 12px) !important; }
+/* Shop Prices rows are one short line each, so their buttons are chip-sized. */
+:root:root:root .shop-app.inventory-app:not(#dq-a):not(#dq-b):not(#dq-c) > .inventory-content .tools-panel.shop-prices-compact button { font-size: 11px !important; padding: .2em .8em !important; }
+:root:root:root .shop-app.inventory-app:not(#dq-a):not(#dq-b):not(#dq-c) > .inventory-content .shop-prices-compact .tools-list > li > :is(b, small, label) { font-size: var(--inv-list-size, 12px) !important; font-size-adjust: 0.57 !important; }
+:root:root:root .shop-app.inventory-app:not(#dq-a):not(#dq-b):not(#dq-c) > .inventory-content .shop-prices-compact .tools-list > li > small { opacity: .8; }
+
+/* ===== PRODUCT FORM: ESSENTIALS FIRST (owner, 2026-12-26) =====
+   Add and Edit Product show name · category · brand · SKU · barcode, then unit · pieces · buying · selling. Everything else
+   opens from the "More details" buttons (product-extras.tsx); kind-specific rows (Prescription needed, Serial / IMEI) show by
+   themselves. */
+.pw-row4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(4px, 0.6vw, 10px);
+  align-items: end;
+}
+.pw-extras {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+}
+.pw-extras-label {
+  font-weight: 700;
+  opacity: 0.8;
+  margin-right: 4px;
+}
+.pw-extra-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0.3em 0.8em;
+  border-radius: 999px;
+  border: 1px dashed color-mix(in oklab, currentColor 40%, transparent);
+  background: transparent;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.pw-extra-chip svg {
+  width: 1em;
+  height: 1em;
+}
+.pw-extra-chip.is-filled {
+  border-style: solid;
+}
+.pw-extra-chip.is-on {
+  border-style: solid;
+  border-color: #2563eb;
+  background: color-mix(in oklab, #2563eb 22%, transparent);
+}
+.pw-inline-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 2.2em;
+}
+.pw-row5.pw-row5-even {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.inv-reorder-btn .inv-reorder-count { min-width: 1.4em; padding: 0 .4em; border-radius: 999px; background: #f59e0b; color: #1f1300; font-size: .85em; font-weight: 800; text-align: center; }
+
+/* PRODUCT OPTIONS ON PRODUCT SETUP (owner, 2026-12-26): the Shop Prices switch and the old Inventory Preferences,
+   at All Products' list size. */
+.product-options { display: grid; gap: 6px; margin-top: 8px; padding: 10px 12px; }
+.product-options > h3 { font-size: var(--inv-title, 17px); font-weight: 700; margin: 0; }
+.product-options .product-option { display: flex; align-items: flex-start; gap: 8px; font-size: var(--inv-list-size, 12px); font-size-adjust: none; }
+.product-options .product-option > input[type="checkbox"] { margin-top: 3px; }
+.product-options .product-option > span { display: grid; min-width: 0; }
+.product-options .product-option small { opacity: .75; font-size: inherit; }
+.product-options .product-option.is-select { align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.product-options .product-option.is-select > select { width: auto; min-width: 12rem; height: 32px; font-size: var(--inv-list-size, 12px); font-size-adjust: none; }
+/* Stock Setup and Product options show all their lines (no capped boxes) and never stretch to fill the page. */
+:root:root .stock-setup .inventory-box, :root:root .stock-setup ul,
+:root:root .product-options { max-height: none !important; height: auto !important; flex: none !important; overflow: visible !important; align-content: start !important; }
+:root:root .stock-setup .sd-section .pv-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }

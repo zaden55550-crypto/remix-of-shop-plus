@@ -1,6 +1,7 @@
 // Inventory › Expiry: every batch in stock that has expired or expires soon (batches.ts), soonest first, with a one-tap write-off
 // that records a Stock Out for that batch. Read from the whole open business, since a product's batches are counted across its
 // locations. Nothing here changes stock except the write-off, which goes through the engine like every other movement.
+import { salesPace } from "@/lib/retail-actions";
 import { useState } from "react";
 import { toast } from "sonner";
 import { ShopButton } from "@/components/ui/shop-button";
@@ -11,13 +12,17 @@ import { expiringStock, writeOffBatch } from "@/lib/batches";
 import { countLabel } from "@/lib/catalog";
 import { cn } from "@/lib/utils";
 
-const WINDOWS = [7, 30, 90, 365] as const;
+import { readSettings } from "@/lib/settings-config";
+
+const WINDOWS = [7, 14, 30, 60, 90, 365] as const;
 
 export function ExpiryList({ tr, money }: { tr: (x: string, y?: string) => string; money: (n: number) => string }) {
   const s = useBusinessErp();
-  const [days, setDays] = useState<number>(30);
+  // Starts at the business's expiry warning (Stock Setup), the same window the Overview card counts.
+  const [days, setDays] = useState<number>(() => readSettings().inventoryAlerts?.expiry ?? 30);
   const [confirm, setConfirm] = useState<string | null>(null);
   const rows = expiringStock(s, days);
+  const pace = salesPace(s);
   const expired = rows.filter((r) => r.daysLeft < 0), soon = rows.filter((r) => r.daysLeft >= 0);
   const lost = expired.reduce((a, r) => a + r.value, 0);
   const writeOff = (r: (typeof rows)[number]) => {
@@ -42,7 +47,8 @@ export function ExpiryList({ tr, money }: { tr: (x: string, y?: string) => strin
         {rows.map((r) => { const k = `${r.productId}|${r.batch}|${r.expiry}`; return <div key={k} className={cn("expiry-row", r.daysLeft < 0 ? "is-expired" : r.daysLeft <= 7 && "is-near")} role="row">
           <span role="cell" className="expiry-name" translate="no">{r.name}</span>
           <span role="cell">{r.batch || "—"}</span>
-          <span role="cell"><b>{new Date(`${r.expiry}T00:00:00`).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}</b><small>{when(r.daysLeft)}</small></span>
+          <span role="cell"><b>{new Date(`${r.expiry}T00:00:00`).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}</b><small>{when(r.daysLeft)}</small>
+            <small>{tr(r.daysLeft<0?"Isolate expired stock":r.daysLeft===0?"Check expiry before sale":(pace(r.productId,r.qty)??Infinity)>=r.daysLeft?"Review supplier return":"Sell earliest batch first")}</small></span>
           <span role="cell">{countLabel(s, r.qty, r.unit)}</span>
           <span role="cell">{money(r.value)}</span>
           <span role="cell">{confirm === k
