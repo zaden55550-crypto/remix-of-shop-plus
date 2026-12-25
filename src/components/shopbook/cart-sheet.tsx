@@ -16,6 +16,7 @@ import { SerialChooser, missingSerials } from "@/components/shopbook/serial-choo
 import { CartDocActions, RxForm } from "@/components/shopbook/trade-docs";
 import { MpesaPrompt } from "@/components/shopbook/mpesa-prompt";
 import { checkRx, rxProducts, sellWithPrescription, type RxDetails } from "@/lib/prescriptions";
+import { approvePrice, approvesPricesDirectly } from "@/lib/ready-setup";
 
 export function useCartDraft(channel: string) {
   const [cart, setCart] = useState<erp.CartLine[]>([]);
@@ -120,6 +121,11 @@ export function CartCheckout({ s, cart, money, tr, channel, setLine, remove, cle
   const [okayed, setOkayed] = useState<Record<string, number>>({});
   const [asking, setAsking] = useState<string | null>(null);
   const [reviewing, setReviewing] = useState(false);
+  // Prices below the shop price that the owner or an admin allowed, by product: the approval holds for that price only.
+  const [approved, setApproved] = useState<Record<string, { price: number; by: string }>>({});
+  const [approving, setApproving] = useState<string | null>(null);
+  const [secret, setSecret] = useState("");
+  const [checking, setChecking] = useState(false);
   const vr = vatRate();
   const subtotal = erp.lineTotal(s, cart);
   const vat = Math.round(subtotal * vr) / 100;
@@ -129,20 +135,48 @@ export function CartCheckout({ s, cart, money, tr, channel, setLine, remove, cle
   // Serial / IMEI: a tracked product's line needs one serial per unit before the sale can complete.
   // Features 5, 6, 8: lay-by and quotation actions, and the prescription for prescription-only or controlled products.
   const laybyOn = useFeature("layby"), quotesOn = useFeature("quotations"), rxOn = useFeature("prescriptions");
-  const rxNeeded = rxOn ? rxProducts(s, cart.map((l) => l.productId)) : [];
+  // A prescription-only product asks for the prescription wherever it is sold, and a controlled drug sells only where this shop
+  // keeps prescriptions (a pharmacy), so switching Prescriptions off or a shop's type never lets one through unrecorded (owner, 2026-12-26).
+  const rxNeeded = rxProducts(s, cart.map((l) => l.productId));
+  const controlledHere = rxOn ? undefined : rxNeeded.find((p) => p.rx === "controlled");
   const [rx, setRx] = useState<RxDetails>({ patient: "", prescriber: "" });
   const needSerials = cart.find((l) => { const p = s.products.find((x) => x.id === l.productId); return !!p && missingSerials(p, l) > 0; });
   const mark = (id: string) => (b: boolean) => setBad((c) => (c[id] === b ? c : { ...c, [id]: b }));
   const unconfirmed = (l: erp.CartLine) => belowBuying(s, l) && okayed[l.productId] !== erp.linePrice(s, l);
-  const warnIfLow = (id: string) => { const l = cart.find((x) => x.productId === id); if (l && unconfirmed(l)) setAsking(id); };
+  const approvalOf = (l: erp.CartLine) => { const a = approved[l.productId]; return a && a.price === erp.linePrice(s, l) ? a.by : ""; };
+  const needsApproval = (l: erp.CartLine) => { const p = s.products.find((x) => x.id === l.productId); return !!p && erp.belowShopPrice(p, erp.linePrice(s, l), l.priceReason) && !approvalOf(l); };
+  const approve = (l: erp.CartLine, by: string) => setApproved((c) => ({ ...c, [l.productId]: { price: erp.linePrice(s, l), by } }));
+  // Below the shop price: the owner or an admin selling on their own device approves by selling; anyone else needs their approval.
+  const askApproval = (l: erp.CartLine) => {
+    const direct = approvesPricesDirectly();
+    if (direct) { approve(l, direct); return false; }
+    setSecret(""); setApproving(l.productId); return true;
+  };
+  const warnIfLow = (id: string) => {
+    const l = cart.find((x) => x.productId === id);
+    if (l && needsApproval(l) && askApproval(l)) return;
+    if (l && unconfirmed(l)) setAsking(id);
+  };
+  const approvingLine = cart.find((l) => l.productId === approving);
+  const approvingProduct = s.products.find((p) => p.id === approving);
+  const submitApproval = async () => {
+    if (!approvingLine) return;
+    setChecking(true);
+    try { const by = await approvePrice(s, secret.trim()); approve(approvingLine, by); setApproving(null); toast.success(`${tr("Price approved by")} ${by}`); }
+    catch (e) { toast.error(translateCurrent(e instanceof Error ? e.message : "Failed")); }
+    finally { setChecking(false); }
+  };
   const askedLine = cart.find((l) => l.productId === asking);
   const askedProduct = s.products.find((p) => p.id === asking);
   const review = () => {
     if (invalid) { toast.error(tr("Fix the highlighted quantities or amounts")); return; }
+    if (controlledHere) { toast.error(`${controlledHere.name}: ${tr("A controlled drug can only be sold at a shop that keeps prescriptions, such as a pharmacy.")}`); return; }
     if (rxNeeded.length && checkRx(rx)) { toast.error(tr(checkRx(rx))); return; }
     if (needSerials) { toast.error(`${tr("Choose the serial / IMEI numbers for")} ${s.products.find((x) => x.id === needSerials.productId)?.name ?? ""}`); return; }
     if (payInvalid(pay, total)) { toast.error(tr("Check the payment amounts")); return; }
     if (rec.credit > 0.001 && !customerId) { toast.error(tr("Credit needs a registered customer")); return; }
+    const floor = cart.find(needsApproval);
+    if (floor && askApproval(floor)) return;
     const low = cart.find(unconfirmed);
     if (low) { setAsking(low.productId); return; }
     setReviewing(true);
@@ -150,7 +184,8 @@ export function CartCheckout({ s, cart, money, tr, channel, setLine, remove, cle
   const complete = () => {
     try {
       // Seller is always the signed-in user (recorded as the sale's cashier).
-      const input = { cart, discount: 0, pay: rec, customerId: customerId || undefined, channel, vatRate: vr };
+      const lines = cart.map((l) => { const by = approvalOf(l); return by ? { ...l, approvedBy: by } : l; });
+      const input = { cart: lines, discount: 0, pay: rec, customerId: customerId || undefined, channel, vatRate: vr };
       const sale = rxNeeded.length ? sellWithPrescription(input, rx) : erp.confirmSale(input);
       toast.success(`${tr("Sale completed")} • ${sale.ref}`);
       onDone(sale);
@@ -182,6 +217,8 @@ export function CartCheckout({ s, cart, money, tr, channel, setLine, remove, cle
           <PriceCell s={s} p={p} line={l} tr={tr} setLine={setLine} onBad={mark(p.id)} onLeave={() => warnIfLow(p.id)} />
           <AmountCell s={s} p={p} line={l} tr={tr} setLine={setLine} onBad={mark(p.id)} onLeave={() => warnIfLow(p.id)} />
           <ShopButton variant="bare" className="cart-icon text-destructive" aria-label={`${tr("Remove")} ${p.name}`} onClick={() => remove(p.id)}><X className="h-4 w-4" /></ShopButton>
+          {(() => { const fl = erp.shopFloor(p); if (!erp.belowShopPrice(p, erp.linePrice(s, l), l.priceReason)) return null; const by = approvalOf(l);
+            return <p className={by ? "cart-floor is-ok" : "cart-floor"}>{tr("Below the shop price")} ({money(fl)}) · {by ? `${tr("approved by")} ${by}` : <button type="button" onClick={() => askApproval(l)}>{tr("Ask for approval")}</button>}</p>; })()}
           {levels && wholesaleOf(p) && <WholesaleNote p={p} line={l} more={moreForWholesale(p, l.qty, customer)} money={money} tr={tr} setLine={setLine} />}
           {p.serialTracked && <SerialChooser p={p} line={l} setLine={setLine} />}
           {l.gas && p.gas?.kind === "full" && <p className="cart-gas">{l.gas.mode === "refill"
@@ -192,8 +229,9 @@ export function CartCheckout({ s, cart, money, tr, channel, setLine, remove, cle
       {vr > 0 && <div className="pur-totals mt-1"><span>{tr("Subtotal")}</span><b>{money(subtotal)}</b><span>{tr("VAT")} ({vr}%)</span><b>{money(vat)}</b></div>}
       <div className="mt-2"><PayPicker value={pay} onChange={setPay} total={total} money={money} tr={tr} creditNote={customerId ? undefined : "Credit needs a registered customer"} /></div>
       {pay.mode === "mpesa" && <MpesaPrompt total={total} phone={customer?.phone} money={money} tr={tr} />}
-      {rxNeeded.length > 0 && <RxForm products={rxNeeded} value={rx} onChange={setRx} />}
-      <ShopButton className="inventory-save mt-2 w-full" disabled={!cart.length || invalid || !!needSerials || (rxNeeded.length > 0 && !!checkRx(rx))} onClick={review}>{tr("Complete Sale")} • {money(total)}</ShopButton>
+      {controlledHere && <p className="cart-floor" role="alert">{controlledHere.name}: {tr("A controlled drug can only be sold at a shop that keeps prescriptions, such as a pharmacy.")}</p>}
+      {rxNeeded.length > 0 && !controlledHere && <RxForm products={rxNeeded} value={rx} onChange={setRx} />}
+      <ShopButton className="inventory-save mt-2 w-full" disabled={!cart.length || invalid || !!needSerials || !!controlledHere || (rxNeeded.length > 0 && !!checkRx(rx))} onClick={review}>{tr("Complete Sale")} • {money(total)}</ShopButton>
       <CartDocActions s={s} cart={cart} customerId={customerId} money={money} layby={laybyOn} quotes={quotesOn} onSaved={clear} />
     </section>
     <AlertDialog open={!!askedLine && !!askedProduct} onOpenChange={(open) => { if (!open) setAsking(null); }}>
@@ -208,6 +246,21 @@ export function CartCheckout({ s, cart, money, tr, channel, setLine, remove, cle
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
+    <AlertDialog open={!!approvingLine && !!approvingProduct} onOpenChange={(open) => { if (!open) setApproving(null); }}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{tr("Below the shop price")}</AlertDialogTitle>
+          <AlertDialogDescription>{approvingProduct?.name}: {tr("selling at")} {money(approvingLine ? erp.linePrice(s, approvingLine) : 0)}, {tr("shop price")} {money(approvingProduct ? erp.shopFloor(approvingProduct) : 0)}. {tr("The owner or an admin must approve this price.")}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <form onSubmit={(e) => { e.preventDefault(); void submitApproval(); }}>
+          <input className="inventory-input w-full" type="password" autoComplete="off" autoFocus aria-label={tr("Owner password or admin PIN")} placeholder={tr("Owner password or admin PIN")} value={secret} onChange={(e) => setSecret(e.target.value)} />
+        </form>
+        <AlertDialogFooter>
+          <AlertDialogCancel onClick={() => { if (approvingLine) { const { price: _p, priceReason: _r, ...rest } = approvingLine; setLine(rest); } }}>{tr("Change price")}</AlertDialogCancel>
+          <ShopButton disabled={!secret.trim() || checking} onClick={() => void submitApproval()}>{tr("Approve")}</ShopButton>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
     <AlertDialog open={reviewing} onOpenChange={setReviewing}>
       <AlertDialogContent>
         <AlertDialogHeader>
@@ -215,7 +268,7 @@ export function CartCheckout({ s, cart, money, tr, channel, setLine, remove, cle
           <AlertDialogDescription>{tr("This customer is paying for these goods at these prices. Is it confirmed?")}</AlertDialogDescription>
         </AlertDialogHeader>
         <ul className="cart-review">
-          {cart.map((l) => { const p = s.products.find((x) => x.id === l.productId); return p && <li key={p.id}><span>{p.name}: {fmt(l.qty)} {p.unit || "pcs"} × {money(erp.linePrice(s, l))}{byWeight && erp.isWeightUnit(p.unit, s.units) ? `/${p.unit}` : ""}{belowBuying(s, l) && <small> ({tr("below buying price")})</small>}</span><b>{money(erp.lineAmount(s, l))}</b></li>; })}
+          {cart.map((l) => { const p = s.products.find((x) => x.id === l.productId); return p && <li key={p.id}><span>{p.name}: {fmt(l.qty)} {p.unit || "pcs"} × {money(erp.linePrice(s, l))}{byWeight && erp.isWeightUnit(p.unit, s.units) ? `/${p.unit}` : ""}{approvalOf(l) && <small> ({tr("approved by")} {approvalOf(l)})</small>}{belowBuying(s, l) && <small> ({tr("below buying price")})</small>}</span><b>{money(erp.lineAmount(s, l))}</b></li>; })}
           <li className="cart-review-total"><span>{tr("Total")}</span><b>{money(total)}</b></li>
         </ul>
         <AlertDialogFooter>

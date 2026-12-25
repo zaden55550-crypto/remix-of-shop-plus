@@ -47,6 +47,33 @@ const LAYBY_TYPES = new Set(["Furniture Shop", "Electronics Shop", "Jewellery Sh
 const QUOTE_TYPES = new Set(["Hardware Shop", "Building Materials Shop", "Furniture Shop", "Wholesale Business", "Automotive Parts Shop", "Electronics Shop"]);
 const BREAKDOWN_TYPES = new Set(["Butchery", "Mitumba (Second-hand Clothes)", "Cereals & Grains Shop"]);
 const RX_TYPES = new Set(["Pharmacy"]);
+/** Shop types that may sell medicines (owner, 2026-12-26): a pharmacy starts with Prescriptions switched on; a supermarket or a
+ *  general retail shop selling everyday medicines (Panadol, Mara Moja) may switch it on. Every other type (hardware, wines &
+ *  spirits, butchery…) never sees Prescriptions; a shop that needs them is set up as a Pharmacy. General Trade, or no type
+ *  chosen yet, could be any shop, so it is allowed. */
+export const RX_ALLOWED_TYPES: ReadonlySet<string> = new Set(["Pharmacy", "Supermarket", "Retail Shop", "Mini-mart / Kiosk", "General Merchandise Store", "General Trade"]);
+/** The same rule for the other special tools (owner, 2026-12-26): each shows only for the kinds of shop that can use it, so a
+ *  hardware shop never sees gas cylinders or IMEI screens. General Trade, or no type yet, could be any shop and may use them all. */
+export const SHOP_FIT: Readonly<Record<"prescriptions" | "gas" | "serials" | "breakdown", ReadonlySet<string>>> = {
+  prescriptions: RX_ALLOWED_TYPES,
+  gas: new Set(["Gas / LPG Dealer", "Supermarket", "General Merchandise Store", "General Trade"]),
+  serials: new Set(["Mobile Phones & Accessories", "Electronics Shop", "Jewellery Shop", "General Merchandise Store", "General Trade"]),
+  breakdown: new Set(["Butchery", "Mitumba (Second-hand Clothes)", "Cereals & Grains Shop", "Agrovet", "General Trade"]),
+};
+export type ShopFitFeature = keyof typeof SHOP_FIT;
+const isShopFit = (id: string): id is ShopFitFeature => Object.hasOwn(SHOP_FIT, id);
+/** Whether a feature can be used by a shop of these types. Features without a list suit every shop. */
+export const featureAllowed = (id: string, types: readonly string[]) => {
+  if (!isShopFit(id)) return true;
+  const real = types.filter(Boolean);
+  return !real.length || real.some((t) => SHOP_FIT[id].has(t));
+};
+export const prescriptionsAllowed = (types: readonly string[]) => featureAllowed("prescriptions", types);
+/** Switches off every feature these kinds of shop can't use, whatever was saved. */
+export function fitToShop(f: Features, types: readonly string[]): Features {
+  return { ...f, prescriptions: f.prescriptions && featureAllowed("prescriptions", types), gas: f.gas && featureAllowed("gas", types),
+    serials: f.serials && featureAllowed("serials", types), breakdown: f.breakdown && featureAllowed("breakdown", types) };
+}
 const SERIAL_TYPES = new Set(["Mobile Phones & Accessories", "Electronics Shop", "Jewellery Shop"]);
 const PRICE_LEVEL_TYPES = new Set(["Wholesale Business", "Hardware Shop", "Building Materials Shop", "Cereals & Grains Shop", "Agrovet", "Supermarket", "General Merchandise Store"]);
 
@@ -81,7 +108,7 @@ export function relevantFeatures(types: readonly string[], value: Partial<Featur
   const real = types.filter((t) => t && t !== "General Trade");
   if (!real.length) return [...PINNED];
   const start = defaultFeatures(real);
-  return PINNED.filter((id) => id === "counters" || id === "priceLevels" || start[id] || value[id]);
+  return PINNED.filter((id) => featureAllowed(id, real) && (id === "counters" || id === "priceLevels" || start[id] || value[id]));
 }
 /** The short names the Setup ticks use (two rows of three). */
 export const SHORT_NAME: Partial<Record<FeatureId, string>> = { counters: "Counters", prescriptions: "Prescriptions", priceLevels: "Wholesale prices", serials: "Serial / IMEI", gas: "Gas cylinders", breakdown: "Breakdown" };
@@ -89,7 +116,7 @@ export const isBuiltIn = (id: string) => (BUILT_IN as readonly string[]).include
 
 export function currentFeatures(types: readonly string[]): Features {
   const s = readSettings(), base = defaultFeatures(types), saved = s.features ?? {};
-  return {
+  return fitToShop({
     counters: typeof saved["counters"] === "boolean" ? saved["counters"] : base.counters,
     priceLevels: typeof saved["priceLevels"] === "boolean" ? saved["priceLevels"] : base.priceLevels,
     serials: typeof saved["serials"] === "boolean" ? saved["serials"] : base.serials,
@@ -100,7 +127,8 @@ export function currentFeatures(types: readonly string[]): Features {
     barcodes: true,
     // Built in for everyone: an older saved "off" no longer hides them.
     weight: true, expiry: true, layby: true, quotations: true,
-  };
+  // Never a feature these kinds of shop can't use, whatever was saved before (owner, 2026-12-26).
+  }, types);
 }
 
 /** Saves the open business's choices. Only the features passed change. */

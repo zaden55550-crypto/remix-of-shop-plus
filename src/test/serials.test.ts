@@ -89,6 +89,8 @@ describe("the feature switch", () => {
     expect(defaultFeatures(["Mobile Phones & Accessories"]).serials).toBe(true);
     expect(defaultFeatures(["Butchery"]).serials).toBe(false);
     saveFeatures({ serials: true });
-    expect(currentFeatures(["Butchery"]).serials).toBe(true);
+    // Owner, 2026-12-26: serial numbers only for the kinds of shop that use them, whatever was saved.
+    expect(currentFeatures(["Butchery"]).serials).toBe(false);
+    expect(currentFeatures(["General Trade"]).serials).toBe(true);
   });
 });
